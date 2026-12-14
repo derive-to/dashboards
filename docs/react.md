@@ -45,6 +45,7 @@ props:
 | `view`, `onViewChange` | The tab, filters and drill, when you keep them (in your URL, say). `onViewChange(view, { history })` says `push` for a step Back should undo. |
 | `linkFor` | The link Share copies for a view; by default this page's address with the view. Where the clipboard is refused (an iframe without `clipboard-write`, plain http), Share opens a small panel with the link selected in a field to copy by hand, its start in view; Escape, Close, a press outside, focus moving out of it, or Share again closes it. Its words are `messages.linkCopied` and `messages.shareCopyByHand`. |
 | `linkDropped` | What `decodeView` could not read from a link, so the page says it was left out. |
+| `onWidgetEditorChange` | Receives `true` when a widget editor opens and `false` on close or unmount. Pass a state setter so the host can protect unsaved widget edits during navigation. |
 | `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
 
@@ -546,6 +547,41 @@ around it (its heading, a placeholder of your own) so the first paint is not emp
 `startEditing` opens the viewer's draft once the dashboard is read, where they may edit;
 `inView` opens the tab that tile is on, scrolls to it and, in edit mode, focuses its Edit. Key the dashboard by the
 tile (`key={`${id}:${widgetId}`}`) so another tile added later opens it again.
+
+To add a chart from your own page, use the same picker under `DashboardsProvider`.
+The picker reads the list when you open it. Keep the picker mounted so a retry after a lost
+response uses the same request ID. A successful addition calls `onClose` and then
+`onOpenDashboard`. The user reviews the draft before publishing.
+
+```tsx
+import { useRef, useState } from "react";
+import type { Widget } from "derive-dashboards/core";
+import { AddToDashboardPanel, type OpenDashboard } from "derive-dashboards/react";
+
+function SaveChart({ chart, openDraft }: { chart: Widget; openDraft: OpenDashboard }) {
+	const button = useRef<HTMLButtonElement>(null);
+	const [open, setOpen] = useState(false);
+	return (
+		<>
+			<button ref={button} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+				Add to dashboard
+			</button>
+			<AddToDashboardPanel
+				anchor={button}
+				open={open}
+				onClose={() => setOpen(false)}
+				widget={chart}
+				onOpenDashboard={openDraft}
+			/>
+		</>
+	);
+}
+```
+
+Set `widget.display.keepDateRange` and `widget.display.keepFilters` to `true` to keep the
+query's dates and filters when a viewer changes the dashboard controls. Dashboard scope and
+access rules still apply. An optional child function receives a `busy` boolean so you can
+disable your own actions below the list during a write.
 
 ### Keep the chart in your URL
 

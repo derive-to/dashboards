@@ -1,4 +1,6 @@
-import { answerInvalid } from "../error/refusal";
+import { answerInvalid, EngineError } from "../error/refusal";
+import { decimalNumber } from "../exact/aligned";
+import { cellDigits } from "../exact/text";
 import type { Model } from "../model/types";
 import type { Calendar, Cell, Grain, WireQuery } from "../query/types";
 import { type CalcRefs, valueRow } from "../result/calc";
@@ -9,6 +11,7 @@ import { formatTextTime, wholeMicros } from "../time/instant";
 import type { Span } from "../time/range";
 import type { Primitive } from "../types/primitives";
 import { canonical } from "../value/canonical";
+import type { KeyCol } from "./statement";
 
 /** A value from the driver as a plain primitive; big integers arrive as text. */
 export function primitive(raw: unknown, column: string): Primitive {
@@ -21,13 +24,24 @@ export function primitive(raw: unknown, column: string): Primitive {
 	);
 }
 
+export function dimensionKey(value: unknown, index: number, key: KeyCol | undefined): Primitive {
+	const cell = primitive(value, `dimension ${index + 1}`);
+	if (key?.type !== "decimal" || cell === null) return cell;
+	const digits = cellDigits(cell);
+	const result = digits === undefined ? undefined : decimalNumber(digits);
+	if (result === undefined)
+		throw new EngineError(
+			"QUERY_INVALID",
+			"A decimal group cannot be represented exactly. Filter the rows or view records.",
+		);
+	return result;
+}
+
 /** How a row of a level is laid out: [bucket][keys][labels of ci keys][measure columns]. */
 export type Layout = {
 	grain?: Grain;
 	bucket: boolean;
-	keys: number;
-	/** For each key: whether a label column follows the keys for it. */
-	labelled: readonly boolean[];
+	keys: readonly KeyCol[];
 	measures: readonly { width: number; decode: (raw: readonly unknown[]) => Cell }[];
 };
 
@@ -55,11 +69,13 @@ export function decodeRow(layout: Layout, raw: readonly unknown[]): Decoded {
 		return part;
 	};
 	const bucket = layout.bucket ? bucketLabel(next(1)[0], layout.grain) : null;
-	const key = next(layout.keys).map((v, i) => primitive(v, `dimension ${i + 1}`));
-	const labels = next(layout.labelled.filter(Boolean).length).map((v, i) =>
+	const key = next(layout.keys.length).map((v, i) => dimensionKey(v, i, layout.keys[i]));
+	const labels = next(layout.keys.filter((k) => k.label !== undefined).length).map((v, i) =>
 		primitive(v, `label ${i + 1}`),
 	);
-	const shown = key.map((k, i) => (layout.labelled[i] === true ? (labels.shift() ?? null) : k));
+	const shown = key.map((k, i) =>
+		layout.keys[i]?.label === undefined ? k : (labels.shift() ?? null),
+	);
 	return { bucket, key, shown, cells: decodeCells(layout.measures, rest), raw: rest };
 }
 

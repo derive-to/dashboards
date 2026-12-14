@@ -53,6 +53,7 @@ export const dashboardProps = {
 	view: prop<Value<Board, "view">>(Object),
 	shell: prop<Value<Board, "shell">>(Object),
 	onViewChange: prop<Value<Board, "onViewChange">>(Function),
+	onWidgetEditorChange: prop<Value<Board, "onWidgetEditorChange">>(Function),
 	linkDropped: prop<Value<Board, "linkDropped">>(Array),
 	linkFor: prop<Value<Board, "linkFor">>(Function),
 	tiles: prop<Value<Board, "tiles">>(String),

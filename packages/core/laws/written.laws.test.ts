@@ -5,8 +5,7 @@ import type { StoredFilter } from "../src/query/filter";
 import { toWire } from "../src/query/to-wire";
 import type { StoredQuery, WireQuery } from "../src/query/types";
 import { writtenQuery } from "../src/query/written";
-import { parseCommands } from "../src/schema/commands";
-import { storedQuerySchema } from "../src/schema/document";
+import { agentQuerySchema, parseCommands, storedQuerySchema } from "../src/schema/index";
 
 /**
  * A widget's query as it may be written. A stored query has an id on every entry, order entry
@@ -148,6 +147,40 @@ describe("a widget's query as it may be written", () => {
 				expect(toWire(again).wire).toEqual(toWire(stored).wire);
 			}
 		}
+	});
+
+	it.each([
+		[
+			["m2", undefined],
+			["m2", "m1"],
+		],
+		[
+			[undefined, undefined, "m1"],
+			["m3", "m2", "m1"],
+		],
+		[
+			["m3", "b", undefined],
+			["m3", "b", "m1"],
+		],
+	])("keeps supplied ids and unoccupied positions when naming %j", (names, ids) => {
+		const question = {
+			source: "job",
+			measures: names.map((id) => ({ ...(id === undefined ? {} : { id }), measure: "job.count" })),
+			dimensions: [{ member: "job.status", limit: 1, rankBy: { by: ids[1], dir: "desc" } }],
+			calc: [{ formula: { op: "/", args: [{ ref: ids[0] }, { ref: ids[1] }] }, readsAs: ids[1] }],
+			order: [{ by: ids[1], dir: "asc" }],
+		};
+		const stored = read(question);
+		expect(stored.measures.map((m) => m.id)).toEqual(ids);
+		expect(writtenQuery(stored)).toEqual(stored);
+		const wire = agentQuerySchema.parse(question);
+		expect(wire).toEqual(toWire(stored).wire);
+		expect(wire.calc?.[0]).toMatchObject({
+			formula: { args: [{ ref: "m1" }, { ref: "m2" }] },
+			readsAs: "m2",
+		});
+		expect(wire.order?.[0]?.by).toBe("m2");
+		expect(wire.dimensions?.[0]?.rankBy?.by).toBe("m2");
 	});
 
 	it("fills in no id an order entry already has", () => {

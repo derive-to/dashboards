@@ -8,7 +8,7 @@ import {
 	parseMemberId,
 	sourceOf,
 } from "../../model/member";
-import { keptBack, sensitiveNames } from "../../model/sensitive";
+import { type Sensitivity, sensitivityOf } from "../../model/sensitive";
 import type { DimensionDef, MeasureDef, Model, Numeric, SourceDef } from "../../model/types";
 import { memberLabel } from "../../result/columns";
 import type { Cell } from "../types";
@@ -63,7 +63,7 @@ const bucketName = (dimension: string) => `${BUCKET}${dimension}`;
 export const isDistinctField = (name: string): boolean => name.startsWith(DISTINCT);
 
 /** One source of the model, by name: what a drill's fields are built from. */
-type Of = { model: Model; source: string; def: SourceDef };
+type Of = { sensitivity: Sensitivity; source: string; def: SourceDef };
 
 /**
  * The dimension that answers for a distinct count's values: the first the model declares on
@@ -107,7 +107,7 @@ const setField = (column: string): DimensionDef => ({
 
 /** A row's own value of a measure, where the source's rows carry it and no kept-back field reads it. */
 const valueFields = (at: Of, name: string, of: string | undefined): [string, DimensionDef][] =>
-	of === undefined || at.def.records?.values === false || keptBack(at.model, at.source, of)
+	of === undefined || at.def.records?.values === false || at.sensitivity.keptBack(at.source, of)
 		? []
 		: [[valueName(name), textField(of)]];
 
@@ -121,7 +121,7 @@ const distinctFields = (
 	distinct: string | undefined,
 ): [string, DimensionDef][] =>
 	distinct === undefined ||
-	keptBack(at.model, at.source, distinct) ||
+	at.sensitivity.keptBack(at.source, distinct) ||
 	distinctOwner(at.def, distinct) === undefined
 		? []
 		: [[distinctName(name), textField(distinct)]];
@@ -155,14 +155,13 @@ function measureFields(at: Of, name: string, m: MeasureDef): [string, DimensionD
 
 /** A number's declared buckets as a bucket field, offered in Breakdown in its place. */
 function bucketFields(at: Of): [string, DimensionDef][] {
-	const sensitive = sensitiveNames(at.model, at.source);
 	return Object.entries(at.def.dimensions).flatMap(([name, d]): [string, DimensionDef][] =>
 		d.kind === "number" &&
 		d.buckets !== undefined &&
 		d.buckets.length > 0 &&
-		!sensitive.has(name) &&
 		d.hidden !== true &&
-		d.drill !== false
+		d.drill !== false &&
+		at.sensitivity.owners(memberIdOf(at.source, name)).length === 0
 			? [
 					[
 						bucketName(name),
@@ -180,8 +179,8 @@ function bucketFields(at: Of): [string, DimensionDef][] {
 }
 
 /** One source with a drill's own fields. */
-function drillSource(model: Model, source: string, def: SourceDef): SourceDef {
-	const at = { model, source, def };
+function drillSource(at: Of): SourceDef {
+	const { def } = at;
 	const fields = [
 		...Object.entries(def.measures).flatMap(([n, m]) => measureFields(at, n, m)),
 		...bucketFields(at),
@@ -205,10 +204,14 @@ function drillSource(model: Model, source: string, def: SourceDef): SourceDef {
 
 /** The model a drill reads: each source with its drill's own fields (`dd_...`). */
 export function drillModel(model: Model): Model {
+	const sensitivity = sensitivityOf(model);
 	return {
 		...model,
 		sources: Object.fromEntries(
-			Object.entries(model.sources).map(([n, s]) => [n, drillSource(model, n, s)]),
+			Object.entries(model.sources).map(([source, def]) => [
+				source,
+				drillSource({ sensitivity, source, def }),
+			]),
 		),
 	};
 }
@@ -241,7 +244,8 @@ const OF_MEASURE: readonly string[] = Object.freeze([VALUE, FLAG, SET, MIN]);
 /** The source a member id is a member of: its own, or the one its join reaches. */
 function ownerSource(model: Model, ref: { source: string; join?: string }): string | undefined {
 	if (ref.join === undefined) return ref.source;
-	return ownEntry(sourceOf(model, ref.source)?.joins, ref.join)?.to;
+	const source = sourceOf(model, ref.source);
+	return (ownEntry(source?.joins, ref.join) ?? ownEntry(source?.paths, ref.join))?.to;
 }
 
 /** The dimension that answers for a distinct count's values field, by the measure's name. */

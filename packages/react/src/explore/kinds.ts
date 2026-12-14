@@ -74,7 +74,7 @@ export function fitDrawn(
 	kinds: readonly string[],
 ): BuilderState {
 	const query = next.query;
-	if (next === before || query === undefined) return next;
+	if ((query === before.query && next.kind === before.kind) || query === undefined) return next;
 	const offered = kindsFor(query, kinds);
 	const kept = next.kind === "table" ? !isOneNumber(query) : offered.includes(next.kind);
 	if (kept) return next;

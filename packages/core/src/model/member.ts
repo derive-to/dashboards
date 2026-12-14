@@ -1,6 +1,6 @@
-import type { DimensionDef, MeasureDef, Model, SourceDef } from "./types";
+import type { DimensionDef, JoinDef, MeasureDef, Model, SourceDef } from "./types";
 
-/** A member id: `source.name` for an own member, `source.join.name` one join away. */
+/** A member id: `source.name` for an own member, `source.join.name` through a named join or path. */
 export type MemberRef = { source: string; join?: string; name: string };
 
 /** The one place member ids are parsed. Undefined for anything else, never a guess. */
@@ -44,7 +44,40 @@ export function ownEntry<T>(map: Readonly<Record<string, T>> | undefined, name: 
 export const sourceOf = (model: Model, name: string): SourceDef | undefined =>
 	ownEntry(model.sources, name);
 
-export type ResolvedDimension = { source: string; join?: string; dimension: DimensionDef };
+export type ResolvedDimension = {
+	source: string;
+	join?: string;
+	via?: readonly string[];
+	dimension: DimensionDef;
+};
+
+export function groupingJoins(sources: Model["sources"], source: string) {
+	const root = ownEntry(sources, source);
+	const entries = [...Object.entries(root?.joins ?? {}), ...Object.entries(root?.paths ?? {})];
+	return entries.filter(([name]) => joinSteps(sources, source, name) !== undefined);
+}
+
+function toOne(join: JoinDef | undefined): join is JoinDef {
+	return join?.relationship === "many_to_one" || join?.relationship === "one_to_one";
+}
+
+export function joinSteps(
+	sources: Model["sources"],
+	source: string,
+	name: string,
+): JoinDef[] | undefined {
+	let current = ownEntry(sources, source);
+	const path = ownEntry(current?.paths, name);
+	const steps: JoinDef[] = [];
+	for (const key of path?.via ?? [name]) {
+		if (typeof key !== "string") return undefined;
+		const join = ownEntry(current?.joins, key);
+		if (!toOne(join)) return undefined;
+		steps.push(join);
+		current = ownEntry(sources, join.to);
+	}
+	return current && steps.length > 0 ? steps : undefined;
+}
 
 function ownDimension(model: Model, source: string, name: string): ResolvedDimension | undefined {
 	const dimension = ownEntry(sourceOf(model, source)?.dimensions, name);
@@ -57,10 +90,13 @@ function joinedDimension(
 	join: string,
 	name: string,
 ): ResolvedDimension | undefined {
-	const def = ownEntry(sourceOf(model, source)?.joins, join);
-	if (def === undefined || def.relationship === "one_to_many") return undefined;
+	const steps = joinSteps(model.sources, source, join) ?? [];
+	const def = steps.at(-1);
+	if (!def) return undefined;
 	const dimension = ownEntry(sourceOf(model, def.to)?.dimensions, name);
-	return dimension === undefined ? undefined : { source: def.to, join, dimension };
+	if (!dimension) return undefined;
+	const via = steps.slice(0, -1).map((j) => j.to);
+	return { source: def.to, join, dimension, ...(via.length > 0 ? { via } : {}) };
 }
 
 /** The type of value a dimension holds: what a filter on it compares and a column of it is. */
@@ -78,7 +114,7 @@ export function dimensionValueType(def: DimensionDef): DimensionValueType {
 }
 
 /**
- * The dimension a member id names, seen from `sourceName`: own, or one hop through a join
+ * The dimension a member id names, seen from `sourceName`: own, or a join or path
  * that reaches at most one row. Undefined when it does not exist.
  */
 export function resolveDimension(

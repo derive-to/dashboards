@@ -27,7 +27,8 @@ import { type Asked, admitRead, admitWritten, keptFrom } from "./authorize";
 import { type Cache, manifest } from "./cache";
 import { type cursorKey, macHex, type macKey } from "./cursor-seal";
 import type { CheckedDashboard } from "./dashboard-documents";
-import { adapterFor } from "./dashboards";
+import { storageFor } from "./dashboards";
+import { HttpError } from "./http";
 import { labelColumns } from "./labels";
 import { listing } from "./listing";
 import type { ReadBatch } from "./read-batch";
@@ -264,9 +265,9 @@ async function labelled(x: Execution, answer: Answered): Promise<Answered> {
 /** With `queryLog`, one row per answer, written where the host runs background work; never fails a request. */
 function record(x: Execution, answer: Answered): void {
 	const { options } = x.rt;
-	const adapter = options.queryLog === true ? adapterFor(options, x.request) : undefined;
-	if (adapter === undefined) return;
-	const task = logQuery(adapter, x.principal, x.query.source, answer).catch(() => null);
+	const storage = options.queryLog === true ? storageFor(options, x.request) : undefined;
+	if (storage === undefined) return;
+	const task = logQuery(storage.db, x.principal, x.query.source, answer).catch(() => null);
 	options.advanced?.backgroundTasks?.handler(task);
 }
 
@@ -279,14 +280,21 @@ const actorOf = (principal: Principal): string =>
 			: `server:${principal.rule}`;
 
 async function answered(x: Execution): Promise<Answered> {
-	const bound = await bind(x);
+	const answer = await read(x, await bind(x));
+	if (x.rt.options.query?.rejectUnread === true) {
+		const issue = answer.receipt.warnings.find((w) => w.code === "VALUE_UNREAD");
+		if (issue !== undefined) throw new HttpError(422, "VALUE_UNREAD", issue.message);
+	}
+	return answer;
+}
+
+async function read(x: Execution, bound: Bound): Promise<Answered> {
 	const { cache, options } = x.rt;
 	// With a context, an answer is kept only where the host says its context and the viewer
 	// decide it (`context.cacheable`); then both key it.
 	const contextual = options.context !== undefined;
 	if (cache === undefined || (contextual && options.context?.cacheable !== true))
 		return compute(x, bound);
-	const on = [...bound.lock, ...bound.required].map((e) => e.on);
 	const key = {
 		principal: x.principal,
 		...(contextual ? { context: scopeOf(x.request).key, actor: actorOf(x.principal) } : {}),
@@ -296,7 +304,7 @@ async function answered(x: Execution): Promise<Answered> {
 		calendar: x.calendar,
 		maxRows: bound.maxRows,
 		now: formatTextTime(requestInstant(x.now, bound.input.quantumSeconds)),
-		sources: manifest(options.model, bound.input.query, on),
+		sources: manifest(options, bound.input.query, [...bound.lock, ...bound.required]),
 	};
 	const answer = await cache.answer(key, () => compute(x, bound));
 	// Equal predicates share rows. Which filter controls applied belongs to this request.

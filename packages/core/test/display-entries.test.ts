@@ -124,6 +124,21 @@ describe("an option that names a value of the widget's query", () => {
 		).toEqual([]);
 	});
 
+	it("does not keep a value selection when the id now identifies a group", () => {
+		const display = { bars: ["revenue"] };
+		const before = { ...start, widgets: { w: { ...queried, display } } };
+		const next = {
+			kind: "aggregate" as const,
+			source: "orders",
+			dimensions: [{ id: "revenue", member: "plan" }],
+			measures: [{ id: "n", measure: "count" }],
+		};
+		const after = { ...start, widgets: { w: { ...queried, display, queries: { main: next } } } };
+		expect(editedDisplayIssues(before, after)).toMatchObject([
+			{ code: "DISPLAY_INVALID", path: ["widgets", "w", "display", "bars"] },
+		]);
+	});
+
 	it("is refused when an edit sets it, and left alone when the edit sets something else", () => {
 		const doc = (widget: Widget): Doc => ({ ...start, widgets: { w: widget } });
 		const paths = (before: Doc, after: Doc) =>

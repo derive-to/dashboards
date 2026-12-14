@@ -1,4 +1,5 @@
 import { OPERAND_LIMIT } from "../exact/stored";
+import { formatExact } from "../exact/text";
 import { decimalColumns, readColumns } from "../model/storage";
 import type { MeasureDef, Numeric } from "../model/types";
 import { exprLinearTerms } from "../model/validate/expr";
@@ -93,21 +94,25 @@ const anyOf = (tests: readonly Fragment[]) =>
 	tests.length === 0 ? sql`FALSE` : sql`(${join(tests, sql` OR `)})`;
 
 /**
- * The worst stored exact value among a group's rows, as a level that merges by max: 2 for a
- * NaN in a decimal column (refused), 1 for a value that is no operand (`minorUnits` gives none:
+ * A stored exact value on one row, as a level that merges by max: 2 for a
+ * NaN in a decimal column (refused), 1 for a value that is no operand (`operand` gives none:
  * it is unread, and `sqlUnread` counts it), 0 when every value is one. A level reads it as a
  * window over every group, so a NaN in any row is refused and an unread value noted, whichever
  * group it falls in and whatever a LIMIT keeps, with no statement of its own.
  */
-export function storedPart(b: Build, query: WireQuery, alias: string): Part | undefined {
+export function storedLevel(b: Build, query: WireQuery, alias: string): Fragment | undefined {
 	const columns = readColumns(b.model, query).flatMap((c) => (c.kind === "exact" ? [c] : []));
 	if (columns.length === 0) return undefined;
 	const nan = decimalColumns(b.model, query).map((c) => b.dialect.notFinite(ident(alias, c)));
 	const unread = columns.map((c) => {
 		const column = ident(alias, c.column);
-		return sql`(${column} IS NOT NULL AND ${minorUnits(b, column, c.numeric)} IS NULL)`;
+		return operand(b, column, c.numeric).unread;
 	});
-	const level = sql`CASE WHEN ${anyOf(nan)} THEN 2 WHEN ${anyOf(unread)} THEN 1 ELSE 0 END`;
+	return sql`CASE WHEN ${anyOf(nan)} THEN 2 WHEN ${anyOf(unread)} THEN 1 ELSE 0 END`;
+}
+export function storedPart(b: Build, query: WireQuery, alias: string): Part | undefined {
+	const level = storedLevel(b, query, alias);
+	if (level === undefined) return;
 	return { agg: sql`max(${level})`, merge: "max" };
 }
 
@@ -143,26 +148,29 @@ function float(raw: unknown): Cell {
 	return Number.isFinite(value) ? value : null;
 }
 
-/**
- * A stored exact value as a whole number of minor units below `OPERAND_LIMIT`, as the one
- * reader reads it, or null when it is not one: then it is unread, and `sqlUnread` counts it.
- */
-export function minorUnits(b: Build, column: Fragment, numeric: Exact): Fragment {
-	if (b.dialect.minorUnits) return b.dialect.minorUnits(column, numeric);
+/** Check the bound before scaling. Even multiplying by 100 can overflow a valid numeric. */
+export function operand(b: Build, column: Fragment, numeric: Exact) {
+	if (b.dialect.minorUnits) {
+		const units = b.dialect.minorUnits(column, numeric);
+		return { units, unread: sql`(${column} IS NOT NULL AND ${units} IS NULL)` };
+	}
 	const value = b.dialect.cast(column, "numeric");
-	const units =
-		numeric.stored === "minor_units"
-			? value
-			: sql`(${value} * ${keyword(`1${"0".repeat(numeric.scale)}`)})`;
-	const limit = keyword(String(OPERAND_LIMIT));
-	return sql`CASE WHEN ${units} = trunc(${units}) AND abs(${units}) < ${limit} THEN trunc(${units}) END`;
+	const scale = numeric.stored === "minor_units" ? 0 : numeric.scale;
+	const limit = keyword(formatExact(OPERAND_LIMIT, scale));
+	const valid = sql`(abs(${value}) < ${limit} AND ${value} = trunc(${value},${scale}))`;
+	const whole = scale === 0 ? value : sql`${value} * ${keyword(String(10n ** BigInt(scale)))}`;
+	return {
+		units: sql`CASE WHEN ${valid} THEN trunc(${whole}) END`,
+		unread: sql`(${column} IS NOT NULL AND NOT ${valid})`,
+	};
 }
 
 export type OfMeasure = Extract<MeasureDef, { of: unknown }>;
 
-function rowExact(b: Build, scope: Scope, def: OfMeasure & { numeric: Exact }): Fragment {
+export function rowExact(b: Build, scope: Scope, def: OfMeasure & { numeric: Exact }): Fragment {
 	const terms = exprLinearTerms(def.of).map((t) => {
-		const units = minorUnits(b, ident(scope.alias, t.column), def.numeric);
+		const { units } = operand(b, ident(scope.alias, t.column), def.numeric);
+		if (t.coefficient === 1) return units;
 		return (
 			b.dialect.scaleUnits?.(units, t.coefficient) ??
 			sql`${keyword(String(t.coefficient))} * ${units}`

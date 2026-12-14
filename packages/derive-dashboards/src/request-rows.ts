@@ -1,5 +1,5 @@
-import { canonical, type DashAdapter, type Row, type Tenant } from "@derive-to/dashboards-core";
-import { dashboardRow } from "./store/rows";
+import { canonical, type Row, type Tenant } from "@derive-to/dashboards-core";
+import { dashboardRow, type StoreContext } from "./store/rows";
 
 /**
  * The dashboard rows one request's checks read (who made it, for `can`; which stored row an id
@@ -10,14 +10,14 @@ const read = new WeakMap<Request, Map<string, Promise<Row | null>>>();
 
 export function requestDashboardRow(
 	request: Request,
-	adapter: DashAdapter,
+	storage: StoreContext,
 	tenant: Tenant,
 	by: { id: string } | { key: string },
 ): Promise<Row | null> {
 	const rows = read.get(request) ?? new Map<string, Promise<Row | null>>();
 	read.set(request, rows);
 	const key = canonical({ tenant, by });
-	const found = rows.get(key) ?? dashboardRow(adapter, tenant, by);
+	const found = rows.get(key) ?? dashboardRow(storage, tenant, by);
 	rows.set(key, found);
 	return found;
 }

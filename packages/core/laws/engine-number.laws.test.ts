@@ -2,7 +2,13 @@ import { PGlite } from "@electric-sql/pglite";
 import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { session } from "../conformance/pglite";
-import { EngineError, foldFunctionSql, runQuery } from "../src/engine/index";
+import {
+	EngineError,
+	foldFunctionSql,
+	readRecords,
+	runQuery,
+	sqlReader,
+} from "../src/engine/index";
 import { type BoundFilter, defineModel, type Sql, type WireQuery } from "../src/index";
 import { evaluate, OracleError, type OracleInput } from "../src/oracle/index";
 
@@ -257,4 +263,221 @@ describe("A model expression's `round` and `abs`", () => {
 			{ numRuns: 300 },
 		);
 	}, 60_000);
+});
+
+describe("number dimensions in records", () => {
+	const query: WireQuery = {
+		kind: "aggregate",
+		source: "num",
+		measures: [{ id: "m1", measure: "num.count" }],
+	};
+	const input = { model, principal, now: NOW, calendar, query };
+
+	it("keeps ordinary numeric cells as numbers and digits a double loses as text", async () => {
+		const over = "7.00000000000000000001";
+		const under = "6.99999999999999999999";
+		const big = "-9007199254740993";
+		const limit = "9007199254740992";
+		await load([
+			{ kind: "a", i: null, b: null, n: ["7.50", 7.5], f: null },
+			{ kind: "b", i: null, b: [big, Number(big)], n: [over, 7], f: null },
+			{ kind: "c", i: null, b: [limit, Number(limit)], n: [under, 7], f: null },
+			{
+				kind: "d",
+				i: null,
+				b: ["9007199254740991", Number.MAX_SAFE_INTEGER],
+				n: ["-0.00000001", -1e-8],
+				f: null,
+			},
+			{ kind: "e", i: null, b: null, n: [`-${over}`, -7], f: null },
+		]);
+		const page = await readRecords(
+			input,
+			{ limit: 5, shape: { columns: ["n", "b"] } },
+			sqlReader(session(db)),
+		);
+		expect(page.rows).toEqual([
+			[7.5, null],
+			[over, big],
+			[under, limit],
+			[-1e-8, Number.MAX_SAFE_INTEGER],
+			[`-${over}`, null],
+		]);
+	});
+
+	it.each(["asc", "desc"] as const)(
+		"keeps the stored digits and orders by them across %s pages",
+		async (dir) => {
+			const low = "123456789012345.12345678901230000000";
+			const high = "123456789012345.12345678901240000000";
+			const big = "9007199254740993";
+			await load([
+				{ kind: "a", i: ["8", 8], b: [big, Number(big)], n: [high, Number(high)], f: ["1.5", 1.5] },
+				{ kind: "b", i: ["9", 9], b: null, n: [low, Number(low)], f: null },
+				{ kind: "c", i: null, b: null, n: null, f: null },
+			]);
+			const shape = { columns: ["kind", "n", "b", "i", "f"], order: [["n", dir]] } as const;
+			const read = (after?: string) =>
+				readRecords(
+					input,
+					{ shape, limit: 1, ...(after === undefined ? {} : { after }) },
+					sqlReader(session(db)),
+				);
+			const first = await read();
+			const second = await read(first.next);
+			const last = await read(second.next);
+			const higher = ["a", high, big, 8, 1.5];
+			const lower = ["b", low, null, 9, null];
+			expect(first.rows).toEqual([dir === "asc" ? lower : higher]);
+			expect(second.rows).toEqual([dir === "asc" ? higher : lower]);
+			expect(last.rows).toEqual([["c", null, null, null, null]]);
+			expect(last.next).toBeUndefined();
+		},
+	);
+});
+
+describe("decimal number dimensions", () => {
+	const source = model.sources.num;
+	const dimensions = {
+		...source.dimensions,
+		n: { kind: "number", column: "n", storage: "decimal" },
+		b: { kind: "number", column: "b", storage: "decimal" },
+	} as const;
+	const num = { ...source, dimensions };
+	const exact = { ...model, sources: { num } };
+	const base = { model: exact, principal, now: NOW, calendar };
+	const above = "1.000000000000000001";
+	const below = "0.999999999999999999";
+	const big = "9007199254740993";
+	const row = (kind: string, value: string | null, id: string | null): Row => ({
+		kind,
+		i: null,
+		f: null,
+		n: value === null ? null : [value, Number(value)],
+		b: id === null ? null : [id, Number(id)],
+	});
+	const rows = [
+		row("a", "1", "1"),
+		row("b", above, "9007199254740992"),
+		row("c", below, big),
+		row("d", "1.00", "2"),
+		row("e", "2", "3"),
+		row("f", null, null),
+	];
+	const read = async (filters: BoundFilter) => {
+		const page = await readRecords(
+			{ ...base, query: queryOf(filters) },
+			{ shape: { columns: ["kind"] }, limit: 10 },
+			sqlReader(session(db)),
+		);
+		return page.rows.map((r) => r[0]);
+	};
+	it.each([
+		["equals", [1], ["a", "d"]],
+		["notEquals", [1], ["b", "c", "e", "f"]],
+		["in", [1, 2], ["a", "d", "e"]],
+		["notIn", [1, 2], ["b", "c", "f"]],
+		["gt", [1], ["b", "e"]],
+		["gte", [1], ["a", "b", "d", "e"]],
+		["lt", [1], ["c"]],
+		["lte", [1], ["a", "c", "d"]],
+		["between", [1, 2], ["a", "b", "d", "e"]],
+		["equals", [above], ["b"]],
+		["between", [below, above], ["a", "b", "c", "d"]],
+		["set", [], ["a", "b", "c", "d", "e"]],
+		["notSet", [], ["f"]],
+	] as const)("compares %s against the stored digits %j", async (op, values, ids) => {
+		await load(rows);
+		expect(await read({ member: "num.n", op, values })).toEqual(ids);
+	});
+	it("accepts a bigint as digits", async () => {
+		await load(rows);
+		expect(await read({ member: "num.b", op: "equals", values: [big] })).toEqual(["c"]);
+	});
+	it.each([Number(big), "not a number", true])(
+		"refuses an unsafe or invalid literal %j under negation",
+		async (value) => {
+			await expect(
+				read({ member: "num.b", op: "notEquals", values: [value] }),
+			).rejects.toMatchObject({ code: "QUERY_INVALID" });
+		},
+	);
+	it("refuses reversed decimal bounds before evaluating them", async () => {
+		await expect(
+			read({ member: "num.n", op: "between", values: [above, below] }),
+		).rejects.toMatchObject({ code: "QUERY_INVALID" });
+	});
+	it.each([{}, { limit: 2, other: true }] as const)(
+		"never merges unrepresentable group keys %j",
+		async (cut) => {
+			await load(rows);
+			const query: WireQuery = {
+				...queryOf({ all: [] }),
+				dimensions: [
+					{ id: "d1", member: "num.n", ...cut },
+					{ id: "d2", member: "num.kind", limit: 2 },
+				],
+			};
+			await expect(runQuery({ ...base, query }, session(db))).rejects.toMatchObject({
+				code: "QUERY_INVALID",
+			});
+		},
+	);
+	it("answers exact filters before grouping, including the cut and Other", async () => {
+		const data = await load(rows);
+		const query: WireQuery = {
+			...queryOf({ member: "num.n", op: "in", values: [1, 2] }),
+			dimensions: [
+				{ id: "d1", member: "num.n", limit: 1, other: true },
+				{ id: "d2", member: "num.kind", limit: 3 },
+			],
+		};
+		const expected = data.filter((r) => ["a", "d", "e"].includes(r.kind));
+		const actual = await runQuery({ ...base, query }, session(db));
+		expect(actual.answer).toEqual(oracle({ ...base, query, data: { num: expected } }));
+		expect(defineModel(exact)).toBe(exact);
+	});
+	it.each(["contains", "notContains", "startsWith"] as const)(
+		"refuses a text operator %s on a decimal column",
+		async (op) => {
+			await expect(read({ member: "num.n", op, values: ["1"] })).rejects.toMatchObject({
+				code: "QUERY_INVALID",
+			});
+		},
+	);
+	it.each([[], [1, 2]] as const)("refuses an ambiguous equality filter %#", async (...values) => {
+		await expect(read({ member: "num.n", op: "equals", values })).rejects.toMatchObject({
+			code: "QUERY_INVALID",
+		});
+	});
+	it("keeps a physical numeric policy as strict as the dimension it reads", async () => {
+		await load(rows);
+		const policy = { rules: [{ allow: { column: "n", op: "equals", values: [1] } }] } as const;
+		const guarded = defineModel({ ...exact, sources: { num: { ...num, policy } } });
+		const page = await readRecords(
+			{ ...base, model: guarded, query: queryOf({ all: [] }) },
+			{ shape: { columns: ["kind"] }, limit: 10 },
+			sqlReader(session(db)),
+		);
+		expect(page.rows).toEqual([["a"], ["d"]]);
+	});
+	it("puts the two sides of an exact bucket edge in their own groups", async () => {
+		await load(rows);
+		const band = { kind: "bucket", of: "n", edges: [1], labels: ["below", "above"] } as const;
+		const bucketed = defineModel({
+			...exact,
+			sources: { num: { ...num, dimensions: { ...dimensions, band } } },
+		});
+		const query: WireQuery = {
+			...queryOf({ all: [] }),
+			dimensions: [{ id: "d1", member: "num.band" }],
+			order: [{ by: "d1", dir: "asc" }],
+		};
+		const result = await runQuery({ ...base, model: bucketed, query }, session(db));
+		expect(result.answer.rows).toEqual([
+			["above", { t: "int", v: "4" }],
+			["below", { t: "int", v: "1" }],
+			[null, { t: "int", v: "1" }],
+		]);
+	});
 });

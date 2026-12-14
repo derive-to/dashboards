@@ -1,11 +1,13 @@
 import { canonical } from "../value/canonical";
-import type { Doc, LayoutItem, TabId, Widget, WidgetId } from "./types";
+import { displacedEntries } from "./display-entries";
+import type { CommandBody, Doc, LayoutItem, TabId, Widget, WidgetId } from "./types";
 
 /** Where a widget sits: its tab and its place on it. */
 export type Placement = { tab: TabId; at: Omit<LayoutItem, "widget"> };
 
 /** What a widget edit touched. */
-export type WidgetPart = "title" | "kind" | "display" | "query";
+export const WIDGET_PARTS = ["title", "description", "kind", "display", "query"] as const;
+export type WidgetPart = (typeof WIDGET_PARTS)[number];
 
 /**
  * One difference between two versions of a dashboard, as a person reads it: per widget (added,
@@ -49,12 +51,30 @@ export function placementOf(doc: Doc, widget: WidgetId): Placement | undefined {
 }
 
 function partsChanged(before: Widget, after: Widget): WidgetPart[] {
-	const parts: WidgetPart[] = [];
-	if (before.title !== after.title) parts.push("title");
-	if (before.kind !== after.kind) parts.push("kind");
-	if (!same(before.display, after.display)) parts.push("display");
-	if (!same(before.queries, after.queries)) parts.push("query");
-	return parts;
+	return WIDGET_PARTS.filter((part) => {
+		const key = part === "query" ? "queries" : part;
+		return !same(before[key], after[key]);
+	});
+}
+
+/** Keep theirs drops whole commands. Give each changed field its own command in one save. */
+export function widgetEdits(before: Widget, widget: Widget, widgetId: string): CommandBody[] {
+	const commands: CommandBody[] = [];
+	const update = { type: "widget.update", id: widgetId } as const;
+	if (before.title !== widget.title) commands.push({ ...update, title: widget.title });
+	const description = widget.description ?? "";
+	if ((before.description ?? "") !== description) commands.push({ ...update, description });
+	if (before.kind !== widget.kind) commands.push({ ...update, kind: widget.kind });
+	const display = { ...widget.display };
+	for (const { option, value } of displacedEntries(before, widget).filter((d) => d.kept))
+		display[option] = value;
+	if (!same(before.display ?? {}, display)) commands.push({ ...update, display });
+	const changed = Object.entries(widget.queries).filter(
+		([name, query]) => !same(before.queries[name], query),
+	);
+	for (const [name, query] of changed)
+		commands.push({ type: "widget.setQuery", id: widgetId, name, query });
+	return commands;
 }
 
 const withPlace = (place: Placement | undefined) => (place === undefined ? {} : { place });

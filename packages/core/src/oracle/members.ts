@@ -70,8 +70,16 @@ function dimensionOf(input: OracleInput, source: string, member: string): Resolv
 /** The value of a member id on a row of its source; a hidden or missing join target is null. */
 export function memberValue(input: OracleInput, row: SourceRow, member: string): Primitive {
 	const resolved = dimensionOf(input, row.source, member);
-	const owner = resolved.join === undefined ? row : target(input, row, resolved.join);
-	return owner === undefined ? null : dimensionValue(input, owner, resolved.dimension);
+	let owner = row;
+	if (resolved.join !== undefined) {
+		const path = sourceOf(input.model, row.source).paths?.[resolved.join];
+		for (const step of path?.via ?? [resolved.join]) {
+			const next = target(input, owner, step);
+			if (!next) return null;
+			owner = next;
+		}
+	}
+	return dimensionValue(input, owner, resolved.dimension);
 }
 
 /** The collation of a member: "ci" only for a string dimension that declares it. */

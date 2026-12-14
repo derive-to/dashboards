@@ -69,6 +69,12 @@ function readValueOf(model: Model, source: SourceName, dim: ValueDim): ReadValue
 		case "string":
 			return { kind: "string", column: dim.column, collation: dim.collation };
 		case "number":
+			if (dim.storage === "decimal")
+				throw new EngineError(
+					"QUERY_INVALID",
+					"Decimal number dimensions require PostgreSQL decimal or integer columns.",
+				);
+			return { kind: dim.kind, column: dim.column };
 		case "boolean":
 			return { kind: dim.kind, column: dim.column };
 		case "time":

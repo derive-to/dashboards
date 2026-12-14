@@ -4,8 +4,11 @@ import {
 	canonical,
 	controlFieldIssues,
 	controlFieldOffers,
+	type DateRange,
 	type Doc,
+	explicitSpan,
 	type Issue,
+	isDateOnly,
 	lockChanged,
 	type Offer,
 	type Principal,
@@ -17,9 +20,10 @@ import {
 	type StoredLockEntry,
 	toWire,
 	type Viewer,
-	type Widget,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
+import { EngineError } from "@derive-to/dashboards-core/engine";
+import { queryTime } from "@derive-to/dashboards-core/internal";
 import {
 	type Asked,
 	askedOf,
@@ -38,6 +42,7 @@ import type { Runtime } from "./execute";
 import { allows, asksOnEveryRead } from "./grant";
 import { HttpError } from "./http";
 import { dashboardResource } from "./owner";
+import { dashboardZone } from "./request";
 
 /**
  * The checks an edit passes: every query, filter and lock readable by the editor (the host's
@@ -59,6 +64,20 @@ function wireOf(query: Parameters<typeof toWire>[0]) {
 	}
 }
 
+export function checkRange(range: DateRange | undefined, timezone?: string) {
+	if (!range || !("from" in range)) return;
+	if (timezone === undefined && isDateOnly(range.from) !== isDateOnly(range.to)) return;
+	if (!explicitSpan(range, timezone ?? "UTC"))
+		throw new EngineError("RANGE_INVALID", "The date range is not valid.");
+}
+
+export function checkTime(rt: Runtime, query: WireQuery, timezone?: string) {
+	queryTime(rt.options, query);
+	checkRange(query.time?.range, timezone);
+}
+
+type Check = { asked: Asked; timezone?: string };
+
 /**
  * One query an editor brings, as the engine reads it: it resolves against the model, the host
  * grants them `view` on every source and member it reads (asked whether or not it asks on every
@@ -66,18 +85,10 @@ function wireOf(query: Parameters<typeof toWire>[0]) {
  * (`checkReads`): no member the sensitive rule keeps from them, and where the host asks on every
  * read, what a `ref` in it reads through its join too. The host is asked about each once.
  */
-async function checkBuilt(rt: Runtime, viewer: Viewer, wire: WireQuery, asked: Asked) {
-	await authorizeFree(rt.options, viewer, wire, asked);
-	await checkReads(rt, viewer, wire, asked);
+async function checkBuilt(rt: Runtime, viewer: Viewer, wire: WireQuery, check: Check) {
+	await authorizeFree(rt.options, viewer, wire, check.asked);
+	await checkReads(rt, viewer, wire, check);
 }
-
-/** One stored query an editor brings (`checkBuilt`); one that names a missing formula part is refused. */
-const checkQuery = (
-	rt: Runtime,
-	viewer: Viewer,
-	query: Parameters<typeof toWire>[0],
-	asked: Asked,
-) => checkBuilt(rt, viewer, wireOf(query), asked);
 
 /**
  * What a person answers for under their access as it is now: nothing in `query` reads a member
@@ -85,11 +96,12 @@ const checkQuery = (
  * `everyRead`), they have `view` on each source and member it reads. A name the model does not
  * have reads nothing, and is left to the check that says so.
  */
-async function checkReads(rt: Runtime, viewer: Viewer, query: WireQuery, asked?: Asked) {
+async function checkReads(rt: Runtime, viewer: Viewer, query: WireQuery, check: Check) {
 	const reads = readsOf(rt.options, query);
 	refuseSensitive(rt.options, viewer, reads.members);
 	if (asksOnEveryRead(rt.options.access))
-		await authorizeReads(rt.options, viewer, { ...reads, asked });
+		await authorizeReads(rt.options, viewer, { ...reads, asked: check.asked });
+	checkTime(rt, query, check.timezone);
 }
 
 /** A filter on one source, as a query that reads only what the filter reads. */
@@ -101,13 +113,6 @@ const filterRead = (entry: StoredLockEntry): WireQuery => {
 /** A dashboard's own filter for each source (`scope.bySource`), each as a filter on that source. */
 const scopeEntries = (doc: Doc): StoredLockEntry[] =>
 	Object.entries(doc.scope.bySource).map(([on, filter]) => ({ id: on, on, filter }));
-
-/**
- * A filter an editor brings as one every tile of its source is narrowed by: one of their own,
- * checked as a query that reads what it reads (`checkBuilt`).
- */
-const checkFilter = (rt: Runtime, viewer: Viewer, entry: StoredLockEntry, asked: Asked) =>
-	checkBuilt(rt, viewer, filterRead(entry), asked);
 
 /**
  * The lock entries an editor brings: each a filter they could test rows with, so none reads a
@@ -123,7 +128,7 @@ async function checkLocks(
 	asked: Asked,
 ) {
 	// oxlint-disable-next-line no-await-in-loop -- one check per entry, in order
-	for (const entry of entries) await checkReads(rt, viewer, filterRead(entry), asked);
+	for (const entry of entries) await checkReads(rt, viewer, filterRead(entry), { asked });
 }
 
 /**
@@ -145,7 +150,7 @@ export async function checkCommands(
 	);
 	const asked: Asked = new Map();
 	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
-	for (const query of queries) await checkQuery(rt, viewer, query, asked);
+	for (const query of queries) await checkBuilt(rt, viewer, wireOf(query), { asked });
 	await checkLocks(
 		rt,
 		viewer,
@@ -292,7 +297,7 @@ async function checkFilters(rt: Runtime, viewer: Viewer, placed: readonly Placed
 	const refused = await refusedField(rt, viewer, fields, asked);
 	if (refused !== undefined) throw filterRefusal(refused);
 	// oxlint-disable-next-line no-await-in-loop -- one check per field, in the order named
-	for (const field of fields) await checkReads(rt, viewer, fieldRead(field), asked);
+	for (const field of fields) await checkReads(rt, viewer, fieldRead(field), { asked });
 	// Nothing wrong is the usual case, and is known without asking the host anything more.
 	if (placedIssues(rt, placed).length === 0) return;
 	// Something is: it is said with the name a typo most likely meant, which is offered only
@@ -300,26 +305,6 @@ async function checkFilters(rt: Runtime, viewer: Viewer, placed: readonly Placed
 	const issues = placedIssues(rt, placed, await readableOffers(rt, viewer, { placed, asked }));
 	const [first] = issues;
 	if (first !== undefined) throw new HttpError(400, "EDIT_REFUSED", first.message, { issues });
-}
-
-/** Widgets brought back whole (a put-back on review): every query in them must be one the editor may read. */
-export async function checkWidgets(
-	rt: Runtime,
-	viewer: Viewer,
-	dashboard: Resource,
-	widgets: readonly Widget[],
-) {
-	const commands = widgets.map(
-		(widget, i): Command => ({
-			commandId: String(i),
-			type: "widget.add",
-			tab: "",
-			id: String(i),
-			widget,
-			at: { x: 0, y: 0, w: 1, h: 1 },
-		}),
-	);
-	await checkCommands(rt, viewer, dashboard, commands);
 }
 
 /**
@@ -335,12 +320,14 @@ export async function checkDocument(
 	docs: { restored: Doc; current: Doc | undefined },
 ) {
 	const { restored: doc, current } = docs;
+	const timezone = dashboardZone(rt.options, doc);
+	checkRange(doc.scope.dateRange, timezone);
 	const queries = Object.values(doc.widgets).flatMap((w) => Object.values(w.queries));
 	const asked: Asked = new Map();
 	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
-	for (const query of queries) await checkQuery(rt, viewer, query, asked);
+	for (const query of queries) await checkBuilt(rt, viewer, wireOf(query), { asked, timezone });
 	// oxlint-disable-next-line no-await-in-loop -- one check per source's filter, in order
-	for (const entry of scopeEntries(doc)) await checkFilter(rt, viewer, entry, asked);
+	for (const entry of scopeEntries(doc)) await checkBuilt(rt, viewer, filterRead(entry), { asked });
 	// A lock that comes back with the document is theirs to answer for, as if they had set it.
 	if (current === undefined || lockChanged(current, doc))
 		await checkLocks(rt, viewer, doc.scope.lock ?? [], asked);
@@ -425,8 +412,10 @@ export async function checkCommitted(
 ) {
 	const asked: Asked = new Map();
 	const reads = changedReads(rt, docs.from, docs.to);
+	const timezone = dashboardZone(rt.options, docs.to);
+	checkRange(docs.to.scope.dateRange, timezone);
 	// oxlint-disable-next-line no-await-in-loop -- one check per read, in order
-	for (const read of reads) await checkReads(rt, viewer, read, asked);
+	for (const read of reads) await checkReads(rt, viewer, read, { asked, timezone });
 }
 
 /**

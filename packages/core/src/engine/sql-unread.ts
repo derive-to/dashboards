@@ -1,15 +1,25 @@
+import { answerInvalid } from "../error/refusal";
 import { readColumns } from "../model/storage";
+import { hasSegments } from "../query/segments";
 import type { WireQuery } from "../query/types";
 import { INSTANTS } from "../time/instant";
 import type { Unread } from "../value/stored";
-import { spanOf } from "./checks";
+import { answerSpans } from "./checks";
 import { instantSql } from "./members";
-import { minorUnits } from "./numbers";
+import { checkStored } from "./nan";
+import { operand, storedPart } from "./numbers";
 import { factRows } from "./prepare";
 import { read } from "./read";
 import { type Fragment, ident, join, sql } from "./sql";
 import type { SqlBase } from "./sql-pass";
 import { queryTime } from "./time";
+
+function countAt(rows: readonly (readonly unknown[])[], width: number, at: number): number {
+	const value = rows[0]?.[at];
+	if (rows.length !== 1 || rows[0]?.length !== width || !/^\d+$/u.test(String(value)))
+		throw answerInvalid("unread", "Expected one unread count per checked column.");
+	return Number(value);
+}
 
 /** Whether the database's own type reads a storage: then every stored value is an instant. */
 const typed = (storage: unknown) => storage === "timestamptz" || storage === "date";
@@ -33,28 +43,33 @@ async function timeUnread(base: SqlBase, query: WireQuery): Promise<Unread[]> {
 	const rows = factRows(base.b, query);
 	const test = unreadSql(ident("f", time.column), instantSql(base.b, "f", time));
 	const body = sql`SELECT count(*) FROM ${rows.from} WHERE ${rows.where} AND ${test}`;
-	const [row] = await read(base, body);
-	const count = Number(row?.[0] ?? 0);
+	const count = countAt(await read(base, body), 1, 0);
 	return count === 0 ? [] : [{ source: query.source, column: time.column, count }];
 }
 
 /**
- * The exact values that are set but are no operand (`minorUnits` gives none: past the scale or
- * the operand bound), over the rows the query aggregates, in one statement. Only when a read
- * noted one (`storedPart`): an answer whose values all read runs no statement for this.
+ * The exact values that are set but are no operand (`operand` gives none: past the scale or
+ * the operand bound). A rank cut can skip prior-only groups. Check both spans before claiming
+ * full coverage even when every ranked group passed the storage check.
  */
 async function exactUnread(base: SqlBase, query: WireQuery): Promise<Unread[]> {
 	const columns = readColumns(base.b.model, query).flatMap((c) => (c.kind === "exact" ? [c] : []));
-	if (columns.length === 0 || !base.seen.unread) return [];
-	const rows = factRows(base.b, query, spanOf(base.input, query));
+	const cut = query.time?.compare !== undefined && hasSegments(query);
+	if (columns.length === 0 || !(base.seen.unread || cut)) return [];
+	const rows = factRows(base.b, query, ...answerSpans(base.input, query));
 	const counts = columns.map((c) => {
 		const column = ident("f", c.column);
-		const units = minorUnits(base.b, column, c.numeric);
-		return sql`count(*) FILTER (WHERE ${column} IS NOT NULL AND ${units} IS NULL)`;
+		return sql`count(*) FILTER (WHERE ${operand(base.b, column, c.numeric).unread})`;
 	});
-	const [row] = await read(base, sql`SELECT ${join(counts)} FROM ${rows.from} WHERE ${rows.where}`);
+	const check = cut ? storedPart(base.b, query, "f") : undefined;
+	if (check) counts.push(check.agg);
+	const result = await read(
+		base,
+		sql`SELECT ${join(counts)} FROM ${rows.from} WHERE ${rows.where}`,
+	);
+	if (check) checkStored(result[0]?.[columns.length], base.seen);
 	return columns.flatMap((c, i) => {
-		const count = Number(row?.[i] ?? 0);
+		const count = countAt(result, counts.length, i);
 		return count === 0 ? [] : [{ source: query.source, column: c.column, count }];
 	});
 }

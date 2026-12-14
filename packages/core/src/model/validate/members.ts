@@ -258,7 +258,15 @@ function numberIssues(measure: Aggregate, path: Path): Issue[] {
 }
 
 function aggregateIssues(source: SourceDef, measure: Aggregate, path: Path): Issue[] {
+	const format: unknown = measure.format;
 	return [
+		...when(
+			format === "fixed" &&
+				(measure.kind === "percentile" || measure.kind === "avg" || measure.numeric === "float"),
+			"HINT_INVALID",
+			[...path, "format"],
+			"A fixed format takes a sum, minimum or maximum of an exact column.",
+		),
 		...partitionIssues(source, measure, [...path, "partitionBy"]),
 		...(typeof measure.of === "string" ? [] : exprIssues(source, measure.of, [...path, "of"])),
 		...percentileIssues(measure, path),

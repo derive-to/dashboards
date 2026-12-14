@@ -71,12 +71,12 @@ export function comparisonQuery(
 	query: WireQuery,
 	span: Span,
 	calendar: Calendar,
-): { query: WireQuery; range: { from: string; to: string } } | undefined {
+): { query: WireQuery; span: Span; range: { from: string; to: string } } | undefined {
 	const time = query.time;
 	if (time?.compare === undefined) return undefined;
 	const shifted = comparisonSpan(time, span, calendar);
 	const range = { from: formatTextTime(shifted.from), to: formatTextTime(shifted.to) };
 	const { compare: _compare, ...rest } = time;
 	const { limit: _limit, other: _other, ...base } = query;
-	return { query: { ...base, time: { ...rest, range } }, range };
+	return { query: { ...base, time: { ...rest, range } }, range, span: shifted };
 }

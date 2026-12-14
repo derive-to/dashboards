@@ -1,13 +1,55 @@
+import type { DashAdapter } from "@derive-to/dashboards-core";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createTables, deriveDashboards } from "../src/index";
-import { add, ask, count, idOf, options, published, ready } from "./draft-fixture";
+import { adapter, add, ask, count, idOf, options, published, ready } from "./draft-fixture";
 import { call } from "./fixture";
 import { pgliteAdapter } from "./pglite-adapter";
 
 beforeAll(() => ready);
 
 describe("editing safely when others edit too", () => {
+	it.each([undefined, 2])(
+		"cannot publish a draft opened after an empty review with expectedGeneration %s",
+		async (expectedGeneration) => {
+			const dashboardId = await published("Closed", 1);
+			const database: DashAdapter = {
+				...adapter,
+				transaction: async (run) => {
+					database.transaction = (next) => adapter.transaction(next);
+					try {
+						return await adapter.transaction(run);
+					} finally {
+						await ask("/dashboards/draft/start", "admin", { dashboardId });
+						await ask("/dashboards/draft/apply", "admin", {
+							dashboardId,
+							expectedRevision: 0,
+							commands: [add("later", "replacement")],
+						});
+					}
+				},
+			};
+			const { handler } = deriveDashboards({ ...options, database });
+			const request = {
+				dashboardId,
+				expectedRevision: 1,
+				expectedGeneration,
+				head: 1,
+				requestId: "stale",
+			};
+			const stale = await call("/dashboards/draft/publish", "admin", request, { handler });
+			const read = await ask("/dashboards/get", "member", { dashboardId });
+			const fresh = await ask("/dashboards/draft/preview", "admin", { dashboardId });
+			expect([
+				stale.status,
+				stale.body.error?.code,
+				read.body.version,
+				fresh.body.revision,
+			]).toEqual([409, "DRAFT_CLOSED", 1, 1]);
+			expect(fresh.body.doc?.widgets.replacement).toEqual(count);
+		},
+	);
+
 	it("lets one of two simultaneous edits or publishes win, and answers the other", async () => {
 		const id = idOf((await ask("/dashboards/new", "admin", { title: "Race" })).body);
 		const [one, two] = await Promise.all([

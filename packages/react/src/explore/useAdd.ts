@@ -4,7 +4,7 @@ import {
 	type DraftResponse,
 	type Widget,
 } from "@derive-to/dashboards-core";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "../context";
 import { listKey } from "../DashboardList";
@@ -41,17 +41,25 @@ function addEdits(draft: DraftResponse, widget: Widget, press: Press): CommandBo
  * beside itself. A press whose answer never came keeps its ids, so pressing again adds nothing
  * twice; one refused starts afresh.
  */
-export function useAdd(widget: Widget | undefined, onOpen: OpenDashboard) {
+export function useAdd(widget: Widget, open: boolean, onOpen: OpenDashboard) {
 	const { client, messages, contextKey } = useDashboards();
-	const list = useSWR(listKey(contextKey), () => client.listDashboards());
+	const list = useSWR(open ? listKey(contextKey) : null, () => client.listDashboards());
 	const [busy, setBusy] = useState<string>();
 	const [said, setSaid] = useState<Readonly<Record<string, string>>>({});
 	const presses = useRef(new Map<string, Press>());
+	const opening = useRef<Press | undefined>(undefined);
+	useEffect(() => {
+		if (!open) return;
+		return () => {
+			opening.current = undefined;
+		};
+	}, [open]);
 	const add = async (target: AddTarget) => {
 		const key = keyOf(target);
-		if (widget === undefined || busy !== undefined) return;
+		if (busy !== undefined) return;
 		const press = presses.current.get(key) ?? pressOf(() => crypto.randomUUID(), 1);
 		presses.current.set(key, press);
+		opening.current = press;
 		setBusy(key);
 		setSaid(({ [key]: _was, ...rest }) => rest);
 		try {
@@ -63,7 +71,7 @@ export function useAdd(widget: Widget | undefined, onOpen: OpenDashboard) {
 			const draft = await writeToDraft(client, opened, (d) => addEdits(d, own, press), press);
 			presses.current.delete(key);
 			void list.mutate();
-			onOpen(draft.dashboardId, { widgetId: press.widgetId });
+			if (opening.current === press) onOpen(draft.dashboardId, { widgetId: press.widgetId });
 		} catch (failure) {
 			if (!uncertainWrite(failure)) presses.current.delete(key);
 			setSaid((was) => ({ ...was, [key]: refusalWords(failure, messages) }));

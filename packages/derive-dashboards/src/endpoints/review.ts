@@ -1,12 +1,11 @@
 import { createDashEndpoint } from "@derive-to/dashboards-core";
 import { bodies, parseWith } from "../body";
-import { checkCommitted, checkWidgets } from "../checks";
+import { checkCommands, checkCommitted } from "../checks";
 import { servedDraft } from "../dashboard-id";
 import { editorOf, rebasedDraft, rowId, storeFor } from "../editing";
 import type { Runtime } from "../execute";
 import { dashboardResource } from "../owner";
 import { userOf } from "../request";
-import { expectDraftGeneration, expectDraftRevision } from "../store/rows";
 import { editDashboard } from "./access";
 
 /** Stepping back an edit, and seeing what publishing would do now. */
@@ -55,21 +54,6 @@ function rebaseEndpoint(rt: Runtime) {
 				const user = userOf(principal);
 				const id = await rowId(rt, request, user, body.dashboardId);
 				const store = storeFor(rt, request);
-				const restore = body.restore ?? [];
-				if (restore.length > 0) {
-					// A widget put back is built again: its queries must be ones the editor may
-					// read. The store puts back only the draft's own widgets, at the revision named,
-					// so this checks exactly what comes back.
-					const draft = await store.getDraft({ ...editorOf(user), id });
-					expectDraftRevision(draft?.revision, body.expectedRevision);
-					expectDraftGeneration(draft?.generation, body.expectedGeneration);
-					const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
-					const widgets = restore.flatMap((w) => {
-						const widget = draft?.doc.widgets[w];
-						return widget === undefined ? [] : [widget];
-					});
-					await checkWidgets(rt, user.viewer, resource, widgets);
-				}
 				const move = {
 					...editorOf(user),
 					id,
@@ -79,13 +63,17 @@ function rebaseEndpoint(rt: Runtime) {
 						: { expectedGeneration: body.expectedGeneration }),
 					head: body.head,
 					drop: body.drop ?? [],
-					restore,
+					restore: body.restore ?? [],
 				};
 				// The draft as it would stand on the newer version changes nothing its author may
 				// not read now, a change made before they lost access included: worked out first,
 				// nothing written, then moved at the same generation, revision and head, so the
 				// document written is the one checked.
 				const next = await rebasedDraft(rt, request, move);
+				if (next.restored.length > 0) {
+					const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
+					await checkCommands(rt, user.viewer, resource, next.restored);
+				}
 				await checkCommitted(rt, user.viewer, { from: next.onto, to: next.doc });
 				const rebased = await store.rebase({ ...move, expectedGeneration: next.generation });
 				return servedDraft(rebased, body.dashboardId);

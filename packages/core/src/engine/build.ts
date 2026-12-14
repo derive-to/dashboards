@@ -1,9 +1,9 @@
 import { EngineError } from "../error/refusal";
-import { parseMemberId } from "../model/member";
-import type { Model } from "../model/types";
+import { joinSteps, resolveDimension } from "../model/member";
+import type { JoinDef, Model } from "../model/types";
 import type { BoundFilter } from "../query/filter";
 import type { Calendar } from "../query/types";
-import type { JoinName, SourceName } from "../types/primitives";
+import type { SourceName } from "../types/primitives";
 import { sourceDef } from "./access";
 import type { Dialect } from "./dialect";
 import type { AccessPlan } from "./plan";
@@ -18,28 +18,27 @@ export type Build = {
 	dialect: Dialect;
 	calendar: Calendar;
 	plan: AccessPlan;
-	relations: Map<SourceName, Fragment>;
+	relations: Map<SourceName, { name: Fragment; body: Fragment }>;
 	building: Set<SourceName>;
+	sources: Set<SourceName>;
 	/** Renders a source's access terms; set by the statement module to break the import cycle. */
 	terms: (b: Build, source: SourceName, alias: string) => Fragment;
 };
 
-/** Where member ids are read: a source under an alias, with the to-one joins it needs. */
-export type Scope = { source: SourceName; alias: string; joins: ReadonlyMap<JoinName, string> };
+type Joined = { local: string; step: JoinDef; alias: string; match: string };
+export type Scope = { source: SourceName; alias: string; parents: ReadonlyMap<string, Joined> };
 
-/** The joins a list of member ids needs from `source`: every `source.join.name`, and own refs. */
-function joinsFor(model: Model, source: SourceName, members: readonly string[]): Set<JoinName> {
-	const joins = new Set<JoinName>();
-	for (const id of members) {
-		const ref = parseMemberId(id);
-		if (ref === undefined || ref.source !== source) {
-			throw new EngineError("MEMBER_UNKNOWN", `"${id}" is not a dimension of "${source}".`);
-		}
-		if (ref.join !== undefined) joins.add(ref.join);
-		const own = sourceDef(model, source).dimensions[ref.name];
-		if (ref.join === undefined && own?.kind === "ref") joins.add(own.join);
-	}
-	return joins;
+function memberSteps(model: Model, source: string, id: string) {
+	const resolved = resolveDimension(model, source, id);
+	if (!resolved)
+		throw new EngineError("MEMBER_UNKNOWN", `"${id}" is not a dimension of "${source}".`);
+	const { dimension, join: role } = resolved;
+	const path = role === undefined ? [] : joinSteps(model.sources, source, role);
+	if (!path) throw new EngineError("JOIN_UNKNOWN", `There is no join "${role}" to one row.`);
+	if (dimension.kind !== "ref") return path;
+	const label = joinSteps(model.sources, resolved.source, dimension.join);
+	if (!label) throw new EngineError("JOIN_UNKNOWN", `Missing label join "${dimension.join}".`);
+	return [...path, ...label];
 }
 
 /** The member ids a filter reads on its own row; some and none read child rows, in their own scope. */
@@ -54,8 +53,8 @@ export function filterMembers(filter: BoundFilter | undefined): string[] {
 
 /** The visibility relation of a source, built on first use. */
 export function relation(b: Build, source: SourceName): Fragment {
-	const name = ident(`v_${source}`);
-	if (b.relations.has(source)) return name;
+	const defined = b.relations.get(source);
+	if (defined) return defined.name;
 	if (b.building.has(source)) {
 		throw new EngineError(
 			"PLAN_ASSERTION",
@@ -65,7 +64,8 @@ export function relation(b: Build, source: SourceName): Fragment {
 	b.building.add(source);
 	const body = b.terms(b, source, "s");
 	b.building.delete(source);
-	b.relations.set(source, body);
+	const name = ident(`dd:${b.relations.size}`);
+	b.relations.set(source, { name, body });
 	return name;
 }
 
@@ -75,22 +75,32 @@ export function scopeFrom(
 	from: { source: SourceName; alias: string; relation: Fragment },
 	members: readonly string[],
 ): { scope: Scope; from: Fragment } {
-	const def = sourceDef(b.model, from.source);
-	const joins = new Map<JoinName, string>();
+	const parents = new Map<string, Joined>();
 	const parts: Fragment[] = [sql`${from.relation} AS ${ident(from.alias)}`];
-	for (const name of joinsFor(b.model, from.source, members)) {
-		const target = def.joins?.[name];
-		if (target === undefined || target.relationship === "one_to_many") {
-			throw new EngineError("JOIN_UNKNOWN", `There is no join "${name}" to one row.`);
-		}
-		const alias = `${from.alias}_${name}`;
-		const on = joinConditions(b.dialect, target.on, from.alias, alias);
+	const used: Joined[] = [];
+	function reach(local: string, step: JoinDef) {
+		const shared = used.find((j) => j.local === local && j.step === step);
+		if (shared) return shared;
+		const match = step.on[0]?.[1];
+		if (match === undefined)
+			throw new EngineError("JOIN_UNKNOWN", `Missing join columns for "${step.to}".`);
+		const alias = `${from.alias}_${used.length}`;
+		const on = joinConditions(b.dialect, step.on, local, alias);
 		parts.push(
-			sql`LEFT JOIN ${relation(b, target.to)} AS ${ident(alias)} ON ${join(on, sql` AND `)}`,
+			sql`LEFT JOIN ${relation(b, step.to)} AS ${ident(alias)} ON ${join(on, sql` AND `)}`,
 		);
-		joins.set(name, alias);
+		const parent = { local, step, alias, match };
+		used.push(parent);
+		return parent;
 	}
-	return { scope: { source: from.source, alias: from.alias, joins }, from: join(parts, sql` `) };
+	for (const id of new Set(members)) {
+		let owner: Joined | undefined;
+		for (const step of memberSteps(b.model, from.source, id)) {
+			owner = reach(owner?.alias ?? from.alias, step);
+		}
+		if (owner) parents.set(id, owner);
+	}
+	return { scope: { source: from.source, alias: from.alias, parents }, from: join(parts, sql` `) };
 }
 
 /** Each pair of physical join columns, including joins used by access rules. */
@@ -109,6 +119,7 @@ export function joinConditions(
 
 /** The physical table of a source. */
 export function table(b: Build, source: SourceName): Fragment {
+	b.sources.add(source);
 	const def = sourceDef(b.model, source);
 	// A source of the host's own sql is read as a subquery, its text as written: model code, never input.
 	if (def.sql !== undefined)
@@ -121,8 +132,8 @@ export function table(b: Build, source: SourceName): Fragment {
 
 /** `WITH` and every relation the statement used, in dependency order. */
 export function withClause(b: Build): Fragment {
-	const ctes = [...b.relations.entries()].map(
-		([source, body]) => sql`${ident(`v_${source}`)} AS NOT MATERIALIZED (${body})`,
+	const ctes = [...b.relations.values()].map(
+		({ name, body }) => sql`${name} AS NOT MATERIALIZED (${body})`,
 	);
 	return ctes.length === 0 ? sql`` : sql`WITH ${join(ctes)} `;
 }

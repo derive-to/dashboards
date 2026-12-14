@@ -2,7 +2,12 @@ import type { Dialect } from "../engine/dialect";
 import type { RunOptions } from "./provider";
 
 /** SQL text with its parameters, built by a dialect. Never concatenated from user input. */
-export type Sql = { text: string; params: readonly Param[] };
+export type Sql = {
+	text: string;
+	params: readonly Param[];
+	/** Model sources the SQL reader references, including parents read for access. */
+	sources?: readonly string[];
+};
 export type Param = string | number | boolean | null | Uint8Array;
 
 export type ColumnType =

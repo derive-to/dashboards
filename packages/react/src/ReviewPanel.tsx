@@ -4,6 +4,7 @@ import {
 	type Doc,
 	type Refusal,
 } from "@derive-to/dashboards-core";
+import { useState } from "react";
 import { ConfirmButton } from "./ConfirmButton";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
@@ -19,51 +20,6 @@ function changesIn(
 	const said = refusals.map((r) => words.undone(r.body.type, r.widget?.title));
 	const unique = [...new Set(said)].join("; ");
 	return unique.charAt(0).toUpperCase() + unique.slice(1);
-}
-
-/**
- * The changes to one widget that no longer apply, for one reason: what they were, why, and the
- * ways out. Drop drops them all, since dropping one alone leaves the others still refused. Put
- * the widget back is offered only when the person's draft still has the widget to put back.
- */
-function Refused(props: {
-	refusals: readonly Refusal[];
-	review: Review;
-	busy: boolean;
-	canPutBack: boolean;
-}) {
-	const { refusals, review, busy } = props;
-	const { messages } = useDashboards();
-	const [refusal] = refusals;
-	if (refusal === undefined) return null;
-	const { widget } = refusal;
-	return (
-		<li className="dd-refused">
-			<p>
-				{/* What the change was comes first, so the person knows what Drop would lose. */}
-				<strong>{changesIn(refusals, messages)}</strong>:{" "}
-				{refusal.issue.code === "WIDGET_UNKNOWN" ? messages.widgetGone : refusal.issue.message}
-			</p>
-			<div className="dd-row">
-				<ConfirmButton
-					label={messages.dropChange}
-					confirm={messages.dropForGood}
-					busy={busy}
-					onConfirm={() => void review.drop(...refusals.map((r) => r.commandId))}
-				/>
-				{widget === undefined || !props.canPutBack ? null : (
-					<button
-						type="button"
-						className="dd-button"
-						disabled={busy}
-						onClick={() => void review.putBack(widget.id)}
-					>
-						{messages.putBack}
-					</button>
-				)}
-			</div>
-		</li>
-	);
 }
 
 /** The moves that close every side gap, on every tab, as one edit; empty when there are none. */
@@ -103,28 +59,74 @@ function byWidget(refused: readonly Refusal[]): Refusal[][] {
 	return [...groups.values()];
 }
 
-/** The changes that no longer apply, one card per widget, each with its two ways out. */
+/** The server can move a draft forward only once all its refusals are resolved. */
 function RefusedList({ review, edit, busy }: { review: Review; edit: DraftEditor; busy: boolean }) {
 	const { messages } = useDashboards();
-	const refused = byWidget(review.preview?.refused ?? []);
-	if (refused.length === 0) return null;
+	const [restore, setRestore] = useState<string[]>([]);
+	const groups = byWidget(review.preview?.refused ?? []);
+	if (groups.length === 0) return null;
+	const many = groups.length > 1;
+	const drop = groups.flatMap((group) => {
+		const first = group[0];
+		return first?.issue.code === "WIDGET_UNKNOWN" &&
+			first.widget &&
+			restore.includes(first.widget.id)
+			? []
+			: group.map((r) => r.commandId);
+	});
 	return (
 		<section>
 			<h4>{messages.cannotApply}</h4>
 			<ul className="dd-changes">
-				{refused.map((group) => {
-					const widget = group[0]?.widget;
+				{groups.map((group) => {
+					const first = group[0];
+					if (!first) return null;
+					const missing = first.issue.code === "WIDGET_UNKNOWN";
+					const widget = first.widget;
+					const back = missing && widget && edit.draft?.doc.widgets[widget.id] ? widget : undefined;
 					return (
-						<Refused
-							key={group[0]?.commandId}
-							refusals={group}
-							review={review}
-							busy={busy}
-							canPutBack={widget !== undefined && edit.draft?.doc.widgets[widget.id] !== undefined}
-						/>
+						<li className="dd-refused" key={first.commandId}>
+							<p>
+								<strong>{changesIn(group, messages)}</strong>:{" "}
+								{missing ? messages.widgetGone : first.issue.message}
+							</p>
+							{back === undefined ? null : many ? (
+								<label className="dd-row">
+									<input
+										type="checkbox"
+										checked={restore.includes(back.id)}
+										disabled={busy}
+										onChange={(e) => {
+											setRestore(
+												e.target.checked
+													? [...restore, back.id]
+													: restore.filter((id) => id !== back.id),
+											);
+										}}
+									/>
+									{messages.putBack} · {back.title}
+								</label>
+							) : (
+								<button
+									type="button"
+									className="dd-button"
+									disabled={busy}
+									onClick={() => void review.putBack(back.id)}
+								>
+									{messages.putBack}
+								</button>
+							)}
+						</li>
 					);
 				})}
 			</ul>
+			<ConfirmButton
+				key={JSON.stringify(restore)}
+				label={many ? messages.resolveChanges(restore.length, drop.length) : messages.dropChange}
+				confirm={many ? messages.confirmChanges : messages.dropForGood}
+				busy={busy}
+				onConfirm={() => void (many ? review.decide({ drop, restore }) : review.drop(...drop))}
+			/>
 		</section>
 	);
 }
@@ -231,7 +233,12 @@ export function ReviewPanel(
 	return (
 		<Panel title={messages.reviewTitle} onClose={props.onClose}>
 			<Merged review={review} onPoint={onPoint} />
-			<RefusedList review={review} edit={edit} busy={busy} />
+			<RefusedList
+				key={JSON.stringify(preview, ["generation", "revision", "head"])}
+				review={review}
+				edit={edit}
+				busy={busy}
+			/>
 			<OverlapList review={review} busy={busy} />
 			<section>
 				<h4>{messages.yourChanges}</h4>

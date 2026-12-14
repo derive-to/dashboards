@@ -1,13 +1,13 @@
-import type { CommandBody, DashAdapter, Recorded } from "@derive-to/dashboards-core";
-import { now } from "./rows";
+import type { CommandBody, Recorded } from "@derive-to/dashboards-core";
+import { now, type StoreContext } from "./rows";
 
 /** A draft's commands as it keeps them: each with the edit (revision) it came in. */
 
 export type Kept = Recorded & { revision: number; digest: string };
 
 /** The draft's commands in the order they were applied. */
-export async function keptCommands(tx: DashAdapter, draftId: unknown): Promise<Kept[]> {
-	const rows = await tx.findMany({
+export async function keptCommands(tx: StoreContext, draftId: unknown): Promise<Kept[]> {
+	const rows = await tx.db.findMany({
 		table: "dd_dashboard_draft_command",
 		where: [{ field: "draft_id", value: draftId }],
 		orderBy: [{ field: "seq", direction: "asc" }],
@@ -24,7 +24,7 @@ export async function keptCommands(tx: DashAdapter, draftId: unknown): Promise<K
 
 /** A draft's commands as rows, numbered from `first`; written in one statement where the store can. */
 export async function writeCommands(
-	tx: DashAdapter,
+	tx: StoreContext,
 	a: { draftId: unknown; commands: readonly Kept[]; first: number; at: string },
 ): Promise<void> {
 	const rows = a.commands.map((k, i) => ({
@@ -37,21 +37,21 @@ export async function writeCommands(
 		created_at: a.at,
 	}));
 	if (rows.length === 0) return;
-	if (tx.createMany !== undefined) {
-		await tx.createMany({ table: "dd_dashboard_draft_command", rows });
+	if (tx.db.createMany !== undefined) {
+		await tx.db.createMany({ table: "dd_dashboard_draft_command", rows });
 		return;
 	}
 	// oxlint-disable-next-line no-await-in-loop -- a store without createMany, one row at a time
-	for (const data of rows) await tx.create({ table: "dd_dashboard_draft_command", data });
+	for (const data of rows) await tx.db.create({ table: "dd_dashboard_draft_command", data });
 }
 
 /** Replaces a draft's kept commands with these, in order. */
 export async function rewriteCommands(
-	tx: DashAdapter,
+	tx: StoreContext,
 	draftId: unknown,
 	kept: readonly Kept[],
 ): Promise<void> {
-	await tx.deleteMany({
+	await tx.db.deleteMany({
 		table: "dd_dashboard_draft_command",
 		where: [{ field: "draft_id", value: draftId }],
 	});

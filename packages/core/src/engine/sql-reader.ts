@@ -1,14 +1,20 @@
+import { EngineError } from "../error/refusal";
+import type { WireQuery } from "../query/types";
 import type { ReadSession, Sql } from "../types/source";
 import { spanOf } from "./checks";
+import { accessOf, readable } from "./context";
 import type { Dialect } from "./dialect";
 import type { Seen } from "./nan";
 import { postgres } from "./postgres";
+import { factRows } from "./prepare";
 import { keptBySets } from "./rank-sets";
 import type { Reader } from "./reader";
+import { ident, sql } from "./sql";
 import { sqlBase } from "./sql-pass";
 import { sqlRecords } from "./sql-records";
 import { readsOf, type SplitState, splitState } from "./sql-split";
 import { sqlUnread } from "./sql-unread";
+import type { EngineInput } from "./types";
 
 const keyOf = (s: Sql): string =>
 	JSON.stringify([s.text, s.params.map((p) => (p instanceof Uint8Array ? { bytes: [...p] } : p))]);
@@ -61,4 +67,28 @@ function readerOn(session: ReadSession, dialect: Dialect, seen: Seen, split?: Sp
  */
 export function sqlReader(given: ReadSession, dialect: Dialect = postgres): Reader {
 	return readerOn(once(given), dialect, { unread: false });
+}
+
+export type SqlSelection = Omit<EngineInput, "query" | "maxRows"> &
+	Pick<WireQuery, "source" | "filters"> & {
+		time?: Pick<NonNullable<WireQuery["time"]>, "dimension" | "range">;
+	};
+
+export async function sqlSelection(input: SqlSelection, session: ReadSession, dialect: Dialect) {
+	const { source, filters, time } = input;
+	const query: WireQuery = {
+		kind: "aggregate",
+		source,
+		measures: [],
+		...(filters === undefined ? {} : { filters }),
+		...(time === undefined ? {} : { time }),
+	};
+	const request = { ...input, query };
+	const plan = accessOf(request);
+	if (!readable(plan, source)) throw new EngineError("PLAN_ASSERTION", "Source unavailable.");
+	const base = sqlBase(request, plan, { session, seen: { unread: false } }, dialect);
+	const { from, where, scope } = factRows(base.b, query, spanOf(request, query));
+	const unread = await sqlUnread(base, query);
+	const rows = sql`SELECT ${ident(scope.alias)}.* FROM ${from} WHERE ${where}`;
+	return { base, rows, unread };
 }

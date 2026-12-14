@@ -49,6 +49,8 @@ export type BuilderState = {
 	 * queries, a plugin's own fields) is saved back as it was.
 	 */
 	base?: Widget;
+	/** Explore returns an edit of the opening tile, even after its last change is undone. */
+	edited?: true;
 };
 
 /** A new widget's range: the last 7 days, today included. */

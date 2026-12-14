@@ -1,8 +1,9 @@
 import type { QueryRefusalCode } from "./codes";
 
-/** Why an engine refused or failed a query. The codes are the oracle's, plus three of its own. */
+/** Why an engine refused or failed a query. The codes are the oracle's, plus failures of the query, plan or data. */
 export type EngineErrorCode =
 	| QueryRefusalCode
+	| "QUERY_INVALID"
 	| "PLAN_ASSERTION"
 	| "NUMERIC_STORAGE"
 	| "ANSWER_INVALID";

@@ -1,14 +1,16 @@
-import { type Author, type DashAdapter, reduceAll, type Tenant } from "@derive-to/dashboards-core";
+import { reduceAll } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
 import { keptColumns, keptCommands } from "./commands";
 import {
 	advanceDraft,
-	baseDoc,
+	draftDocs,
 	draftOf,
 	expectRevision,
 	inTransaction,
 	now,
 	openDraft,
+	type StoreContext,
+	type StoreInput,
 } from "./rows";
 
 /**
@@ -16,20 +18,11 @@ import {
  * with its commands applied, so it is rebuilt without that edit's commands. They come back,
  * so a client can apply them again as Redo. The draft's revision moves on, as for any edit.
  */
-export function undo(
-	db: DashAdapter,
-	a: {
-		tenant: Tenant;
-		id: string;
-		author: Author;
-		expectedGeneration?: number;
-		expectedRevision: number;
-	},
-) {
-	return inTransaction(db, async (tx) => {
+export function undo(store: StoreContext, a: StoreInput<"undo">) {
+	return inTransaction(store, async (tx) => {
 		const { row } = await openDraft(tx, a);
 		expectRevision(row, a.expectedRevision);
-		const base = baseDoc(row);
+		const { base } = draftDocs(tx, row);
 		const kept = await keptCommands(tx, row.id);
 		if (kept.length === 0)
 			throw new HttpError(409, "NOTHING_TO_UNDO", "The draft has no edits left to undo.");
@@ -47,7 +40,7 @@ export function undo(
 		const revision = Number(row.revision) + 1;
 		const set = { spec: outcome.doc, revision, ...keptColumns(remaining), updated_at: now() };
 		await advanceDraft(tx, row, set);
-		await tx.deleteMany({
+		await tx.db.deleteMany({
 			table: "dd_dashboard_draft_command",
 			where: [
 				{ field: "draft_id", value: row.id },
@@ -55,7 +48,7 @@ export function undo(
 			],
 		});
 		return {
-			draft: draftOf({ ...row, ...set }),
+			draft: draftOf(tx, { ...row, ...set }),
 			undone: kept.filter((k) => k.revision === last).map((k) => k.body),
 		};
 	});

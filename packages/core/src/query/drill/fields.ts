@@ -1,4 +1,9 @@
-import { parseMemberId, type ResolvedDimension, resolveDimension } from "../../model/member";
+import {
+	groupingJoins,
+	parseMemberId,
+	type ResolvedDimension,
+	resolveDimension,
+} from "../../model/member";
 import { sensitiveNames } from "../../model/sensitive";
 import type { DimensionDef, Model, SourceDef } from "../../model/types";
 import type { WireFilter } from "../filter";
@@ -44,10 +49,9 @@ const groupable = (def: DimensionDef) =>
 /** A source's own dimensions and those of its one-row joins, as member ids, in the model's order. */
 function listed(model: Model, source: string, def: SourceDef): string[] {
 	const own = Object.keys(def.dimensions).map((name) => `${source}.${name}`);
-	const joined = Object.entries(def.joins ?? {}).flatMap(([join, j]) => {
+	const joined = groupingJoins(model.sources, source).flatMap(([join, j]) => {
 		const target = model.sources[j.to];
-		if (j.relationship === "one_to_many" || target === undefined || target.drill === false)
-			return [];
+		if (target === undefined || target.drill === false) return [];
 		return Object.keys(target.dimensions).map((name) => `${source}.${join}.${name}`);
 	});
 	return [...own, ...joined];

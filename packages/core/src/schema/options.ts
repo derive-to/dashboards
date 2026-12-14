@@ -29,6 +29,7 @@ const bytes = (text: string) => new TextEncoder().encode(text).length;
 const query = strict({
 	deadlineMs: whole(1).exactOptional(),
 	maxRows: whole(1).exactOptional(),
+	rejectUnread: z.boolean().exactOptional(),
 	maxBatch: whole(1).exactOptional(),
 	concurrency: whole(1).exactOptional(),
 	batchWaitMs: whole(0).exactOptional(),
@@ -83,6 +84,7 @@ export const dashOptionsSchema = strict({
 		(v) => isObject(v) || isFunction(v),
 		"`database` is a store or a function giving one.",
 	).exactOptional(),
+	omitDateRange: fn<Opt<"omitDateRange">>("`omitDateRange`").exactOptional(),
 	queryLog: z.boolean().exactOptional(),
 	dashboards: z
 		.array(given<Opt<"dashboards">[number]>(isObject, "A code dashboard is an object."))

@@ -1,19 +1,21 @@
-import type {
-	Author,
-	DashAdapter,
-	Published,
-	Tenant,
-	VersionEntry,
-} from "@derive-to/dashboards-core";
+import type { Published, Tenant, VersionEntry } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
 import { advanceHead, earlier, insertVersion } from "./publish";
-import { dashboardRow, documentOf, headDoc, inTransaction } from "./rows";
+import {
+	dashboardRow,
+	documentOf,
+	headDoc,
+	inTransaction,
+	type StoreContext,
+	type StoreInput,
+	versionRow,
+} from "./rows";
 
 const PAGE = 50;
 
 /** A tenant's dashboard row, or a refusal that names it. */
-async function existing(db: DashAdapter, tenant: Tenant, id: string) {
-	const row = await dashboardRow(db, tenant, { id });
+async function existing(store: StoreContext, tenant: Tenant, id: string) {
+	const row = await dashboardRow(store, tenant, { id });
 	if (row === null) throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${id}".`);
 	return row;
 }
@@ -26,15 +28,15 @@ const optional = (value: unknown) =>
  * who made each, when, and from what.
  */
 export async function versions(
-	db: DashAdapter,
-	a: { tenant: Tenant; id: string; before?: number; limit?: number },
+	store: StoreContext,
+	a: StoreInput<"versions">,
 ): Promise<VersionEntry[]> {
-	const row = await existing(db, a.tenant, a.id);
+	const row = await existing(store, a.tenant, a.id);
 	// A dashboard nobody has published has no history, and is only its maker's: to anyone
 	// asking for its history it does not exist, as it does not to /dashboards/get.
 	if (row.current_version === null)
 		throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${a.id}".`);
-	const rows = await db.findMany({
+	const rows = await store.db.findMany({
 		table: "dd_dashboard_version",
 		where: [
 			{ field: "dashboard_id", value: row.id },
@@ -61,29 +63,12 @@ export async function versions(
  * Publishes an old version's document as the next version. The versions between stay in the
  * history, and open drafts replay onto it when they publish, as onto any newer version.
  */
-export function restore(
-	db: DashAdapter,
-	a: {
-		tenant: Tenant;
-		id: string;
-		author: Author;
-		version: number;
-		requestId: string;
-		/** The current version the caller checked the restore against; another one refuses it. */
-		expectedHead: number;
-	},
-): Promise<Published> {
-	return inTransaction(db, async (tx) => {
+export function restore(store: StoreContext, a: StoreInput<"restore">): Promise<Published> {
+	return inTransaction(store, async (tx) => {
 		const row = await existing(tx, a.tenant, a.id);
-		const done = await earlier(tx, row.id, a.requestId, a.author);
-		if (done !== null) return { dashboardId: a.id, version: Number(done.n) };
-		const old = await tx.findOne({
-			table: "dd_dashboard_version",
-			where: [
-				{ field: "dashboard_id", value: row.id },
-				{ field: "n", value: a.version },
-			],
-		});
+		const done = await earlier(tx, a, a.version);
+		if (done !== null) return { dashboardId: a.id, version: done };
+		const old = await versionRow(tx, row.id, a.version);
 		if (old === null)
 			throw new HttpError(404, "NOT_FOUND", `There is no version ${a.version} of "${a.id}".`);
 		const head = await headDoc(tx, row);
@@ -91,7 +76,7 @@ export function restore(
 			throw new HttpError(409, "VERSION_CONFLICT", "The dashboard changed. Reload its history.");
 		if (head.version === a.version)
 			throw new HttpError(409, "VERSION_CONFLICT", `Version ${a.version} is already current.`);
-		const doc = documentOf(old.spec, `version ${a.version} of "${a.id}"`);
+		const doc = documentOf(old.spec, `version ${a.version} of "${a.id}"`, tx);
 		await insertVersion(tx, {
 			...a,
 			dashboardId: row.id,

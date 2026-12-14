@@ -439,7 +439,7 @@ export const fieldRead = (field: string): WireQuery =>
  * the source it narrows, each member and what it reads through a join, and every other source.
  * Reading a dashboard's tiles of a source does not make it one a viewer may question freely.
  */
-const writtenReads = (options: DashOptions, source: string, filter: WireFilter): Reads =>
+export const filterReads = (options: DashOptions, source: string, filter: WireFilter): Reads =>
 	readsOf(options, { kind: "aggregate", source, measures: [], filters: filter });
 
 /**
@@ -454,7 +454,7 @@ export async function admitWritten(
 	principal: Principal,
 	written: { source: string; filter: WireFilter; asked?: Asked | undefined },
 ): Promise<void> {
-	const reads = writtenReads(options, written.source, written.filter);
+	const reads = filterReads(options, written.source, written.filter);
 	if (principal.channel !== "user")
 		throw new HttpError(403, "FORBIDDEN", "A filter of your own needs a signed-in viewer.");
 	refuseSensitive(options, principal.viewer, reads.members);
@@ -472,7 +472,7 @@ export async function mayFilterOn(
 ): Promise<boolean> {
 	if (principal.channel !== "user") return false;
 	const filter = { member: field.member, op: "set" as const, values: [] };
-	const reads = writtenReads(options, field.source, filter);
+	const reads = filterReads(options, field.source, filter);
 	if (refusedSensitive(options, principal.viewer, reads.members) !== undefined) return false;
 	const refused = await refusedRead(options, principal.viewer, { ...reads, asked: field.asked });
 	return refused === undefined;

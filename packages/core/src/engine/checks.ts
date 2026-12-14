@@ -1,6 +1,7 @@
 import { EngineError } from "../error/refusal";
 import { missingTenantKey, untiedSource } from "../model/defaults";
 import type { WireQuery } from "../query/types";
+import { comparisonSpan } from "../time/compare";
 import { requestInstant, resolveRange, type Span } from "../time/range";
 import { isZone } from "../time/temporal";
 import { principalTenant } from "../types/viewer";
@@ -39,4 +40,12 @@ export function spanOf(input: EngineInput, query: WireQuery): Span | undefined {
 	const span = resolveRange(query.time.range, now, input.calendar);
 	if (span === undefined) throw new EngineError("RANGE_INVALID", "The date range is not valid.");
 	return span;
+}
+
+/** A value contributes once if it falls in either period, never in the gap between them. */
+export function answerSpans(input: EngineInput, query: WireQuery): [Span | undefined, Span?] {
+	const span = spanOf(input, query);
+	return span === undefined || query.time?.compare === undefined
+		? [span]
+		: [span, comparisonSpan(query.time, span, input.calendar)];
 }

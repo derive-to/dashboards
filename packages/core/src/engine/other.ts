@@ -1,6 +1,6 @@
 import type { Ranked } from "./rank";
 import { type Level, levelRows, type Pass } from "./reader";
-import { bucketRefs, type Refs } from "./refs";
+import { aggregateRow, bucketRefs, type Refs } from "./refs";
 import { type Decoded, perBucketRows } from "./shape";
 import type { Answer } from "./types";
 
@@ -47,9 +47,10 @@ export async function otherOf(
 	pass: Pass,
 	r: Ranked,
 	refs: Refs,
-	total: Decoded | undefined,
+	read: { total?: Decoded | undefined; other?: Decoded },
 ): Promise<Pick<Answer, "other">> {
-	if (pass.query.other !== true || !r.dropped) return {};
-	const rows = await otherRows(pass, r, total);
-	return { other: perBucketRows(pass.query, rows, (b) => bucketRefs(refs, b, false)) };
+	if (pass.query.other !== true || (!r.dropped && read.other === undefined)) return {};
+	const rows = read.other === undefined ? await otherRows(pass, r, read.total) : [read.other];
+	const previous = pass.previous && (await aggregateRow(pass.previous, restriction(pass, r, true)));
+	return { other: perBucketRows(pass.query, rows, (b) => bucketRefs(refs, b, previous)) };
 }

@@ -70,3 +70,25 @@ describe("an edit that sets a display option, through the edit endpoint", () => 
 		expect(undone.status).toBe(200);
 	});
 });
+
+it.each(["m1", "n"])("does not let a query redirect the existing %s headline", async (value) => {
+	const dashboardId = await published(`Actual-${value}`, 1);
+	const apply = (expectedRevision: number, ...commands: object[]) =>
+		ask("/dashboards/draft/apply", "admin", { dashboardId, expectedRevision, commands });
+	await ask("/dashboards/draft/start", "admin", { dashboardId });
+	expect((await apply(0, update("select", { display: { value } }))).status).toBe(200);
+	const replace = {
+		type: "widget.setQuery",
+		name: "main",
+		id: "w1",
+		commandId: "replace",
+		query: { kind: "aggregate", source: "task", measures: [{ id: "plan", measure: "task.count" }] },
+	};
+	expect(refusal(await apply(1, replace))).toEqual([
+		400,
+		"EDIT_REFUSED",
+		[["DISPLAY_INVALID", "widgets.w1.display.value"]],
+	]);
+	const chosen = await apply(1, replace, update("choose", { display: { value: "plan" } }));
+	expect(chosen.status).toBe(200);
+});

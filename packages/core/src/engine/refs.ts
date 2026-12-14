@@ -3,7 +3,7 @@ import { type CalcRefs, readsTotal } from "../result/calc";
 import type { Key } from "../result/order";
 import type { Primitive } from "../types/primitives";
 import { canonical } from "../value/canonical";
-import { both, levelRows, type Pass } from "./reader";
+import { both, type Level, levelRows, type Pass } from "./reader";
 import type { Decoded } from "./shape";
 
 /**
@@ -20,24 +20,31 @@ export type Refs = {
 const bucketId = (bucket: Primitive) => canonical([bucket]);
 
 /** The measures over every row a pass reads, read as one level. */
-async function wholeRow(pass: Pass) {
-	return (await levelRows(pass, { bucket: false, keys: false, nonEmpty: true }))[0]?.cells;
+export async function aggregateRow(pass: Pass, cut: Pick<Level, "restrict"> = {}) {
+	return (await levelRows(pass, { bucket: false, keys: false, ...cut }))[0]?.cells;
 }
 
 /** Every row of the range: the one total without a grain, else one more read. */
 function wholeOf(pass: Pass, totals: readonly Decoded[]) {
 	if (pass.query.time?.grain === undefined) return totals[0]?.cells;
-	return wholeRow(pass);
+	return aggregateRow(pass);
 }
 
 /** The reference rows of one query, from its per-bucket totals. */
 export async function refsOf(pass: Pass, totals: readonly Decoded[]): Promise<Refs> {
 	const byBucket = new Map(totals.map((t) => [bucketId(t.bucket), t.cells]));
-	const { previous } = pass;
+	const scope = pass.whole ?? pass;
+	const grouped = (pass.query.dimensions?.length ?? 0) > 0;
+	// Only totals read the uncut period. A segment's Other reads its own prior population.
+	const previous = grouped
+		? pass.query.total === true
+			? scope.previous
+			: undefined
+		: pass.previous;
 	const [whole, previousWhole] = await both(
 		pass.concurrent,
-		() => (readsTotal(pass.query) ? wholeOf(pass, totals) : undefined),
-		() => (previous === undefined ? undefined : wholeRow(previous)),
+		() => (readsTotal(pass.query) ? wholeOf(scope, totals) : undefined),
+		() => (previous === undefined ? undefined : aggregateRow(previous)),
 	);
 	return {
 		byBucket,
@@ -55,12 +62,12 @@ export function totalRefs(refs: Refs, bucket?: Primitive): CalcRefs {
 	};
 }
 
-/** A bucket's row of Other or totals reads its totals; a total also reads the period's. */
-export function bucketRefs(refs: Refs, bucket: Primitive, previous: boolean): CalcRefs {
-	return {
-		...totalRefs(refs, bucket),
-		...(previous && refs.previousWhole !== undefined ? { previous: refs.previousWhole } : {}),
-	};
+export function bucketRefs(
+	refs: Refs,
+	bucket: Primitive,
+	previous: readonly Cell[] | undefined,
+): CalcRefs {
+	return { ...totalRefs(refs, bucket), ...(previous === undefined ? {} : { previous }) };
 }
 
 /** Each group's row in the comparison period, read for the groups given; none without a change. */

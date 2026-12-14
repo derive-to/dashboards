@@ -2,7 +2,8 @@ import type { PGlite } from "@electric-sql/pglite";
 import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtureDatabase, session } from "../conformance/pglite";
-import { runQuery } from "../src/engine/index";
+import { postgres, runQuery } from "../src/engine/index";
+import { sqlSelection } from "../src/engine/sql-reader";
 import { defineModel, formatTextTime, type WireQuery } from "../src/index";
 import type { DataRow } from "../src/oracle/index";
 import { unreadWarnings } from "../src/result/index";
@@ -170,6 +171,34 @@ describe("the SQL engine on the same texts", () => {
 		["2026-11-20T00:00:00Z", "2026-11-21T00:00:00Z"],
 	];
 
+	it("a missing count is never evidence of complete coverage", async () => {
+		const time = { dimension: "ev.at", range: { from: "2026-11-01", to: "2026-12-01" } };
+		await expect(
+			sqlSelection(
+				{ model, principal, now: NOW, calendar, source: "ev", time },
+				{ run: () => Promise.resolve({ rows: [] }) },
+				postgres,
+			),
+		).rejects.toMatchObject({ code: "ANSWER_INVALID" });
+	});
+	it.each(ranges)("selecting [%s, %s) preserves every unread warning", async (from, to) => {
+		const time = { dimension: "ev.at", range: { from, to } };
+		const query: WireQuery = {
+			source: "ev",
+			kind: "aggregate",
+			time,
+			measures: [{ id: "m1", measure: "ev.count" }],
+		};
+		const selection = await sqlSelection(
+			{ model, principal, now: NOW, calendar, source: "ev", time },
+			session(db),
+			postgres,
+		);
+		const oracle = oracleAnswer(inputOf(data, query));
+		if ("error" in oracle) throw new Error(oracle.error);
+		expect(selection.unread).toEqual(oracle.unread ?? []);
+	});
+
 	it.each(ranges)(
 		"answers [%s, %s) as the oracle does, its unread values counted",
 		async (from, to) => {
@@ -220,6 +249,8 @@ describe("a stored exact value past the proven bound", () => {
 	// The exact-sum bound (laws/exact.laws.test.ts) keeps every sum inside the limit only for
 	// operands below 10^38 minor units. A larger one is no operand: every engine leaves it out
 	// and counts it, so no sum can leave the bound and come back a silent null.
+	const sum = (of: string | { col: string }, form: "decimal" | "minor_units", scale: number) =>
+		({ kind: "sum", of, numeric: { stored: form, scale }, merge: "sum" }) as const;
 	const exact = defineModel({
 		version: 1,
 		sources: {
@@ -229,18 +260,12 @@ describe("a stored exact value past the proven bound", () => {
 				key: ["id"],
 				policy: "all",
 				measures: {
-					amount: {
-						kind: "sum",
-						of: "amount",
-						numeric: { stored: "decimal", scale: 2 },
-						merge: "sum",
-					},
-					cents: {
-						kind: "sum",
-						of: "cents",
-						numeric: { stored: "minor_units", scale: 2 },
-						merge: "sum",
-					},
+					amount: sum("amount", "decimal", 2),
+					whole: sum({ col: "amount" }, "decimal", 0),
+					ratio: { kind: "ratio", numerator: "amount", denominator: "whole", merge: "none" },
+					cents: sum("cents", "minor_units", 2),
+					mills: sum("cents", "minor_units", 3),
+					decimal: sum("cents", "decimal", 2),
 				},
 				dimensions: { team: { kind: "string", column: "team", collation: "binary" } },
 			},
@@ -278,6 +303,12 @@ describe("a stored exact value past the proven bound", () => {
 		},
 	];
 	const input = (query: WireQuery) => ({ ...inputOf(data, query), model: exact });
+	const reading = (...names: string[]) =>
+		input({
+			kind: "aggregate",
+			source: "pay",
+			measures: names.map((name, i) => ({ id: `m${i + 1}`, measure: `pay.${name}` })),
+		});
 	let db: PGlite;
 	beforeAll(async () => {
 		db = await fixtureDatabase(exact, data);
@@ -299,6 +330,66 @@ describe("a stored exact value past the proven bound", () => {
 			rows: [[{ t: "decimal", v: "14.01" }]],
 			unread: [{ source: "pay", column: "amount", count: 4 }],
 		});
+	});
+
+	it("checks the amount before scaling a value at Postgres' maximum exponent", async () => {
+		await db.exec("BEGIN; INSERT INTO pay(id, amount) VALUES ('extreme',1e131071::numeric)");
+		try {
+			expect((await runQuery(reading("amount"), session(db))).answer).toEqual({
+				rows: [[{ t: "decimal", v: "14.01" }]],
+				unread: [{ source: "pay", column: "amount", count: 5 }],
+			});
+		} finally {
+			await db.exec("ROLLBACK");
+		}
+	});
+
+	it.each([
+		["amount", "whole"],
+		["whole", "amount"],
+		["cents", "decimal"],
+		["decimal", "cents"],
+		["ratio"],
+	])("refuses conflicting readings of one column before reading rows (%#)", async (...names) => {
+		const request = reading(...names);
+		const unexpected = () => {
+			throw new Error("The query reached the source.");
+		};
+		expect(oracleAnswer(request)).toEqual({ error: "QUERY_INVALID" });
+		expect(oracleAnswer({ ...request, data: { pay: [] } })).toEqual({ error: "QUERY_INVALID" });
+		expect(await customAnswer(request, { kind: "custom", answer: unexpected })).toEqual({
+			error: "QUERY_INVALID",
+		});
+		await expect(runQuery(request, { run: unexpected })).rejects.toMatchObject({
+			code: "QUERY_INVALID",
+		});
+	});
+
+	it("counts each unread value once across repeated measures and scales of minor units", async () => {
+		const request = reading("amount", "amount", "cents", "mills");
+		const decimal = (v: string) => ({ t: "decimal", v });
+		const expected = {
+			rows: [[decimal("14.01"), decimal("14.01"), decimal("15.00"), decimal("1.500")]],
+			unread: [
+				{ source: "pay", column: "amount", count: 4 },
+				{ source: "pay", column: "cents", count: 4 },
+			],
+		};
+		expect(oracleAnswer(request)).toEqual(expected);
+		expect(await customAnswer(request)).toEqual(expected);
+		expect((await runQuery(request, session(db))).answer).toEqual(expected);
+	});
+
+	it("keeps conflicting readings private when the viewer cannot read the source", async () => {
+		const pay = { ...exact.sources.pay, policy: { rules: [{ allow: "none" }] } } as const;
+		const request = {
+			...reading("amount", "whole"),
+			model: defineModel({ version: 1, sources: { pay } }),
+		};
+		const expected = { rows: [], unreadable: true };
+		expect(oracleAnswer(request)).toEqual(expected);
+		expect(await customAnswer(request)).toEqual(expected);
+		expect((await runQuery(request, session(db))).answer).toEqual(expected);
 	});
 });
 
@@ -351,4 +442,122 @@ describe("a fractional epoch", () => {
 		expect(oracleAnswer(input)).toEqual(expected);
 		expect((await runQuery(input, session(db))).answer).toEqual(expected);
 	});
+});
+
+describe("comparison coverage", () => {
+	const amounts = defineModel({
+		version: 1,
+		sources: {
+			pay: {
+				table: "pay",
+				in: "main",
+				key: ["id"],
+				policy: "all",
+				measures: {
+					cost: { kind: "sum", of: "cost", numeric: { stored: "decimal", scale: 2 }, merge: "sum" },
+					cents: {
+						kind: "sum",
+						of: "cost",
+						numeric: { stored: "minor_units", scale: 2 },
+						merge: "sum",
+					},
+				},
+				dimensions: {
+					at: { kind: "time", column: "at", storage: "date" },
+					team: { kind: "string", column: "team", collation: "binary" },
+				},
+			},
+		},
+	});
+	const data = {
+		pay: [
+			{ id: "1", at: "2020-01-03", cost: "10", team: "A" },
+			{ id: "2", at: "2020-01-09", cost: "3000.001", team: "B" },
+			{ id: "3", at: "2020-02-02", cost: "25", team: "A" },
+			{ id: "4", at: "2020-03-04", cost: "1.001", team: "B" },
+			{ id: "5", at: "2020-04-04", cost: "33", team: "A" },
+			{ id: "6", at: "2020-05-04", cost: null, team: "B" },
+			{ id: "7", at: "2020-05-20", cost: "8", team: "B" },
+		],
+	};
+	let db: PGlite;
+	beforeAll(async () => {
+		db = await fixtureDatabase(amounts, data);
+	});
+	afterAll(() => db.close());
+	it("refuses a decimal NaN in a prior-only group even when only the top current group is shown", async () => {
+		const amountRows = {
+			pay: [
+				{ id: "8", at: "2020-07-14", cost: Number.NaN, team: "A" },
+				{ id: "9", at: "2020-08-22", cost: "25", team: "B" },
+			],
+		};
+		const request = {
+			...inputOf(amountRows, {
+				kind: "aggregate",
+				source: "pay",
+				measures: [{ id: "m1", measure: "pay.cost" }],
+				dimensions: [{ id: "d1", member: "pay.team", limit: 1 }],
+				time: {
+					dimension: "pay.at",
+					range: { from: "2020-08-01", to: "2020-09-01" },
+					compare: { back: 1, unit: "month" },
+				},
+			}),
+			model: amounts,
+		};
+		const refusal = { error: "NUMERIC_STORAGE" };
+		expect.soft(oracleAnswer(request)).toEqual(refusal);
+		expect.soft(await customAnswer(request)).toEqual(refusal);
+		await db.exec(
+			"insert into pay (id,at,cost,team) values ('8','2020-07-14','NaN','A'),('9','2020-08-22',25,'B')",
+		);
+		await expect(runQuery(request, session(db))).rejects.toMatchObject({ code: refusal.error });
+	});
+	it.each([
+		{ from: "2020-02-01", to: "2020-03-01", back: 1, count: 1 },
+		{ from: "2020-03-01", to: "2020-05-01", back: 1, count: 1 },
+		{ from: "2020-03-01", to: "2020-04-01", back: 2, count: 2 },
+		{ from: "2020-05-01", to: "2020-06-01", back: 3, count: 0 },
+	])(
+		"counts a missing amount once across [$from, $to) and $back months earlier",
+		async ({ from, to, back, count }) => {
+			const time = {
+				dimension: "pay.at",
+				range: { from, to },
+				grain: "month",
+				whole: true,
+				compare: { back, unit: "month" },
+			} as const;
+			const cases = [
+				{ measure: "cost", dimensions: [{ id: "d1", member: "pay.team", limit: 1 }] },
+				{ measure: "cost", dimensions: [{ id: "d1", member: "pay.team", limit: 1, other: true }] },
+				{ measure: "cost", dimensions: [] },
+				{ measure: "cents", dimensions: [{ id: "d1", member: "pay.team" }] },
+			] as const;
+			await Promise.all(
+				cases.map(async ({ measure, dimensions }) => {
+					const query: WireQuery = {
+						kind: "aggregate",
+						source: "pay",
+						measures: [{ id: "m1", measure: `pay.${measure}` }],
+						dimensions,
+						time,
+					};
+					const request = { ...inputOf(data, query), model: amounts };
+					const local = oracleAnswer(request);
+					const [custom, sql] = await Promise.all([
+						customAnswer(request),
+						runQuery(request, session(db)),
+					]);
+					for (const answer of [local, custom, sql.answer]) {
+						expect.soft(answer).toHaveProperty("compare.whole");
+						expect
+							.soft("unread" in answer ? answer.unread : [])
+							.toEqual(count ? [{ source: "pay", column: "cost", count }] : []);
+					}
+				}),
+			);
+		},
+	);
 });

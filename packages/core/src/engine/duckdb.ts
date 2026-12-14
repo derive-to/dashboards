@@ -82,8 +82,11 @@ export const duckdb: Dialect = {
 	timestamptzMicros: (v) => sql`epoch_us(${v})`,
 	textMicros: (v) => sql`CASE WHEN regexp_full_match(${v}, ${SHAPE_WITH_OFFSET}) THEN
 		CASE WHEN ${fieldsValid(v)} AND ${offsetValid(v)} THEN epoch_us(try_cast(upper(${toMicros(v)}) AS timestamptz)) END END`,
-	naiveMicros: (v, rule) => sql`CASE WHEN regexp_full_match(${v}, ${SHAPE_NAIVE}) THEN
-		CASE WHEN ${fieldsValid(v)} THEN epoch_us(${resolveNaive(sql`try_cast(upper(${toMicros(v)}) AS timestamp)`, rule)}) END END`,
+	naiveMicros: (v, rule) => {
+		const wall = sql`CASE WHEN regexp_full_match(${v}, ${SHAPE_NAIVE}) THEN
+			CASE WHEN ${fieldsValid(v)} THEN try_cast(upper(${toMicros(v)}) AS timestamp) END END`;
+		return sql`epoch_us(${resolveNaive(wall, rule)})`;
+	},
 	dateMicros: (v, zone) => {
 		// When midnight repeats, the earlier instant starts the day only if the day
 		// directly before the second midnight is already the requested date (startOfDate).

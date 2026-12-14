@@ -113,6 +113,13 @@ describe("on a phone or by keyboard", () => {
 		expect(said).toMatch(/min-width: 36px;/u);
 	});
 
+	it("fits editing and review to the board even in a narrow pane on a wide screen", () => {
+		expect(rule(".dd-draft-bar")).toContain("flex-wrap: wrap;");
+		expect(board("(max-width: 900px)").join("")).toMatch(
+			/\.dd-board,\s+\.dd-panel \{\s+grid-column: 1 \/ -1;/u,
+		);
+	});
+
 	it("pins a compact edit bar to the bottom of the screen", () => {
 		const phone = media("(max-width: 720px)").join("");
 		const bar = phone.slice(phone.indexOf(".dd-draft-bar {"));

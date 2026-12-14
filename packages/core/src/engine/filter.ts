@@ -13,7 +13,7 @@ import {
 	table,
 } from "./build";
 import { leafSql, typeOfValues } from "./leaf";
-import { memberSql } from "./members";
+import { decimalColumn, memberSql } from "./members";
 import type { AccessTerm, ViaLink } from "./plan";
 import { type Fragment, ident, join, sql } from "./sql";
 
@@ -33,7 +33,7 @@ function childSql(
 	if (def?.relationship !== "one_to_many") {
 		throw new EngineError("JOIN_UNKNOWN", `There is no join "${node.join}" to many rows.`);
 	}
-	const alias = `${scope.alias}_${node.join}`;
+	const alias = `${scope.alias}_c`;
 	const child = scopeFrom(
 		b,
 		{ source: def.to, alias, relation: relation(b, def.to) },
@@ -55,12 +55,14 @@ export function filterSql(b: Build, scope: Scope, filter: BoundFilter): Fragment
 }
 
 /** A bound row policy speaks about physical columns. */
-function policySql(b: Build, alias: string, filter: BoundPolicyFilter): Fragment {
-	if ("all" in filter) return and(filter.all.map((f) => policySql(b, alias, f)));
-	if ("any" in filter) return or(filter.any.map((f) => policySql(b, alias, f)));
-	if ("not" in filter) return sql`NOT ${policySql(b, alias, filter.not)}`;
-	const type = typeOfValues(filter.values);
-	const column = ident(alias, filter.column);
+function policySql(b: Build, row: Row, filter: BoundPolicyFilter): Fragment {
+	if ("all" in filter) return and(filter.all.map((f) => policySql(b, row, f)));
+	if ("any" in filter) return or(filter.any.map((f) => policySql(b, row, f)));
+	if ("not" in filter) return sql`NOT ${policySql(b, row, filter.not)}`;
+	const inferred = typeOfValues(filter.values);
+	const type =
+		inferred === "number" && decimalColumn(b, row.source, filter.column) ? "decimal" : inferred;
+	const column = ident(row.alias, filter.column);
 	// A policy names a physical column of any type, and viewer values are text ("7" for a serial
 	// user id). Text is compared with the column's text form, code point for code point, as a
 	// tenant column is: an integer, uuid or text column all answer, and "07" never reads 7.
@@ -74,7 +76,7 @@ function policySql(b: Build, alias: string, filter: BoundPolicyFilter): Fragment
 
 /** Through a via: the parent row exists and carries the via's terms. */
 function viaSql(b: Build, alias: string, via: ViaLink): Fragment {
-	const parent = `${alias}_${via.join}`;
+	const parent = `${alias}_p`;
 	const on = joinConditions(b.dialect, via.on, alias, parent);
 	const terms = written(via.parent.terms).map((t) =>
 		termSql(b, { source: via.parent.source, alias: parent }, t),
@@ -121,9 +123,9 @@ function termSql(b: Build, row: Row, term: AccessTerm): Fragment {
 		case "policy":
 			if (term.rule === "all" || term.rule === "none")
 				return term.rule === "all" ? sql`TRUE` : sql`FALSE`;
-			return policySql(b, row.alias, term.rule);
+			return policySql(b, row, term.rule);
 		case "filter": {
-			const scope = { source: row.source, alias: row.alias, joins: new Map<string, string>() };
+			const scope = { source: row.source, alias: row.alias, parents: new Map() };
 			return filterSql(b, scope, term.filter);
 		}
 	}
@@ -150,7 +152,7 @@ export function guardSql(
 ): Fragment {
 	const def = sourceDef(b.model, fact.source).joins?.[guard.join];
 	if (def === undefined) throw new EngineError("JOIN_UNKNOWN", `There is no join "${guard.join}".`);
-	const alias = `g_${guard.join}`;
+	const alias = "g";
 	const target = scopeFrom(
 		b,
 		{ source: def.to, alias, relation: relation(b, def.to) },

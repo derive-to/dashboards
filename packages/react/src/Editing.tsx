@@ -1,11 +1,11 @@
 import {
 	type CommandBody,
-	canonical,
 	type DateRange,
 	type Doc,
 	freeSpot,
 	type Tab,
 	type Widget,
+	widgetEdits,
 } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "./context";
@@ -25,6 +25,10 @@ export const WidgetBuilder = lazyPart(
  * reads dashboards never downloads it. It draws nothing on the server or until its code arrives.
  */
 export const Explore = lazyPart(async () => (await import("./explore/Explore")).Explore);
+
+export const AddToDashboardPanel = lazyPart(
+	async () => (await import("./explore/AddPanel")).AddToDashboardPanel,
+);
 
 /** Edit for those who may change the dashboard; while editing, + Add widget instead. */
 function editAction(
@@ -161,42 +165,12 @@ export function TileActions(props: {
 export const placeFor = (tab: Tab, widget: Widget) =>
 	freeSpot(tab.layout, widget.kind === "number" ? { w: 3, h: 2 } : { w: 6, h: 4 });
 
-/**
- * The edits that write a built widget over one a dashboard has: its title, description, kind
- * and display, and each query it changed. A description left out is said as empty, which
- * removes one the widget had; so are display options left out where the widget had some, or an
- * option of the kind it was (a bar's, on what is now a table) would stay on it.
- */
-export function updateCommands(before: Widget, widget: Widget, widgetId: string): CommandBody[] {
-	const changed = Object.entries(widget.queries).filter(
-		([name, query]) => canonical(before.queries[name] ?? null) !== canonical(query),
-	);
-	return [
-		{
-			type: "widget.update",
-			id: widgetId,
-			title: widget.title,
-			description: widget.description ?? "",
-			kind: widget.kind,
-			...(widget.display === undefined && before.display === undefined
-				? {}
-				: { display: widget.display ?? {} }),
-		},
-		...changed.map(([name, query]) => ({
-			type: "widget.setQuery" as const,
-			id: widgetId,
-			name,
-			query,
-		})),
-	];
-}
-
 /** The edits that save a built widget: add it to the tab, or change the one being edited. */
 function saveCommands(doc: Doc, tab: Tab, widget: Widget, widgetId: string): CommandBody[] {
 	const before = doc.widgets[widgetId];
 	if (before === undefined)
 		return [{ type: "widget.add", tab: tab.id, id: widgetId, widget, at: placeFor(tab, widget) }];
-	return updateCommands(before, widget, widgetId);
+	return widgetEdits(before, widget, widgetId);
 }
 
 /**
@@ -267,9 +241,12 @@ export function BuildPage({
 			{...(edit.error === undefined ? {} : { error: edit.error })}
 			onCancel={cancel}
 			onSave={(widget) => {
-				void edit.apply(saveCommands(doc, tab, widget, id), () => {
+				const commands = saveCommands(doc, tab, widget, id);
+				const done = () => {
 					onDone(id);
-				});
+				};
+				if (commands.length === 0) done();
+				else void edit.apply(commands, done);
 			}}
 		/>
 	);

@@ -1,6 +1,7 @@
 import {
 	createDashEndpoint,
 	type DimensionDef,
+	groupingJoins,
 	type MeasureDef,
 	type MetaMember,
 	memberIdOf,
@@ -78,10 +79,12 @@ function hintsOf(def: DimensionDef): Pick<MetaMember, "tones" | "buckets" | "uni
 }
 
 /** The joins a query can group by: to one row each, never to many. */
-function oneRowJoins(source: SourceDef) {
-	return Object.entries(source.joins ?? {})
-		.filter(([, j]) => j.relationship !== "one_to_many")
-		.map(([name, j]) => ({ name, label: memberLabel(name), source: j.to }));
+function oneRowJoins(sources: Record<string, SourceDef>, root: string) {
+	return groupingJoins(sources, root).map(([name, j]) => ({
+		name,
+		label: memberLabel(name),
+		source: j.to,
+	}));
 }
 
 function unitOf(def: MeasureDef): Pick<MetaMember, "unit"> {
@@ -173,7 +176,6 @@ async function sourceMeta(at: Listing, name: string, source: SourceDef) {
 		...(source.description === undefined ? {} : { description: source.description }),
 		measures: meta.filter((m) => m.kind === "measure").map(({ kind: _k, ...m }) => m),
 		dimensions,
-		joins: oneRowJoins(source),
 	};
 }
 
@@ -199,7 +201,12 @@ async function metaFor(rt: Runtime, request: Request, viewer: Viewer) {
 	const sources = await Promise.all(
 		Object.entries(rt.options.model.sources).map(([name, source]) => sourceMeta(at, name, source)),
 	);
-	return { sources: sources.filter((s) => s !== null) };
+	const listed = sources.filter((s) => s !== null);
+	const names = new Set(listed.map((s) => s.name));
+	const visible = Object.fromEntries(
+		Object.entries(rt.options.model.sources).filter(([name]) => names.has(name)),
+	);
+	return { sources: listed.map((s) => ({ ...s, joins: oneRowJoins(visible, s.name) })) };
 }
 
 export function metaEndpoints(rt: Runtime) {

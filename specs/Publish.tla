@@ -27,7 +27,7 @@ CONSTANTS
 
 VARIABLES
     head,      \* dd_dashboard.current_version, 0 before the first
-    versions,  \* dd_dashboard_version rows: [n, a, r, on, gen, rev]
+    versions,  \* dd_dashboard_version rows and the draft review: [n, a, r, on, gen, rev, reviewed]
     draft,     \* dd_dashboard_draft per author: [state, rev, gen, closedBy]
     asked,     \* publishes the clients asked for: [a, r, expRev, expHead]
     sends,     \* transactions in flight
@@ -81,7 +81,7 @@ Send(q, k) ==
     /\ ~Done(q.a, q.r)
     /\ ~\E s \in sends : s.a = q.a /\ s.r = q.r /\ s.k = k
     /\ sends' = sends \cup {[a |-> q.a, r |-> q.r, k |-> k, st |-> "start", try |-> 1,
-                             expRev |-> q.expRev, expHead |-> q.expHead,
+                             expRev |-> q.expRev, expHead |-> q.expHead, reviewed |-> draft[q.a].state = "open",
                              mine |-> {}, d |-> NoDraft, h |-> 0]}
     /\ UNCHANGED <<head, versions, draft, asked, heard>>
 
@@ -107,11 +107,12 @@ Again(s) ==
          /\ UNCHANGED heard
     ELSE Answer(s, "retryable", 0)
 
-NewVersion(s) == [n |-> s.h + 1, a |-> s.a, r |-> s.r, on |-> s.h, gen |-> s.d.gen, rev |-> s.d.rev]
+NewVersion(s) == [n |-> s.h + 1, a |-> s.a, r |-> s.r, on |-> s.h,
+                  gen |-> s.d.gen, rev |-> s.d.rev, reviewed |-> s.reviewed]
 
 \* The endpoint reviews an open draft before the store publishes it (reviewedForPublish in
 \* packages/derive-dashboards/src/endpoints/drafts.ts): the generation and revision its author
-\* asked on, then the head. A closed draft goes to the store as it is.
+\* asked on, then the head. With no open draft at review, only a retry can succeed.
 Commit(s) ==
     /\ s.st = "read"
     /\ LET d == s.d IN
@@ -125,7 +126,7 @@ Commit(s) ==
               /\ UNCHANGED <<head, versions, draft, asked>>
          [] d.state = "closed" /\ d.closedBy = s.r /\ s.h /= 0 ->   \* closed without edits by it
               Answer(s, "ok", s.h) /\ UNCHANGED <<head, versions, draft, asked>>
-         [] d.state /= "open" ->
+         [] d.state /= "open" \/ ~s.reviewed ->
               Answer(s, "closed", 0) /\ UNCHANGED <<head, versions, draft, asked>>
          [] d.rev /= s.expRev ->
               Answer(s, "conflict", 0) /\ UNCHANGED <<head, versions, draft, asked>>
@@ -157,6 +158,15 @@ Next ==
     \/ \E s \in sends : Read(s) \/ Commit(s)
 
 Spec == Init /\ [][Next]_vars
+
+\* Another tab can send while the draft is closed. Even if its inputs match the draft that
+\* Reopen creates before Read, the endpoint never reviewed that draft.
+EmptyReview(a) ==
+    /\ draft[a].state = "closed" /\ draft[a].gen < MaxGen
+    /\ Send([a |-> a, r |-> <<a, draft[a].gen + 1, 1>>, expRev |-> 1, expHead |-> head], 1)
+
+ReviewSpec == Init /\ [][Next \/ (\E a \in Authors : EmptyReview(a))]_vars
+OnlyReviewed == \A v \in versions : v.reviewed
 
 \* Authors are interchangeable: check one order of each.
 Symmetry == Permutations(Authors)

@@ -40,6 +40,7 @@ export function sqlBase(
 		plan,
 		relations: new Map(),
 		building: new Set(),
+		sources: new Set(),
 		terms: relationBody,
 	};
 	const ctx: PlanContext = {

@@ -21,10 +21,14 @@ export type MemberSql = {
 	stored?: Fragment;
 };
 
+export function timestampRule(storage: TimeStorage) {
+	return typeof storage === "object" && "timestamp" in storage ? storage.timestamp : undefined;
+}
+
 /** The column type a time storage is held in, when it is a time type of its own. */
 function nativeType(storage: TimeStorage): Native["type"] | undefined {
 	if (storage === "date" || storage === "timestamptz") return storage;
-	return typeof storage === "object" && "timestamp" in storage ? "timestamp" : undefined;
+	return timestampRule(storage) === undefined ? undefined : "timestamp";
 }
 
 /** A time dimension as a member: its column's text form, and the column when it has a time type. */
@@ -52,8 +56,11 @@ export function instantSql(b: Build, alias: string, dim: TimeDim): Fragment {
 		const digits = d.cast(d.cast(column, "text"), "numeric");
 		return storage === "epoch_ms" ? sql`round(${digits} * 1000)` : sql`round(${digits} * 1000000)`;
 	}
-	if (typeof storage === "object" && "timestamp" in storage) {
-		return d.naiveMicros(d.cast(column, "text"), storage.timestamp);
+	const rule = timestampRule(storage);
+	if (rule !== undefined) {
+		return d.timestampMicros
+			? d.timestampMicros(column, rule)
+			: d.naiveMicros(d.cast(column, "text"), rule);
 	}
 	return d.textMicros(column);
 }
@@ -81,12 +88,13 @@ type ExprCtx = { b: Build; alias: string; source: SourceName };
 
 function caseSql(ctx: ExprCtx, expr: Extract<Expr, { case: unknown }>): Fragment {
 	const branches = expr.case.map((branch) => {
-		const left = exprSql(ctx, branch.when.left);
-		const test = leafSql(
-			ctx.b,
-			{ sql: left, type: typeOfValues(branch.when.values), collation: "binary" },
-			branch.when,
-		);
+		const operand = branch.when.left;
+		const left = exprSql(ctx, operand);
+		const type =
+			"col" in operand && decimalColumn(ctx.b, ctx.source, operand.col)
+				? "decimal"
+				: typeOfValues(branch.when.values);
+		const test = leafSql(ctx.b, { sql: left, type, collation: "binary" }, branch.when);
 		return sql`WHEN ${test} THEN ${exprSql(ctx, branch.then)}`;
 	});
 	const otherwise = expr.else === undefined ? sql`NULL` : exprSql(ctx, expr.else);
@@ -122,63 +130,84 @@ export function exprSql(ctx: ExprCtx, expr: Expr): Fragment {
 	);
 }
 
+export function decimalColumn(b: Build, source: string, column: string) {
+	return Object.values(sourceDef(b.model, source).dimensions).some(
+		(d) => d.kind === "number" && d.storage === "decimal" && d.column === column,
+	);
+}
+
+function numberSql(b: Build, stored: Fragment, storage: "decimal" | undefined): MemberSql {
+	if (storage === undefined)
+		return { sql: b.dialect.cast(stored, "float"), type: "number", stored, collation: "binary" };
+	if (storage !== "decimal" || b.dialect.id !== "postgres")
+		throw new EngineError(
+			"QUERY_INVALID",
+			"Decimal number dimensions require PostgreSQL decimal or integer columns.",
+		);
+	return { sql: stored, type: "decimal", collation: "binary" };
+}
+
 function bucketSql(
 	b: Build,
-	alias: string,
+	at: { alias: string; source: string },
 	dim: Extract<DimensionDef, { kind: "bucket" }>,
 ): Fragment {
-	const value = b.dialect.cast(ident(alias, dim.of), "float");
-	const arms = dim.edges.map(
-		(edge, i) => sql`WHEN ${value} < ${edge} THEN ${dim.labels[i] ?? null}`,
-	);
+	const decimal = decimalColumn(b, at.source, dim.of);
+	const value = numberSql(b, ident(at.alias, dim.of), decimal ? "decimal" : undefined);
+	const arms = dim.edges.map((edge, i) => {
+		const under = decimal
+			? leafSql(b, value, { op: "lt", values: [edge] })
+			: sql`${value.sql} < ${edge}`;
+		return sql`WHEN ${under} THEN ${dim.labels[i] ?? null}`;
+	});
 	const last = dim.labels[dim.edges.length] ?? null;
-	return sql`CASE WHEN ${value} IS NULL THEN NULL ${join(arms, sql` `)} ELSE ${last} END`;
+	return sql`CASE WHEN ${value.sql} IS NULL THEN NULL ${join(arms, sql` `)} ELSE ${last} END`;
 }
 
 /** A dimension's value on a row of its source under `alias`. */
 function dimensionSql(
 	b: Build,
-	at: { scope: Scope; alias: string; source: SourceName },
+	at: { alias: string; source: SourceName; match: string | undefined },
 	dim: DimensionDef,
 ): MemberSql {
-	const { scope, alias, source } = at;
+	const { alias, source, match } = at;
 	const binary = { collation: "binary" as const };
 	switch (dim.kind) {
 		case "string":
 			return { sql: ident(alias, dim.column), type: "string", collation: dim.collation };
-		case "number": {
-			const stored = ident(alias, dim.column);
-			return { sql: b.dialect.cast(stored, "float"), type: "number", stored, ...binary };
-		}
+		case "number":
+			return numberSql(b, ident(alias, dim.column), dim.storage);
 		case "boolean":
 			return { sql: ident(alias, dim.column), type: "boolean", ...binary };
 		case "time":
 			return timeText(b, alias, dim);
-		case "ref": {
-			const target = scope.joins.get(dim.join);
-			if (target === undefined || alias !== scope.alias) {
-				throw new EngineError(
-					"MEMBER_UNKNOWN",
-					`A reference through "${dim.join}" is one join too far.`,
-				);
-			}
-			return { sql: ident(target, dim.label), type: "string", ...binary };
-		}
+		case "ref":
+			return { sql: ident(alias, dim.label), type: "string", ...binary };
 		case "bucket":
-			return { sql: bucketSql(b, alias, dim), type: "string", ...binary };
-		case "expr":
-			return { sql: exprSql({ b, alias, source }, dim.expr), type: dim.type, ...binary };
+			return { sql: bucketSql(b, at, dim), type: "string", ...binary };
+		case "expr": {
+			const expr = exprSql({ b, alias, source }, dim.expr);
+			const value =
+				match === undefined
+					? expr
+					: sql`CASE WHEN ${ident(alias, match)} IS NOT NULL THEN ${expr} END`;
+			return { sql: value, type: dim.type, ...binary };
+		}
 	}
 }
 
-/** A member id's value in a scope: an own dimension, or one hop through a to-one join. */
+/** An expression belongs to a row. A missing parent contributes null even for a constant. */
 export function memberSql(b: Build, scope: Scope, id: string): MemberSql {
 	const resolved = resolveDimension(b.model, scope.source, id);
 	if (resolved === undefined) {
 		throw new EngineError("MEMBER_UNKNOWN", `"${id}" is not a dimension of "${scope.source}".`);
 	}
-	const alias = resolved.join === undefined ? scope.alias : scope.joins.get(resolved.join);
-	if (alias === undefined)
-		throw new EngineError("JOIN_UNKNOWN", `There is no join "${resolved.join ?? ""}".`);
-	return dimensionSql(b, { scope, alias, source: resolved.source }, resolved.dimension);
+	const owner = scope.parents.get(id);
+	if (!owner && (resolved.join !== undefined || resolved.dimension.kind === "ref"))
+		throw new EngineError("JOIN_UNKNOWN", `Missing parent for "${id}".`);
+	return dimensionSql(
+		b,
+		{ alias: owner?.alias ?? scope.alias, source: resolved.source, match: owner?.match },
+		resolved.dimension,
+	);
 }

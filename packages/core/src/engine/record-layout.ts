@@ -1,3 +1,4 @@
+import { decimalNumber } from "../exact/aligned";
 import { recordDimensions, recordOrder } from "../model/records";
 import type { DimensionDef, Model, SourceDef } from "../model/types";
 import type { Cell } from "../query/types";
@@ -36,12 +37,19 @@ function columnsOf(model: Model, name: string, def: SourceDef, shape?: RecordSha
 	});
 }
 
-export function decode({ id, dim }: Column, raw: unknown): Cell {
-	if (raw === null || raw === undefined) return null;
-	if (dim.kind === "time") return formatTextTime(wholeMicros(raw, id));
+function recordValue(raw: unknown): Cell {
 	if (typeof raw === "bigint") return raw.toString();
 	if (typeof raw === "string" || typeof raw === "number" || typeof raw === "boolean") return raw;
 	return raw instanceof Date ? raw.toISOString() : JSON.stringify(raw);
+}
+
+export function decode({ id, dim }: Column, raw: unknown, memberTimes = false): Cell {
+	if (raw === null || raw === undefined) return null;
+	if (dim.kind === "time" && !memberTimes) return formatTextTime(wholeMicros(raw, id));
+	const value = recordValue(raw);
+	return dim.kind === "number" && typeof value === "string"
+		? (decimalNumber(value) ?? value)
+		: value;
 }
 
 /** What a records view of a source reads: its columns, its order, and its key, which breaks every tie. */

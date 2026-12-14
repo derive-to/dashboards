@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { DESCRIPTION_MOST, TITLE_MOST } from "../document/layout";
-import type { Command, CommandBody } from "../document/types";
+import type { Command, CommandBody, Widget } from "../document/types";
 import type { Issue } from "../types/primitives";
 import {
 	controlSchema,
 	displaySchema,
+	invalidDocument,
 	lockEntrySchema,
 	nameSchema,
 	placeSchema,
@@ -13,7 +14,7 @@ import {
 } from "./document";
 import { withNullOpValues } from "./null-ops";
 import { idSchema } from "./query";
-import { pathOf, strict } from "./strict";
+import { strict } from "./strict";
 
 const commandId = nameSchema;
 
@@ -21,7 +22,7 @@ const commandId = nameSchema;
  * A widget a client adds: it runs a query named "main", has at most 20 queries, and a title no
  * longer than a title it could be renamed to.
  */
-export const newWidgetSchema = widgetSchema
+const newWidgetSchema = widgetSchema
 	.refine((w) => w.title.length <= TITLE_MOST, {
 		error: `A title has at most ${String(TITLE_MOST)} characters.`,
 		path: ["title"],
@@ -120,18 +121,19 @@ export const commandBodySchema = z.custom<CommandBody>(
 		commandSchema.safeParse({ ...v, commandId: "body" }).success,
 );
 
+export type ParsedWidget = { ok: true; widget: Widget } | { ok: false; issues: Issue[] };
+
+/** Check a standalone widget against the same rules as `widget.add`. */
+export function parseWidget(input: unknown): ParsedWidget {
+	const result = newWidgetSchema.safeParse(withNullOpValues(input));
+	return result.success ? { ok: true, widget: result.data } : invalidDocument(result.error);
+}
+
 export type ParsedCommands = { ok: true; commands: Command[] } | { ok: false; issues: Issue[] };
 
 /** Checks a batch of commands from a client: 1 to 100, each exactly one known kind. */
 export function parseCommands(input: unknown): ParsedCommands {
 	const result = z.array(commandSchema).min(1).max(100).safeParse(withNullOpValues(input));
 	if (result.success) return { ok: true, commands: result.data };
-	return {
-		ok: false,
-		issues: result.error.issues.map((problem) => ({
-			code: "DOCUMENT_INVALID",
-			message: problem.message,
-			path: pathOf(problem),
-		})),
-	};
+	return invalidDocument(result.error);
 }

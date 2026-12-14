@@ -9,11 +9,17 @@ export {
 	type Upgrade,
 	VARIABLE_LEAF_GONE,
 } from "../document/upgrade";
-export { agentQuerySchema } from "./agent-query";
+export { agentQuerySchema, mapQueryReferences } from "./agent-query";
 export { type AnswerSchemas, answerSchemas, tileLineSchema } from "./answers";
-export { commandSchema, type ParsedCommands, parseCommands } from "./commands";
+export {
+	commandSchema,
+	type ParsedCommands,
+	type ParsedWidget,
+	parseCommands,
+	parseWidget,
+} from "./commands";
 export { customReadSchemas, groupedReadSchema, recordsReadSchema } from "./custom";
-export { documentSchema, type ParsedDocument, parseDocument } from "./document";
+export { documentSchema, type ParsedDocument, parseDocument, storedQuerySchema } from "./document";
 export { drillStateSchema, drillViewSchema, pinnedSchema, selectionSchema } from "./drill";
 export { decodeExplore } from "./explore";
 export { noteDeleteSchema, noteListSchema, noteSaveSchema } from "./notes";

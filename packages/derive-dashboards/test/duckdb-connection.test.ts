@@ -1,5 +1,5 @@
 import { checkCatalog, defineModel } from "@derive-to/dashboards-core";
-import { runQuery } from "@derive-to/dashboards-core/engine";
+import { runQuery, sqlTimeBounds } from "@derive-to/dashboards-core/engine";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { afterAll, assert, beforeAll, expect, it } from "vitest";
 import { sql } from "../../core/src/engine/sql";
@@ -329,4 +329,47 @@ it("folds UUID text in both ordering and positional filters", async () => {
 	const statement = d.compile(sql`SELECT ${d.fold(column)}, ${d.foldOnto(column, [[65, 97]])}`);
 	const result = await connection.session(options(), (s) => s.run(statement));
 	expect(result.value.rows).toEqual([[id, id]]);
+});
+
+it("distinguishes an unreadable wall clock from an empty time selection", async () => {
+	const wall = (column: string) =>
+		({
+			kind: "time",
+			column,
+			storage: { timestamp: { zone: "UTC", ambiguous: "earlier", nonexistent: "exclude" } },
+		}) as const;
+	const clocks = defineModel({
+		version: 1,
+		sources: {
+			ev: {
+				in: "main",
+				sql: "SELECT 1 AS id, TIMESTAMP 'infinity' AS wall, TIMESTAMP '2026-01-01' AS start_time, NULL::TIMESTAMP AS blank",
+				key: ["id"],
+				policy: "all",
+				measures: {},
+				dimensions: { wall: wall("wall"), start: wall("start_time"), blank: wall("blank") },
+			},
+		},
+	});
+	const bounds = (dimension: string) =>
+		connection.session(options(), (s) =>
+			sqlTimeBounds(
+				{
+					model: clocks,
+					source: "ev",
+					dimension,
+					principal: { channel: "user", viewer: { id: "a" } },
+					calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
+					now: new Date(0),
+				},
+				s,
+				connection.dialect,
+			),
+		);
+	expect((await bounds("ev.start")).value).toEqual({
+		first: 1767225600000000n,
+		last: 1767225600000000n,
+	});
+	expect((await bounds("ev.blank")).value).toBeUndefined();
+	await expect(bounds("ev.wall")).rejects.toMatchObject({ code: "RANGE_INVALID" });
 });

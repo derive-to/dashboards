@@ -1,11 +1,11 @@
-import type { DashboardListResponse } from "@derive-to/dashboards-core";
-import { type RefObject, useId, useState } from "react";
+import type { DashboardListResponse, Widget } from "@derive-to/dashboards-core";
+import { type ReactNode, type RefObject, useId, useState } from "react";
 import { useDashboards } from "../context";
 import { matching } from "../DashboardList";
 import { failureWords } from "../failure-words";
 import { Popover } from "../filters/popover";
 import { Input } from "../primitives";
-import { type Adding, type AddTarget, keyOf } from "./useAdd";
+import { type Adding, type AddTarget, keyOf, type OpenDashboard, useAdd } from "./useAdd";
 
 type Listed = DashboardListResponse["dashboards"][number];
 
@@ -130,24 +130,28 @@ function Rows({ adding, search }: { adding: Adding; search: string }) {
  * where they may make one. The list does not say who may edit which, so every one is offered,
  * and one that refuses says so beside itself while the panel stays open.
  */
-export function AddPanel(props: {
+export type AddToDashboardPanelProps = {
 	anchor: RefObject<HTMLElement | null>;
 	open: boolean;
 	onClose: () => void;
-	adding: Adding;
-	/** The chart's title: a new dashboard's to start with. */
-	title: string;
-	/** Whether the tile will read its dashboard's dates: the chart does not keep its own. */
-	followsDates: boolean;
-}) {
+	widget: Widget;
+	onOpenDashboard: OpenDashboard;
+	children?: (busy: boolean) => ReactNode;
+};
+
+export function AddToDashboardPanel(props: AddToDashboardPanelProps) {
 	const { messages } = useDashboards();
 	const [search, setSearch] = useState("");
-	const { adding } = props;
+	const { widget, open, onClose, onOpenDashboard } = props;
+	const adding = useAdd(widget, open, (id, at) => {
+		onClose();
+		onOpenDashboard(id, at);
+	});
 	return (
 		<Popover
 			anchor={props.anchor}
-			open={props.open}
-			onClose={props.onClose}
+			open={open}
+			onClose={onClose}
 			label={messages.exploreAddTitle}
 			className="dd-explore-panel dd-explore-add"
 		>
@@ -164,13 +168,14 @@ export function AddPanel(props: {
 			/>
 			<ul className="dd-explore-rows">
 				{adding.list.data?.can.create === true ? (
-					<NewDashboard adding={adding} title={props.title} />
+					<NewDashboard adding={adding} title={widget.title} />
 				) : null}
 				<Rows adding={adding} search={search} />
 			</ul>
-			{props.followsDates ? (
+			{widget.display?.keepDateRange === true ? null : (
 				<p className="dd-explore-panel-note">{messages.exploreFollowsDates}</p>
-			) : null}
+			)}
+			{props.children?.(adding.busy !== undefined)}
 		</Popover>
 	);
 }

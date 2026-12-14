@@ -127,6 +127,13 @@ A stored value must be below 10^38 minor units, the bound under which no sum can
 a larger one, like a value with more places than the scale, is left out and counted in the
 answer's `unread`.
 
+The SQL engine, custom sources, and the oracle count unread values once per column.
+Within one query, exact measures that share a column must use the same `stored` form.
+For `decimal`, they must also use the same scale. This includes columns in expressions
+and ratio operands. A conflict returns `QUERY_INVALID`. You can query the measures
+separately. For `minor_units`, different scales are allowed because each measure
+reads the same whole numbers.
+
 ### Dimensions
 
 ```ts
@@ -184,6 +191,9 @@ exact amount, a `bigint`.
 
 A value that does not read for its storage is left out and counted, never guessed: the
 answer's `status` is `partial` and a `VALUE_UNREAD` warning names the column and the count.
+When omitting even one value would mislead a reader, set `query.rejectUnread: true`.
+The server then refuses that aggregate with `VALUE_UNREAD` (HTTP 422), even when
+the row cap also applied. Other queries in the same batch can still succeed.
 That holds for text that is not a time, a naive time its rule excludes, an instant outside
 years 1 to 9999, an invalid `Date` (mysql2 gives one for a zero date), a NaN, an infinity or
 any other value that is not one of its storage (an object, a boolean), and an amount that is
@@ -198,6 +208,25 @@ joins: {
 	agent: { to: "agent", on: [["agent_id", "id"]], relationship: "many_to_one" },
 }
 ```
+
+For a SQL source, give a chain of direct joins a name to group and filter by a distant
+parent. For example, suppose a ticket joins an agent, and the agent joins a team. Add
+this to the ticket source alongside its `joins`.
+
+```ts
+paths: { assignedTeam: { to: "team", via: ["agent", "team"] } }
+```
+
+Ask for `ticket.assignedTeam.name`. Each step names a direct `many_to_one` or `one_to_one`
+join on the preceding source. A path needs at least two steps and may visit each source
+once. The final source must match `to`. Each step applies its own row access rules. A
+missing or hidden parent gives a null dimension and keeps the ticket. A viewer needs
+access to every source on the path.
+
+Paths name dimensions for the SQL reader. Use direct joins for tenant and policy bindings,
+locks through a join, and the custom reader. The SQL reader supplies `sql.sources` to
+`ReadSession.run` with the model sources referenced by the statement, including access
+checks. A host writing its own source SQL still tracks the tables inside that SQL.
 
 ## Tenancy and row policies
 
@@ -914,20 +943,36 @@ with no websites yet, `attributes.sites: []`) is access to nothing yet: the quer
 no rows, and answers as an empty customer would (zeros, empty tables), not as a refusal.
 
 A Postgres `numeric` column can hold NaN, which is not an exact number. Every statement that
-aggregates the query's filtered rows also counts NaN in the decimal columns the measures read,
-as a window over every group (before any LIMIT), so no statement of its own is needed; any
-refuses the query with `NUMERIC_STORAGE`, wherever the NaN falls. A NaN in a row the viewer
-cannot reach is never seen.
+aggregates rows checks the decimal columns across groups before applying a limit. A comparison
+with a limit on a dimension also checks both periods together, since a prior group may be
+absent from the current ranking. A NaN anywhere in this population refuses the query with
+`NUMERIC_STORAGE`. Rows the viewer cannot reach are never checked.
 
 A filter on a time dimension compares its text form. For a `date`, `timestamptz` or naive
 `timestamp` column, equality with a literal in the form Postgres writes that type (`2026-11-05`,
 `2026-11-05 10:00:00+00`) is also asked of the column in its own type, so a plain index on the
-column answers it. Number dimensions compare as `double precision`, as the oracle compares
-numbers. The model does not say whether the column is an integer, numeric or float, so for an
-integer literal (below 2^53) the filter also bounds the column as stored against a `bigint`:
-`n = 7` adds `n > 6 AND n < 8`, `n >= 7` adds `n > 6`. The double test implies the bound for
-every such type, so the answer is unchanged, and a plain index on the column answers it. The
-column must hold a number type; a number dimension over text is refused by the database.
+column answers it.
+
+By default, number dimensions compare as `double precision`. For an integer literal below 2^53
+in magnitude, the filter also bounds the stored column against a `bigint` so an index can answer.
+For example, `n = 7` adds `n > 6 AND n < 8`, and `n >= 7` adds `n > 6`. These bounds preserve
+the double comparison on integer, numeric and float columns.
+
+For a Postgres `numeric`, `bigint` or integer column, declare
+`{ kind: "number", column: "price", storage: "decimal" }` to compare and group the stored
+values exactly. A filter for `1` then includes `1.00` and excludes `1.000000000000000001`.
+Pass digits as text when a number would lose precision, for example
+`{ member: "orders.price", op: "equals", values: ["1.000000000000000001"] }`.
+Unsafe integer literals sent as numbers, malformed numbers and reversed ranges return
+`QUERY_INVALID`. A number already rounded by the caller cannot recover its digits.
+
+Records keep the original digits as text when a number would lose them. A group key has
+to round-trip as a number, including when a cut or a control ranks its values. If a key
+cannot, the server returns `QUERY_INVALID`. Filter before grouping or read records instead.
+Numeric row-policy literals, bucket edges and conditions directly on the same column also
+use the stored values. Text viewer identifiers keep their text comparison. Decimal controls
+run on the server. Keep the driver's exact decimal and bigint values as text or bigints.
+Float expressions and measures retain their own arithmetic.
 
 Each test an index answers that is not exact by itself (the tenant column in its own type, text
 under the column's collation, a number's bounds) is followed by the exact test as a recheck,
@@ -983,7 +1028,9 @@ m1 over every row of the group's time bucket (the whole range without a grain), 
 stacked chart. Neither depends on the limit, so a top 3 still shows each group's share of all
 of them.
 `{ ref: "m1", of: "previous" }` is the group's m1 in the comparison period (`time.compare`,
-over the whole range, no grain); a group with no rows there reads null. These rows are
+over the whole range, no grain). A group with no rows there reads null. Without a grouping,
+use the previous period's own aggregate. A count of no records is zero. Its difference in
+units is defined, but its percentage growth is undefined because the divisor is zero. These rows are
 totalled by the database, so a share of a distinct count is of the true distinct total, and
 every group is valued before the limit, so "top 10 by growth" is right. Only measures and calcs
 of a row's own values have a total or previous value. Share and change are not special to

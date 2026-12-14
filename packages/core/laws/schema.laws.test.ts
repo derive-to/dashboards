@@ -3,10 +3,37 @@ import { CASES } from "../conformance/cases";
 import { ZONE_CASES } from "../conformance/cases-zones";
 import { NULL_OPS } from "../src/query/filter";
 import type { FormulaNode, WireQuery } from "../src/query/types";
-import { agentQuerySchema } from "../src/schema/agent-query";
+import { agentQuerySchema, mapQueryReferences } from "../src/schema/agent-query";
 import { parseWireQuery } from "../src/schema/query";
 
 describe("the query schema", () => {
+	it("remaps only references, preserving editing ids, member names and filter values", () => {
+		const source = {
+			source: "job",
+			measures: [{ id: "amount", measure: "job.cost", label: "amount" }],
+			dimensions: [{ member: "job.status", rankBy: { by: "amount", dir: "desc" } }],
+			filters: { member: "job.status", op: "equals", values: ["amount"] },
+			calc: [
+				{
+					id: "tax",
+					formula: { op: "*", args: [{ ref: "amount" }, { lit: 0.1 }] },
+					readsAs: "amount",
+				},
+			],
+			order: [{ id: "amount", by: "amount", dir: "asc" }],
+		};
+		const before = structuredClone(source);
+		expect(mapQueryReferences(source, (name) => (name === "amount" ? "net" : name))).toEqual({
+			...before,
+			dimensions: [{ member: "job.status", rankBy: { by: "net", dir: "desc" } }],
+			calc: [
+				{ id: "tax", formula: { op: "*", args: [{ ref: "net" }, { lit: 0.1 }] }, readsAs: "net" },
+			],
+			order: [{ id: "amount", by: "net", dir: "asc" }],
+		});
+		expect(source).toEqual(before);
+	});
+
 	it("accepts every conformance query unchanged", () => {
 		for (const c of [...CASES, ...ZONE_CASES]) {
 			expect(parseWireQuery(c.query)).toEqual({ ok: true, query: c.query });
@@ -112,6 +139,21 @@ describe("an agent's question", () => {
 			queries.map((query) => agentQuerySchema.safeParse(asAgent(query, drop)).data);
 		expect(asked(false)).toEqual(queries);
 		expect(asked(true)).toEqual(queries);
+	});
+
+	it.each([
+		["rate", "rows", "target"],
+		["m2", "m1", "c2"],
+	])("reads a figure in the terms of %s after renumbering", (rate, rows, target) => {
+		const query = agentQuerySchema.parse({
+			source: "job",
+			measures: [m(rate), m(rows)],
+			calc: [
+				{ id: target, formula: { lit: 0.6 }, readsAs: rate },
+				{ id: "limit", formula: { lit: 0.8 }, readsAs: target },
+			],
+		});
+		expect(query.calc?.map((c) => c.readsAs)).toEqual(["m1", "c1"]);
 	});
 
 	// Two entries given one id leave a reference to it ambiguous: refused at both, never guessed.

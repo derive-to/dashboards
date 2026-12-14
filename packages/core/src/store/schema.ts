@@ -108,8 +108,8 @@ export const TABLES = {
 			/** The document it started from; the draft is this with its commands applied, so Undo replays them. */
 			base_spec: json,
 			/**
-			 * The version and document the draft first started from, kept once a decision in review
-			 * moves it onto a newer one: the changes both made still show until it is published.
+			 * The first version and the parts others changed on each reviewed version. Older drafts
+			 * hold the starting document instead of a list of [widget, ...parts].
 			 */
 			origin_version: { type: "integer", nullable: true },
 			origin_spec: { type: "json", nullable: true },

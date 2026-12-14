@@ -35,6 +35,11 @@ export function offsetValid(text: Fragment): Fragment {
 	return sql`(upper(right(${text}, 1)) = 'Z' OR CASE WHEN ${hoursOnly} THEN ${whole} ELSE ${full} END)`;
 }
 
+/** The four-digit dates and wall times the stored time reader accepts. */
+export function calendarDates(first: Fragment, last: Fragment): Fragment {
+	return sql`(${first} >= DATE '0001-01-01' AND ${last} < DATE '10000-01-01')`;
+}
+
 /** The instant of a naive wall-clock time: both candidate offsets, then the column's rules. */
 export function resolveNaive(wall: Fragment, rule: NaiveRule, repeated?: Fragment): Fragment {
 	const zone = rule.zone;

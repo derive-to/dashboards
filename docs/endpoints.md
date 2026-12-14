@@ -37,7 +37,7 @@ types are in `derive-dashboards/core` (`types/api.ts`).
 | `/query/batch` | POST | as `/query/run`, per query | NDJSON: one `QueryLine` per query, then `{ done: true }`. |
 | `/query/drill` | POST | signed in, plus `view` on every source and member the query and drill read | `DrillAnswer` for a drill whose origin is a free query (`{ kind: "query", query }`), as `/dashboards/drill`. |
 | `/query/records` | POST | as `/query/run` | `RecordsResponse` for a free query. Body: `query`, `after?`, `limit?` and `order?` (up to four `[dimension, "asc" \| "desc"]`, the source's key breaking ties; without it, the source's own order, whose field the viewer needs `view` on too; a field the viewer may not read, or a sensitive one, is refused with `FORBIDDEN`, one the source lacks with `QUERY_INVALID`), paged as `/dashboards/records`. Records carry raw values, without `labels`. |
-| `/query/validate` | POST | signed in | `ValidateResponse`: every reference that does not resolve, with its path. Runs nothing. |
+| `/query/validate` | POST | signed in | `ValidateResponse`: unresolved references and, when they resolve, an invalid time axis or period. Each issue includes its path. Runs no query. |
 
 The React panel stores `fields: true` in its items view when All fields is open, so Back and shared links restore that layout. The server accepts this flag and returns the same permitted record columns for either layout. Switching layouts reuses the loaded records. A `comparison` response carries the measures and totals in `view.answer` and omits the single-measure `summary`. On a trend, `view.throughNow` tells the client whether the range ends at the current reporting cutoff. The cutoff can precede `receipt.computedAt` when the server rounds a rolling range.
 
@@ -66,9 +66,12 @@ order entry and every node of its filters, so a later edit addresses each by id.
 one may leave out what has one obvious value, and it is filled in as the command is read:
 
 - `kind`, since there is one.
-- An entry's `id`: a measure, dimension or calc with none is given its position's (`m1`, `d2`,
-  `c1`), the id its column has in an answer.
-- An order entry's `id` and a filter node's: the first free one of its own (`o1`, `f1`).
+- A measure, dimension or calculation without an `id` gets its position (`m1`, `d2`, `c1`).
+  Explicit names take priority. If a position is taken, its entry gets the first free name of
+  that kind after all other positions are assigned. Naming the first of two measures `m2`
+  gives the second `m1`. Supply both ids to make your intent clear.
+- Each order entry gets the first free order id (`o1`, `o2`). Each filter tree assigns its
+  own node ids (`f1`, `f2`).
 - `filters`, or a measure's `filter`, as a list of conditions, which is all of them.
 
 What is written is kept: an id you give stays, and `order`, `rankBy` and a formula's `ref` name
@@ -86,12 +89,17 @@ Clients can discover the field in the body schemas at `/meta/schemas` or use the
 that it reviewed. The visual editor sends the captured generation when its server supports
 it. Callers that omit the generation and older servers use revision-only checks.
 
-Give a publish a `requestId` that names the draft at its revision (the React client uses
-`author:generation:revision`), so a retried publish returns the version it made.
+Give each publish or restore a unique `requestId` per dashboard. A retry of a completed
+write returns its version. The server checks the operation, author kind and ID, and the
+version requested for restore. A conflicting reuse returns 409 `REQUEST_REUSED`. These
+checks cannot distinguish two people using the same agent ID. A publish that closes a
+draft without writing a version only records the ID on that draft. Keep IDs distinct
+even across those operations.
 
-Every draft answer carries `changes` (what it changes from where it started, as a person
-reads it: widgets added, removed, edited or moved; the title; a filter; the lock) and `steps`
-(how many edits Undo can step back through).
+Draft answers include `changes` and `steps`. Changes describe edits to the dashboard,
+its tabs, widgets, filters and lock. A widget's `description` is a separate editable part,
+including in overlap warnings. Deploy the new client and server together so that both
+recognize this part. Steps count the edits that Undo can reverse.
 
 ## Review before publish
 

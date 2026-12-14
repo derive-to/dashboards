@@ -18,7 +18,7 @@ import { useDashboards } from "../context";
 import { formatPeriod } from "../format-time";
 import type { Messages } from "../messages";
 import { useDashboardMotion } from "../motion";
-import { AddPanel } from "./AddPanel";
+import { AddToDashboardPanel } from "./AddPanel";
 import { Browse } from "./Browse";
 import { CopyLink } from "./CopyLink";
 import { startFrom } from "./changes";
@@ -28,7 +28,7 @@ import { narrowedTo } from "./narrowed";
 import { OptionsButton } from "./OptionsPanel";
 import { Question, useSentence } from "./Question";
 import { Result } from "./Result";
-import { type OpenDashboard, useAdd } from "./useAdd";
+import type { OpenDashboard } from "./useAdd";
 import { type ExploreFrom, type Saving, useSaveToTile } from "./useSaveToTile";
 
 /** The tile a chart was explored from, and what `exploreFrom` could not carry from it. */
@@ -115,7 +115,7 @@ function useHeld({ state, chart, onStateChange, builder }: ExploreProps) {
 		});
 	const shown = state ?? own.state;
 	const change = (changed: BuilderState) => {
-		const next = apart(changed);
+		const next: BuilderState = { ...apart(changed), edited: true };
 		const made = widgetOf(next);
 		setOwn({ state: next, seen: own.seen, gave: textOf(made) });
 		onStateChange?.(next, made);
@@ -135,21 +135,17 @@ function apart(state: BuilderState): BuilderState {
 	return filters === query.filters ? state : { ...state, query: { ...query, filters } };
 }
 
-/**
- * Where the chart came from, as long as it stays the chart opened from that tile: the range it
- * came with (a range left as it came is not written back over the tile), and whether Start over
- * has let it go.
- */
+/** Retain the period the tile opened with until the person starts over. */
 function useArrival(from: ExploredFrom | undefined, range: DateRange | undefined) {
 	const key = fromKey(from);
-	const [arrival, setArrival] = useState({ key, range, gone: false });
-	if (arrival.key !== key) setArrival({ key, range, gone: false });
-	const held = arrival.key === key && !arrival.gone;
+	const here = { key, range, gone: false };
+	const [arrival, setArrival] = useState(here);
+	if (arrival.key !== key) setArrival(here);
 	return {
-		from: held ? from : undefined,
-		range: arrival.key === key ? arrival.range : range,
+		from: arrival.key === key && !arrival.gone ? from : undefined,
+		range: arrival.range,
 		letGo: () => {
-			setArrival({ key, range: undefined, gone: true });
+			setArrival({ ...arrival, gone: true });
 		},
 	};
 }
@@ -191,7 +187,6 @@ function AddToDashboard(props: {
 }) {
 	const { widget, onOpen } = props;
 	const { messages } = useDashboards();
-	const adding = useAdd(widget, onOpen);
 	const [open, setOpen] = useState(false);
 	const button = useRef<HTMLButtonElement>(null);
 	return (
@@ -209,16 +204,17 @@ function AddToDashboard(props: {
 			>
 				{messages.exploreAdd}
 			</button>
-			<AddPanel
-				anchor={button}
-				open={open && widget !== undefined}
-				onClose={() => {
-					setOpen(false);
-				}}
-				adding={adding}
-				title={widget?.title ?? ""}
-				followsDates={widget?.display?.keepDateRange !== true}
-			/>
+			{widget === undefined ? null : (
+				<AddToDashboardPanel
+					anchor={button}
+					open={open}
+					onClose={() => {
+						setOpen(false);
+					}}
+					widget={widget}
+					onOpenDashboard={onOpen}
+				/>
+			)}
 		</>
 	);
 }
@@ -424,8 +420,10 @@ function useActions(
 	widget: Widget | undefined,
 ) {
 	const { onOpenDashboard } = props;
-	const arrival = useArrival(props.from, held.shown.query?.time?.range);
-	const saving = useSaveToTile(arrival.from, arrival.range, onOpenDashboard ?? NOWHERE);
+	const { base, query } = held.shown;
+	const arrival = useArrival(props.from, (base?.queries.main ?? query)?.time?.range);
+	const supplied = props.state !== undefined && !props.state.edited && props.chart === undefined;
+	const saving = useSaveToTile({ ...arrival, opened: base, supplied }, onOpenDashboard ?? NOWHERE);
 	const actions = (
 		<Actions
 			widget={widget}

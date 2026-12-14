@@ -1,5 +1,6 @@
-import { createDashEndpoint, type Doc, newDoc } from "@derive-to/dashboards-core";
+import { canonical, createDashEndpoint, type Doc, newDoc } from "@derive-to/dashboards-core";
 import { bodies, parseWith } from "../body";
+import { sha256 } from "../cache";
 import { checkCommands, checkCommitted, checkDocument, versionDoc } from "../checks";
 import { servedAs, servedDraft } from "../dashboard-id";
 import { committedOver, editorOf, rowId, storeFor, targetOf } from "../editing";
@@ -7,6 +8,7 @@ import type { Runtime } from "../execute";
 import { HttpError } from "../http";
 import { dashboardResource } from "../owner";
 import { userOf } from "../request";
+import type { NewDraft } from "../store/drafts";
 import { expectHead } from "../store/review";
 import { expectDraftGeneration, expectDraftRevision } from "../store/rows";
 import { editDashboard, editTenant } from "./access";
@@ -16,13 +18,17 @@ import { editDashboard, editTenant } from "./access";
  * read by the one rule for earlier versions (`versionDoc`) and with every query one the caller
  * may read, titled as they asked.
  */
-async function firstDoc(
+async function newDraft(
 	rt: Runtime,
 	request: Request,
 	user: ReturnType<typeof userOf>,
-	body: { title: string; from?: { dashboardId: string; version: number } },
-): Promise<Doc> {
-	if (body.from === undefined) return newDoc(body.title);
+	body: { title: string; requestId?: string; from?: { dashboardId: string; version: number } },
+): Promise<NewDraft> {
+	const receipt =
+		body.requestId === undefined
+			? {}
+			: { requestId: body.requestId, requestDigest: `new:${await sha256(canonical(body))}` };
+	if (body.from === undefined) return { ...receipt, create: newDoc(body.title) };
 	const old = await versionDoc(rt, request, user, body.from);
 	await checkDocument(
 		rt,
@@ -30,7 +36,12 @@ async function firstDoc(
 		{ kind: "tenant" },
 		{ restored: old.doc, current: undefined },
 	);
-	return { ...old.doc, meta: { ...old.doc.meta, title: body.title } };
+	const titled = (doc: Doc) => ({ ...doc, meta: { ...doc.meta, title: body.title } });
+	return {
+		...receipt,
+		create: titled(old.doc),
+		...(old.source && { original: titled(old.source) }),
+	};
 }
 
 /** Opening a draft of a dashboard, or of a new one. */
@@ -55,13 +66,9 @@ function startEndpoints(rt: Runtime) {
 			parse: (input) => parseWith(bodies.newDashboard, input),
 			handler: async ({ body, principal, request }) => {
 				const user = userOf(principal);
-				const doc = await firstDoc(rt, request, user, body);
 				const draft = await storeFor(rt, request).startDraft({
 					...editorOf(user),
-					target: {
-						create: doc,
-						...(body.requestId === undefined ? {} : { requestId: body.requestId }),
-					},
+					target: await newDraft(rt, request, user, body),
 				});
 				return servedDraft(draft);
 			},
@@ -158,13 +165,12 @@ function closeEndpoints(rt: Runtime) {
 				const user = userOf(principal);
 				const editor = editorOf(user);
 				const id = await rowId(rt, request, user, body.dashboardId);
-				const generation =
-					(await reviewedForPublish(rt, request, user, { ...body, id })) ?? body.expectedGeneration;
+				const generation = await reviewedForPublish(rt, request, user, { ...body, id });
 				const published = await storeFor(rt, request).publish({
 					...editor,
 					id,
 					expectedRevision: body.expectedRevision,
-					...(generation === undefined ? {} : { expectedGeneration: generation }),
+					...(generation === undefined ? { retryOnly: true } : { expectedGeneration: generation }),
 					requestId: body.requestId,
 					head: body.head,
 				});

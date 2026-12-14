@@ -81,10 +81,6 @@ export function checkInput(input: OracleInput): void {
 	const query = parsed.ok ? [] : parsed.issues.map((i) => issueText(input.query, i));
 	const problems = [...query, ...dataProblems(input)];
 	if (problems.length > 0) throw new OracleError("QUERY_INVALID", problems.join("; "));
-}
-
-/** Refuses a request the engine would refuse before planning: a missing tenant, a bad calendar. */
-export function checkRequest(input: OracleInput): void {
 	checkTenant(input);
 	checkCalendar(input.calendar);
 }
@@ -97,7 +93,8 @@ const notFinite = (value: unknown) =>
  * aggregates, whichever group it falls in. Rows the viewer cannot reach are never checked.
  */
 export function checkStorage(input: OracleInput, rows: readonly SourceRow[]): void {
-	const columns = decimalColumns(input.model, input.query);
+	if (rows.length === 0) return;
+	const columns = decimalColumns(input.model, input.query, OracleError);
 	const bad = columns.find((column) => rows.some((row) => notFinite(row.data[column])));
 	if (bad !== undefined) {
 		throw new OracleError(

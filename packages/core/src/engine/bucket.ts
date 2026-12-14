@@ -9,27 +9,21 @@ import { instantSql } from "./members";
 import { type Fragment, ident, join, keyword, sql } from "./sql";
 import type { TimeDim } from "./time";
 
-/**
- * A value of the last clock change at or before each row's instant, by segment. Before the
- * first segment, the change before the span; with no change ever, the smallest instant.
- */
 type ZonedSpan = Span & { zone: string };
 
 function bySegment(
 	instant: Fragment,
 	segments: readonly OffsetSegment[],
-	span: ZonedSpan,
-	value: (change: Micros) => Micros,
+	value: (segment: OffsetSegment, index: number) => Micros | number,
 ): Fragment {
-	// Before any change ever: far below any instant, so every row's wall hour is at or after it.
-	const none: Micros = -(2n ** 62n);
-	const first = lastChange(span.from, span.zone) ?? none;
-	const of = (change: Micros) => keyword(String(change === none ? none : value(change)));
-	const arms = segments.map(
-		(s, i) => sql`WHEN ${instant} < ${keyword(String(s.to))} THEN ${of(i === 0 ? first : s.from)}`,
-	);
-	const last = segments.length > 1 ? (segments.at(-1)?.from ?? first) : first;
-	return sql`CASE ${join(arms, sql` `)} ELSE ${of(last)} END`;
+	const parts = segments.map((segment, i) => ({
+		to: keyword(String(segment.to)),
+		result: keyword(String(value(segment, i))),
+	}));
+	const last = parts.pop()?.result ?? keyword("0");
+	if (parts.length === 0) return last;
+	const arms = parts.map(({ to, result }) => sql`WHEN ${instant} < ${to} THEN ${result}`);
+	return sql`CASE ${join(arms, sql` `)} ELSE ${last} END`;
 }
 
 /**
@@ -43,8 +37,14 @@ function hourSql(
 	segments: readonly OffsetSegment[],
 	span: ZonedSpan,
 ): Fragment {
-	const change = bySegment(instant, segments, span, (c) => c);
-	const start = bySegment(instant, segments, span, (c) => hourStart(c, span.zone));
+	const first = lastChange(span.from, span.zone);
+	const boundary = (s: OffsetSegment, i: number) => (i === 0 ? first : s.from);
+	const none = -(2n ** 62n);
+	const change = bySegment(instant, segments, (s, i) => boundary(s, i) ?? none);
+	const start = bySegment(instant, segments, (s, i) => {
+		const at = boundary(s, i);
+		return at === undefined ? none : hourStart(at, span.zone);
+	});
 	return sql`CASE WHEN ${wall} < ${change} THEN ${start} ELSE ${wall} END`;
 }
 
@@ -67,12 +67,8 @@ export function bucketSql(b: Build, dim: TimeDim, { grain, span, at }: BucketOf)
 	}
 	const instant = sql`CAST(${at ?? instantSql(b, alias, dim)} AS bigint)`;
 	const segments = offsetSegments(span, b.calendar.timezone);
-	const arms = segments.map(
-		(s) =>
-			sql`WHEN ${instant} < ${keyword(String(s.to))} THEN ${keyword(String(s.offsetMinutes * 60_000_000))}`,
-	);
-	const last = segments.at(-1)?.offsetMinutes ?? 0;
-	const local = sql`(${instant} + CASE ${join(arms, sql` `)} ELSE ${keyword(String(last * 60_000_000))} END)`;
+	const offset = bySegment(instant, segments, (s) => s.offsetMinutes * 60_000_000);
+	const local = sql`(${instant} + ${offset})`;
 	if (grain === "hour") {
 		const h = keyword(String(MICROS_PER_HOUR));
 		const wall = sql`(${instant} - ((${local} % ${h}) + ${h}) % ${h})`;

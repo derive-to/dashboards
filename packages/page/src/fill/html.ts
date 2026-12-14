@@ -11,8 +11,8 @@ type Element = DefaultTreeAdapterTypes.Element;
 /** A stretch of the source, by offsets: from `start` up to, not including, `end`. */
 export type Span = { start: number; end: number };
 
-/** A script part of an element: where it is, its `type` as written, and the text inside it as written. */
-type ScriptPart = { span: Span; type: string | undefined; text: string };
+/** A script part of an element: its source span, whether it declares JSON, and its text. */
+type ScriptPart = { span: Span; isJson: boolean; text: string };
 
 /** A `<dd-chart>` or `<dd-value>` and where each of its parts is. */
 export type DataElement = {
@@ -62,6 +62,11 @@ export const RUNTIME_SRC =
 
 const isElement = (node: Node): node is Element => "tagName" in node;
 
+type DataNode = Element & { tagName: DataElement["tag"] };
+
+const isDataNode = (node: Element): node is DataNode =>
+	node.tagName === CHART || node.tagName === VALUE;
+
 const attributesOf = (element: Element): Record<string, string> =>
 	Object.fromEntries(element.attrs.map((a) => [a.name, a.value]));
 
@@ -71,41 +76,51 @@ function spanOf(element: Element): Span | undefined {
 	return at === null || at === undefined ? undefined : { start: at.startOffset, end: at.endOffset };
 }
 
-/** A script element's text, as written (a script's content is never decoded). */
-function scriptText(element: Element): string {
-	return element.childNodes.map((n) => ("value" in n ? n.value : "")).join("");
+function innerOf(element: Element): Span | undefined {
+	const { startTag, endTag } = element.sourceCodeLocation ?? {};
+	return startTag === undefined || endTag === undefined
+		? undefined
+		: { start: startTag.endOffset, end: endTag.startOffset };
 }
+
+const textNode = (node: Node) => ("value" in node ? node.value : "");
+
+/** In SVG and MathML, a script can contain elements as well as text. */
+const textContent = (node: Node): string =>
+	"childNodes" in node ? node.childNodes.map(textContent).join("") : textNode(node);
 
 /** Whether an element is the part of a data element named `part`. */
 const isPart = (element: Element, tag: string, part: string) =>
 	element.tagName === tag && attributesOf(element)["data-dd"] === part;
 
+const scriptsOf = (element: DataNode, part: string) =>
+	element.childNodes.filter((n): n is Element => isElement(n) && isPart(n, "script", part));
+
+const isJson = (script: Element) =>
+	attributesOf(script)["type"]?.trim().toLowerCase() === "application/json";
+
 function scriptPart(element: Element): ScriptPart[] {
 	const span = spanOf(element);
-	return span === undefined
-		? []
-		: [{ span, type: attributesOf(element)["type"], text: scriptText(element) }];
+	if (span === undefined) return [];
+	return [{ span, isJson: isJson(element), text: element.childNodes.map(textNode).join("") }];
 }
 
 /** A data element and its parts: only its direct children are its parts. */
-function dataElement(element: Element, tag: DataElement["tag"]): DataElement {
+function dataElement(element: DataNode): DataElement {
 	const at = element.sourceCodeLocation;
-	const children = element.childNodes.filter((n) => isElement(n));
 	const scripts = (part: string) =>
-		children.filter((c) => isPart(c, "script", part)).flatMap((c) => scriptPart(c));
-	const fallback = children.find((c) => isPart(c, "figure", PART.fallback));
+		scriptsOf(element, part).flatMap((script) => scriptPart(script));
+	const fallback = element.childNodes.find(
+		(c): c is Element => isElement(c) && isPart(c, "figure", PART.fallback),
+	);
 	const attributes = attributesOf(element);
-	const { startTag, endTag } = at ?? {};
 	return {
-		tag,
+		tag: element.tagName,
 		id: attributes["id"],
 		attributes,
 		line: at?.startLine ?? 0,
-		open: startTag?.startOffset,
-		inner:
-			startTag === undefined || endTag === undefined
-				? undefined
-				: { start: startTag.endOffset, end: endTag.startOffset },
+		open: at?.startTag?.startOffset,
+		inner: innerOf(element),
 		widgets: scripts(PART.widget),
 		answer: scripts(PART.answer)[0],
 		fallback: fallback === undefined ? undefined : spanOf(fallback),
@@ -138,7 +153,7 @@ function* walk(node: Node): Generator<Element> {
 	for (const child of node.childNodes) {
 		if (!isElement(child)) continue;
 		yield child;
-		if (child.tagName !== CHART && child.tagName !== VALUE) yield* walk(child);
+		if (!isDataNode(child)) yield* walk(child);
 	}
 }
 
@@ -149,12 +164,31 @@ function runtimeAt(elements: readonly Element[], length: number): number {
 	return before("head") ?? before("body") ?? length;
 }
 
+const elementsOf = (html: string) => [...walk(parse(html, { sourceCodeLocationInfo: true }))];
+
+/** Direct widget scripts in document order, including ones whose type or JSON is invalid. */
+export function pageWidgetScripts(html: string) {
+	let unnamed = 0;
+	return elementsOf(html)
+		.filter((node) => isDataNode(node))
+		.flatMap((element) => {
+			const tag = element.tagName;
+			const id = attributesOf(element)["id"]?.trim();
+			const label = id === undefined || id === "" ? `${tag}#${String(++unnamed)}` : id;
+			return scriptsOf(element, PART.widget).map((script) => ({
+				tag,
+				label,
+				isJson: isJson(script),
+				text: textContent(script),
+				inner: innerOf(script),
+			}));
+		});
+}
+
 /** Where everything the filling step reads and writes is in a page. */
 export function readPage(html: string): PageMap {
-	const all = [...walk(parse(html, { sourceCodeLocationInfo: true }))];
-	const tagged = (tag: DataElement["tag"]) => (e: Element) =>
-		e.tagName === tag ? [dataElement(e, tag)] : [];
-	const elements = all.flatMap((e) => [...tagged(CHART)(e), ...tagged(VALUE)(e)]);
+	const all = elementsOf(html);
+	const elements = all.filter((node) => isDataNode(node)).map((node) => dataElement(node));
 	// The data elements' own ids are theirs; ids inside them (a fallback's) are the filling step's.
 	const ids = all.flatMap((e) => {
 		const id = attributesOf(e)["id"];

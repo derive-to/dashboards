@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LISTS } from "../query/lists";
-import { isObject, listedFilters } from "../query/written";
+import { entryIds, isObject, listedFilters } from "../query/written";
 import { withNullOpValues } from "./null-ops";
 import { wireQuerySchema } from "./query";
 
@@ -14,19 +14,21 @@ type Loose = Record<string, unknown>;
 type Path = (string | number)[];
 type Problem = { path: Path; message: string };
 
-/** Each id an entry was given, to its position's id (`revenue` in measures[0] to `m1`), and each id given twice, at every place. */
-function positions(query: Loose): { to: Map<string, string>; twice: Problem[] } {
-	const given = LISTS.flatMap(([list, prefix]) => {
-		const entries = query[list];
-		return Array.isArray(entries)
-			? entries.flatMap((entry: unknown, i) => {
-					const id: unknown = isObject(entry) ? entry["id"] : undefined;
-					return typeof id === "string"
-						? [{ id, position: `${prefix}${i + 1}`, path: [list, i, "id"] }]
-						: [];
-				})
-			: [];
-	});
+function positions(raw: Loose) {
+	const named = entryIds(raw);
+	const numbered = { ...raw };
+	const given: { id: string; position: string; path: Path }[] = [];
+	for (const [list, prefix] of LISTS) {
+		const entries = named[list];
+		if (!Array.isArray(entries)) continue;
+		numbered[list] = entries.map((entry: unknown, i) => {
+			if (!isObject(entry)) return entry;
+			const id = entry["id"];
+			const position = `${prefix}${i + 1}`;
+			if (typeof id === "string") given.push({ id, position, path: [list, i, "id"] });
+			return { ...entry, id: position };
+		});
+	}
 	const ids = given.map((g) => g.id);
 	const twice = given
 		.filter(({ id }) => ids.indexOf(id) !== ids.lastIndexOf(id))
@@ -34,20 +36,19 @@ function positions(query: Loose): { to: Map<string, string>; twice: Problem[] } 
 			path,
 			message: `"${id}" is the id of more than one entry; give each entry its own id.`,
 		}));
-	return { to: new Map(given.map((g) => [g.id, g.position])), twice };
+	return { numbered, to: new Map(given.map((g) => [g.id, g.position])), twice };
 }
 
 /**
  * The query with each entry's id set to its position, given or not, and every reference to a
- * given id (a formula's `ref`, `rankBy.by`, `order.by`) following it. A reference to an id no
+ * given id (`ref`, `readsAs`, `rankBy.by`, `order.by`) following it. A reference to an id no
  * entry has, and not a position, is refused at its path, naming the ids there are.
  */
 function renumbered(raw: Loose): { query: Loose; problems: Problem[] } {
-	const { to, twice } = positions(raw);
+	const { numbered, to, twice } = positions(raw);
 	const dangling: Problem[] = [];
 	const ids = [...to.keys()].map((id) => `"${id}"`).join(", ");
-	const alias = (ref: unknown, path: Path) => {
-		if (typeof ref !== "string") return ref;
+	const query = mapQueryReferences(numbered, (ref, path) => {
 		const position = to.get(ref);
 		if (position === undefined && !/^[mdc]\d+$/u.test(ref))
 			dangling.push({
@@ -55,7 +56,16 @@ function renumbered(raw: Loose): { query: Loose; problems: Problem[] } {
 				message: `"${ref}" is not the id of an entry of this question. ${ids === "" ? "No entry has an id." : `The ids are ${ids}.`}`,
 			});
 		return position ?? ref;
-	};
+	});
+	return { query, problems: [...twice, ...dangling] };
+}
+
+/** Rewrite the names used in a question without touching entry ids, field names, labels or filter values. */
+export function mapQueryReferences(
+	raw: Loose,
+	resolve: (name: string, path: Path) => string,
+): Loose {
+	const alias = (id: unknown, path: Path) => (typeof id === "string" ? resolve(id, path) : id);
 	const formula = (node: unknown, at: Path): unknown => {
 		if (!isObject(node)) return node;
 		if ("ref" in node) return { ...node, ref: alias(node["ref"], [...at, "ref"]) };
@@ -65,24 +75,25 @@ function renumbered(raw: Loose): { query: Loose; problems: Problem[] } {
 			: node;
 	};
 	const by = (entry: Loose, at: Path) => ({ ...entry, by: alias(entry["by"], [...at, "by"]) });
-	const each = (list: string, more: (entry: Loose, at: Path) => Loose, prefix = "") => {
+	const each = (list: string, more: (entry: Loose, at: Path) => Loose) => {
 		const entries = raw[list];
 		if (!Array.isArray(entries)) return {};
-		const out = entries.map((e: unknown, i) =>
-			isObject(e) ? more(prefix === "" ? e : { ...e, id: `${prefix}${i + 1}` }, [list, i]) : e,
-		);
+		const out = entries.map((e: unknown, i) => (isObject(e) ? more(e, [list, i]) : e));
 		return { [list]: out };
 	};
 	const rank = (d: Loose, at: Path) =>
 		isObject(d["rankBy"]) ? { ...d, rankBy: by(d["rankBy"], [...at, "rankBy"]) } : d;
-	const query = {
+	const calc = (c: Loose, at: Path) => ({
+		...c,
+		formula: formula(c["formula"], [...at, "formula"]),
+		...("readsAs" in c ? { readsAs: alias(c["readsAs"], [...at, "readsAs"]) } : {}),
+	});
+	return {
 		...raw,
-		...each("measures", (m) => m, "m"),
-		...each("dimensions", rank, "d"),
-		...each("calc", (c, at) => ({ ...c, formula: formula(c["formula"], [...at, "formula"]) }), "c"),
+		...each("dimensions", rank),
+		...each("calc", calc),
 		...each("order", by),
 	};
-	return { query, problems: [...twice, ...dangling] };
 }
 
 /**

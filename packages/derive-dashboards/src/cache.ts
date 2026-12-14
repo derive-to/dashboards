@@ -8,13 +8,16 @@ import {
 	type Principal,
 	policyBinding,
 	principalTenant,
-	queryClosure,
+	type RequiredEntry,
+	resolveMeasure,
 	type SecondaryStorage,
 	type SourceName,
 	viaJoins,
+	type WireFilter,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
 import { ENGINE_VERSION } from "@derive-to/dashboards-core/engine";
+import { filterReads, readsOf } from "./authorize";
 import type { Answered } from "./execute";
 import { type Entries, entriesIn, memoryStorage } from "./storage";
 
@@ -23,22 +26,32 @@ export async function sha256(text: string): Promise<string> {
 	return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** The parents a source's rows are visible through, all the way up. */
-function viaParents(model: Model, source: SourceName, seen: Set<SourceName>): void {
-	const def = model.sources[source];
-	if (seen.has(source) || def === undefined) return;
-	seen.add(source);
-	for (const join of viaJoins(def)) {
-		const to = def.joins?.[join]?.to;
-		if (to !== undefined) viaParents(model, to, seen);
+/** Invalidation follows what changes the rows, including filters defined by the host. */
+export function manifest(
+	options: DashOptions,
+	query: WireQuery,
+	constraints: readonly RequiredEntry[],
+): SourceName[] {
+	const { model } = options;
+	const { sources, members } = readsOf(options, query);
+	const seen = new Set(sources);
+	const include = (source: SourceName, filter: WireFilter | undefined) => {
+		if (filter) for (const name of filterReads(options, source, filter).sources) seen.add(name);
+	};
+	for (const member of members) {
+		const def = resolveMeasure(model, query.source, member);
+		if (def && "where" in def) include(query.source, def.where);
 	}
-}
-
-/** Every source an answer can depend on: what the query reads, what its lock and required filters are on, and their via parents. */
-export function manifest(model: Model, query: WireQuery, on: readonly SourceName[]): SourceName[] {
-	const seen = new Set<SourceName>();
-	for (const source of [...queryClosure(model, query).sources, ...on])
-		viaParents(model, source, seen);
+	for (const { on, filter } of constraints) include(on, filter);
+	for (const source of seen) {
+		const def = model.sources[source];
+		if (!def) continue;
+		include(source, def.where);
+		for (const join of viaJoins(def)) {
+			const parent = def.joins?.[join];
+			if (parent) seen.add(parent.to);
+		}
+	}
 	return [...seen].toSorted();
 }
 

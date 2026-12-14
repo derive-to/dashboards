@@ -1,3 +1,4 @@
+import type { TilesRequest } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, DashboardList, type DashboardsClient, DashboardsProvider } from "../src/index";
@@ -75,8 +76,9 @@ describe("a dashboard's life", () => {
 
 	it("opens the maker's unpublished dashboard straight into its draft", async () => {
 		let started = 0;
+		const calls: TilesRequest[] = [];
 		const client: DashboardsClient = {
-			...fakeClient([]),
+			...fakeClient(calls),
 			getDashboard: (id) =>
 				Promise.resolve({
 					id,
@@ -98,6 +100,7 @@ describe("a dashboard's life", () => {
 		expect(await screen.findByText(/Only you see these changes/u)).toBeTruthy();
 		expect(screen.getByRole("textbox", { name: "Dashboard title" })).toBeTruthy();
 		expect(started).toBe(1);
+		expect(calls.map((request) => request.draft)).toEqual([true]);
 	});
 
 	it("shows no Edit when the host says it is not editable, and tells the host about a publish", async () => {

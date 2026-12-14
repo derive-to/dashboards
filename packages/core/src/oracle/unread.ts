@@ -2,8 +2,9 @@ import { readExact } from "../exact/stored";
 import { type ReadColumn, readColumns } from "../model/storage";
 import { readTime } from "../time/stored";
 import { isUnread, type Unread } from "../value/stored";
-import type { OracleInput, SourceRow } from "./data";
-import { factRows, scopedRows } from "./facts";
+import { OracleError, type OracleInput, type SourceRow } from "./data";
+import { inRange, scopedRows } from "./facts";
+import { periods } from "./time-axis";
 
 /** Whether a row's value of a column does not read as the column's storage. */
 function unreadOn(input: OracleInput, row: SourceRow, c: ReadColumn): boolean {
@@ -19,10 +20,14 @@ function unreadOn(input: OracleInput, row: SourceRow, c: ReadColumn): boolean {
  * its range (an unread time is in no range); an exact value over the rows it aggregates.
  */
 export function unreadOf(input: OracleInput): Unread[] {
-	const columns = readColumns(input.model, input.query);
+	const columns = readColumns(input.model, input.query, OracleError);
 	if (columns.length === 0) return [];
-	const facts = factRows(input);
-	const scoped = columns.some((c) => c.kind === "time") ? scopedRows(input, false) : facts;
+	const scoped = scopedRows(input);
+	const { span, second } = periods(input);
+	const facts = scoped.filter(
+		(row) =>
+			inRange(input, row, span) || (second !== undefined && inRange(input, row, second.span)),
+	);
 	const source = input.query.source;
 	return columns.flatMap((c) => {
 		const rows = c.kind === "time" ? scoped : facts;

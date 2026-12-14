@@ -72,7 +72,7 @@ function asElement(asked: AskedElement): DataElement {
 		line: 0,
 		open: 0,
 		inner: nowhere,
-		widgets: [{ span: nowhere, type: "application/json", text }],
+		widgets: [{ span: nowhere, isJson: true, text }],
 		answer: undefined,
 		fallback: undefined,
 	};

@@ -88,7 +88,7 @@ export async function statements(db: PGlite, query: WireQuery, org = "o1") {
 	const unread = texts.filter((t) => t.includes(UNREAD_TEST)).length;
 	const levels = texts.filter((t) => !t.includes(UNREAD_TEST));
 	// Each statement's reads of the fact's relation, past its definition in WITH.
-	const reads = levels.map((t) => t.split('FROM "v_line"').length - 1);
+	const reads = levels.map((t) => t.split('FROM "dd:0"').length - 1);
 	return { answer, reads, texts: levels, unread };
 }
 

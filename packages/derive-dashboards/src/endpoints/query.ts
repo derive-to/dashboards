@@ -6,8 +6,10 @@ import {
 	recordOrder,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
+import { EngineError } from "@derive-to/dashboards-core/engine";
 import { type Asked, authorizeFree, checkSensitive, readableOffer } from "../authorize";
 import { bodies, parseWith } from "../body";
+import { checkRange, checkTime } from "../checks";
 import { issueDrill } from "../drill-seal";
 import { type Execution, execute, type Runtime, wire } from "../execute";
 import type { ReadBatch } from "../read-batch";
@@ -33,12 +35,14 @@ export async function freeExecution(rt: Runtime, by: Asker, query: WireQuery): P
 	const user = userOf(by.principal);
 	const asked: Asked = by.asked ?? new Map();
 	await authorizeFree(rt.options, user.viewer, query, asked);
+	const calendar = calendarOf(rt.options, undefined, request);
+	checkRange(query.time?.range, calendar.timezone);
 	return {
 		rt,
 		request,
 		principal: user,
 		now: by.now ?? nowOf(rt.options),
-		calendar: calendarOf(rt.options, undefined, request),
+		calendar,
 		query,
 		lock: [],
 		coverage: { applied: [], dropped: [] },
@@ -127,9 +131,19 @@ export function queryEndpoints(rt: Runtime) {
 			method: "POST",
 			access: { kind: "signed_in" },
 			parse: (input) => parseWith(bodies.query, input, "QUERY_INVALID"),
-			handler: async ({ body, principal }) => {
+			handler: async ({ body, principal, request }) => {
 				const offer = await readableOffer(rt.options, userOf(principal).viewer, body.query);
-				return { issues: queryClosure(rt.options.model, body.query, offer).issues };
+				const { issues } = queryClosure(rt.options.model, body.query, offer);
+				if (issues.length > 0 || !body.query.time) return { issues };
+				try {
+					checkTime(rt, body.query, calendarOf(rt.options, undefined, request).timezone);
+				} catch (error) {
+					if (!(error instanceof EngineError)) throw error;
+					return {
+						issues: [{ code: "QUERY_INVALID" as const, path: ["time"], message: error.message }],
+					};
+				}
+				return { issues };
 			},
 		}),
 	};

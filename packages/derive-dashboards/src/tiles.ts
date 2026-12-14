@@ -11,6 +11,7 @@ import {
 	type TileRequest,
 } from "@derive-to/dashboards-core";
 import type { Asked } from "./authorize";
+import { checkRange } from "./checks";
 import { issueDrill } from "./drill-seal";
 import { type Execution, execute, type Runtime, wire } from "./execute";
 import { type ReadBatch, readBatch } from "./read-batch";
@@ -49,12 +50,14 @@ export function tileExecution(ctx: Ctx, tile: TileRequest): Execution {
 		...(tile.query === undefined ? {} : { queryName: tile.query }),
 		...(options.compose === undefined ? {} : { policy: options.compose }),
 	});
+	const calendar = calendarOf(options, ctx.doc, ctx.request);
+	checkRange(composed.query.time?.range, calendar.timezone);
 	return {
 		rt: ctx.rt,
 		request: ctx.request,
 		principal: ctx.principal,
 		now: ctx.now,
-		calendar: calendarOf(options, ctx.doc, ctx.request),
+		calendar,
 		query: composed.query,
 		lock: composed.lock,
 		coverage: composed.coverage,

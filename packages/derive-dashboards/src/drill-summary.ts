@@ -111,26 +111,33 @@ export const composedOn = (o: Opened, steps: Opened["drill"]["steps"]) =>
 		clock: clockOf(o.x),
 	});
 
-/** One scope's measures, read: the tile's measures on that scope's rows. */
-async function scopeCells(o: Opened, set: WireQuery, scope: Scope): Promise<Cell[]> {
-	const time = o.x.query.time;
+function scopeQuery(o: Opened, set: WireQuery, scope: Scope): WireQuery {
 	const steps = scopeSteps(o.drill.steps, scope);
-	if (
-		scope === "previous" &&
-		(o.pinned.compare === undefined || time === undefined || steps.some((s) => "bucket" in s))
-	)
+	if (scope !== "previous") return composedOn(o, steps);
+	const { time } = o.x.query;
+	const range = o.pinned.compare;
+	if (!time || !range || steps.some((s) => "bucket" in s))
 		throw new EngineError(
 			"DRILL_UNSUPPORTED",
 			"This formula compares with the period before, which a time point of the chart has none of here.",
 		);
-	const query =
-		scope === "previous" && time !== undefined && o.pinned.compare !== undefined
-			? { ...set, time: { dimension: time.dimension, range: o.pinned.compare } }
-			: composedOn(o, steps);
-	const answer = await drillRead(o, measuresOnly(query));
-	return query.measures.map((m) =>
-		plainCell(answer.rows[0]?.[answer.columns.findIndex((c) => c.id === m.id)]),
-	);
+	// A clicked group may have no prior row. Preserve one fixed dimension so a missing
+	// group stays absent; a count across the whole period still has a row worth zero.
+	const member = steps.find((s) => "group" in s)?.group[0]?.member;
+	return {
+		...set,
+		time: { dimension: time.dimension, range },
+		...(member === undefined ? {} : { dimensions: [{ id: "d1", member }] }),
+	};
+}
+
+/** One scope's measures, read: the tile's measures on that scope's rows. */
+async function scopeCells(o: Opened, set: WireQuery, scope: Scope): Promise<Cell[] | undefined> {
+	if (scope === "previous" && o.x.query.time?.compare === undefined) return undefined;
+	const query = measuresOnly(scopeQuery(o, set, scope));
+	const answer = await drillRead(o, query);
+	if (answer.rows.length === 0) return undefined;
+	return query.measures.map((m) => lineValue(answer, m.id));
 }
 
 /**
@@ -140,13 +147,16 @@ async function scopeCells(o: Opened, set: WireQuery, scope: Scope): Promise<Cell
 async function linesOn(o: Opened, set: WireQuery, own: Answered, entry: string): Promise<Scoped> {
 	const row = set.measures.map((m) => lineValue(own, m.id));
 	const scopes = [...lineScopes(o.x.query, entry)];
-	const read = await Promise.all(scopes.map((s) => scopeCells(o, set, s)));
-	const refs = Object.fromEntries(scopes.map((s, i) => [s, read[i]]));
-	const around = scopes.map((s, i): [Scope, Map<string, Cell>] => [
-		s,
-		scopedLines(o.x.query, { row: read[i] ?? [] }),
-	]);
-	return { row: scopedLines(o.x.query, { row, ...refs }), ...Object.fromEntries(around) };
+	const refs = await Promise.all(
+		scopes.map(async (scope) => [scope, await scopeCells(o, set, scope)] as const),
+	);
+	const around = refs.flatMap(([scope, cells]) =>
+		cells === undefined ? [] : [[scope, scopedLines(o.x.query, { row: cells })] as const],
+	);
+	return {
+		row: scopedLines(o.x.query, { row, ...Object.fromEntries(refs) }),
+		...Object.fromEntries(around),
+	};
 }
 
 /** Every line's value in each scope read: the drill's own rows, and each scope a formula reads. */

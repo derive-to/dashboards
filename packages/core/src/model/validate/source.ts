@@ -1,6 +1,7 @@
 import type { Issue } from "../../types/primitives";
 import { tenantEntry, tenantKeys } from "../defaults";
-import { DRILL_FIELD_PREFIX, isDrillField } from "../member";
+import { DRILL_FIELD_PREFIX, isDrillField, joinSteps } from "../member";
+import type { Sensitivity } from "../sensitive";
 import type { Model, SourceDef } from "../types";
 import { drillIssues } from "./drill";
 import { modelFilterIssues } from "./filter";
@@ -10,7 +11,15 @@ import { dimensionIssues, measureIssues } from "./members";
 import { policyBindingIssues } from "./policy";
 import { viaJoinIssues } from "./via";
 
-export function sourceIssues(model: Model, name: string, source: SourceDef): Issue[] {
+export type SourceCheck = {
+	model: Model;
+	name: string;
+	source: SourceDef;
+	sensitivity: Sensitivity;
+};
+
+export function sourceIssues(check: SourceCheck): Issue[] {
+	const { model, name, source } = check;
 	const path: Path = ["sources", name];
 	return [
 		...nameIssues(name, path),
@@ -18,13 +27,14 @@ export function sourceIssues(model: Model, name: string, source: SourceDef): Iss
 		...when(!source.in, "CONNECTION_MISSING", [...path, "in"], "A source needs a connection."),
 		...when(!source.key?.length, "KEY_MISSING", [...path, "key"], "A source needs a unique key."),
 		...joinIssues(model, name, source, path),
+		...pathIssues(check),
 		...tenantIssues(model, source, [...path, "tenant"]),
 		...policyBindingIssues(model, name, source),
 		...filterIssues(model, name, source, path),
 		...memberIssues(model, name, source, path),
 		...timeIssues(source, [...path, "time"]),
-		...recordIssues(model, name, [...path, "records"]),
-		...drillIssues(model, name, source, path),
+		...recordIssues(check, [...path, "records"]),
+		...drillIssues(check, path),
 	];
 }
 
@@ -64,6 +74,26 @@ function readsIssues(source: SourceDef, path: Path): Issue[] {
 			"A source's sql takes no parameters ($1, $2, ...): it is the same for every request, and the tenant and viewer are applied on top of it.",
 		),
 	];
+}
+
+function pathIssues({ model, name, source }: SourceCheck) {
+	return Object.entries(source.paths ?? {}).flatMap(([key, path]) => {
+		const steps = joinSteps(model.sources, name, key) ?? [];
+		const sources = new Set([name, ...steps.map((j) => j.to)]);
+		const at = ["sources", name, "paths", key];
+		return [
+			...nameIssues(key, at),
+			...clashIssues(key, source.joins, "join", at),
+			...clashIssues(key, source.dimensions, "dimension", at),
+			...clashIssues(key, source.measures, "measure", at),
+			...when(
+				steps.length < 2 || steps.at(-1)?.to !== path.to || sources.size !== steps.length + 1,
+				"JOIN_TARGET_UNKNOWN",
+				at,
+				"A path must reach its target through at least two direct to-one joins without revisiting a source.",
+			),
+		];
+	});
 }
 
 function joinIssues(model: Model, name: string, source: SourceDef, path: Path): Issue[] {
@@ -198,10 +228,9 @@ function timeIssues(source: SourceDef, path: Path): Issue[] {
 	);
 }
 
-function recordIssues(model: Model, name: string, path: Path): Issue[] {
-	const source = model.sources[name];
-	const records = source?.records;
-	if (source === undefined || !records) return [];
+function recordIssues({ name, source, sensitivity }: SourceCheck, path: Path): Issue[] {
+	const records = source.records;
+	if (!records) return [];
 	const unknown = (column: string, at: Path) =>
 		when(
 			!source.dimensions?.[column],
@@ -215,7 +244,7 @@ function recordIssues(model: Model, name: string, path: Path): Issue[] {
 	const shown = (column: string, at: Path) => {
 		const def = source.dimensions?.[column];
 		const kept =
-			def === undefined ? undefined : keptWords(model, { source: name, name: column }, def);
+			def === undefined ? undefined : keptWords(sensitivity, { source: name, name: column }, def);
 		return kept === undefined
 			? []
 			: [

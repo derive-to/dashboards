@@ -1,16 +1,13 @@
 import {
-	type Author,
+	bindDisplay,
 	type Command,
 	type CommandBody,
 	type CommandId,
 	canonical,
-	type DashAdapter,
 	type Draft,
 	editedDisplayIssues,
-	type Model,
 	type Row,
 	reduceAll,
-	type Tenant,
 } from "@derive-to/dashboards-core";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
@@ -18,11 +15,14 @@ import { writeCommands } from "./commands";
 import {
 	advanceDraft,
 	draftOf,
+	draftSpec,
 	expectRevision,
 	inTransaction,
 	namedOf,
 	now,
 	openDraft,
+	type StoreContext,
+	type StoreInput,
 } from "./rows";
 
 /** Applying edits to a draft: each batch all or nothing, each command once. */
@@ -35,12 +35,12 @@ const digestOf = (command: Command) => sha256(canonical(bodyOf(command)));
  * acknowledged; the same id with another body is refused.
  */
 async function newCommands(
-	tx: DashAdapter,
+	tx: StoreContext,
 	draftId: unknown,
 	commands: readonly Command[],
 ): Promise<{ fresh: Command[]; acknowledged: CommandId[] }> {
 	// Only this batch's ids: an edit reads none of the draft's other commands.
-	const seen = await tx.findMany({
+	const seen = await tx.db.findMany({
 		table: "dd_dashboard_draft_command",
 		where: [
 			{ field: "draft_id", value: draftId },
@@ -67,14 +67,14 @@ async function newCommands(
 }
 
 /** The draft row's summary after one more edit: a step more, the widgets it names, the next sequence. */
-function summed(row: Row, current: Draft, fresh: readonly Command[]) {
+function summed(row: Row, fresh: readonly Command[]) {
 	const moved = fresh.flatMap((c) => {
 		const body = bodyOf(c);
 		return body.type === "widget.move" ? [body.id] : [];
 	});
 	const named = new Set([...namedOf(row), ...moved]);
 	return {
-		steps: current.steps + 1,
+		steps: Number(row.steps) + 1,
 		named: [...named].toSorted(),
 		next_seq: Number(row.next_seq) + fresh.length,
 	};
@@ -86,27 +86,19 @@ function summed(row: Row, current: Draft, fresh: readonly Command[]) {
  * order, so a publish on top of someone else's version can replay them.
  */
 export function applyDraft(
-	db: DashAdapter,
-	a: {
-		tenant: Tenant;
-		id: string;
-		author: Author;
-		expectedRevision: number;
-		expectedGeneration?: number;
-		commands: readonly Command[];
-	},
-	model?: Model,
+	store: StoreContext,
+	a: StoreInput<"applyDraft">,
 ): Promise<{ draft: Draft; acknowledged: readonly CommandId[] }> {
-	return inTransaction(db, async (tx) => {
+	return inTransaction(store, async (tx) => {
 		const { row } = await openDraft(tx, a);
 		const { fresh, acknowledged } = await newCommands(tx, row.id, a.commands);
-		const current = draftOf(row);
 		// A retry of a batch already applied is acknowledged whatever revision it names: the
 		// client that lost the answer still holds the revision it sent the batch against.
-		if (fresh.length === 0) return { draft: current, acknowledged };
+		if (fresh.length === 0) return { draft: draftOf(tx, row), acknowledged };
 		expectRevision(row, a.expectedRevision);
+		const current = draftSpec(row);
 		const outcome = reduceAll(
-			current.doc,
+			current,
 			fresh.map((c) => bodyOf(c)),
 		);
 		if (!outcome.ok)
@@ -115,24 +107,35 @@ export function applyDraft(
 			});
 		// Checked here, where an edit arrives, and not in the reducer: a draft's stored commands are
 		// replayed through the reducer, and one accepted before options were typed must still replay.
-		const wrong = editedDisplayIssues(current.doc, outcome.doc, model);
+		const wrong = editedDisplayIssues(current, outcome.doc, tx.model);
 		if (wrong[0] !== undefined)
 			throw new HttpError(400, "EDIT_REFUSED", wrong[0].message, { issues: wrong });
-		const revision = current.revision + 1;
+		const revision = a.expectedRevision + 1;
 		const at = now();
 		const first = Number(row.next_seq);
-		const set = { spec: outcome.doc, revision, ...summed(row, current, fresh), updated_at: at };
-		await advanceDraft(tx, row, set);
+		const widgets = { ...outcome.doc.widgets };
 		const added = await Promise.all(
-			fresh.map(async (c) => ({
-				commandId: c.commandId,
-				body: bodyOf(c),
-				revision,
-				digest: await digestOf(c),
-			})),
+			fresh.map(async (c) => {
+				const body = bodyOf(c);
+				if (body.type === "widget.update" && body.display !== undefined) {
+					const widget = widgets[body.id];
+					if (widget?.display === body.display) {
+						body.display = bindDisplay(widget);
+						widgets[body.id] = { ...widget, display: body.display };
+					}
+				}
+				return { commandId: c.commandId, body, revision, digest: await digestOf(c) };
+			}),
 		);
+		const set = {
+			spec: { ...outcome.doc, widgets },
+			revision,
+			...summed(row, fresh),
+			updated_at: at,
+		};
+		await advanceDraft(tx, row, set);
 		await writeCommands(tx, { draftId: row.id, commands: added, first, at });
-		const draft = draftOf({ ...row, ...set });
+		const draft = draftOf(tx, { ...row, ...set });
 		return { draft, acknowledged };
 	});
 }

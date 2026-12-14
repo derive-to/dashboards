@@ -1,5 +1,6 @@
 import type { Cell } from "../query/types";
 import { comparator, compareKeys, type Group, type Key } from "../result/order";
+import type { Span } from "../time/range";
 import { canonical } from "../value/canonical";
 import { type OracleInput, type SourceRow, sourceOf } from "./data";
 import { groupValue } from "./groups";
@@ -9,7 +10,11 @@ import { bucketOf } from "./time-value";
 import { type Around, type ValueCtx, valueCells } from "./values";
 
 /** One query's rows and how they group, for the oracle's levels. */
-export function perBucket(pass: Pass, rows: readonly SourceRow[], previous: boolean): Cell[][] {
+export function perBucket(
+	pass: Pass,
+	rows: readonly SourceRow[],
+	previous: readonly SourceRow[] | undefined,
+): Cell[][] {
 	const { ctx, input } = pass;
 	const grain = input.query.time?.grain !== undefined;
 	const groups = levels(
@@ -18,21 +23,18 @@ export function perBucket(pass: Pass, rows: readonly SourceRow[], previous: bool
 		(rs, key) =>
 			valueCells(ctx, rs, {
 				...totalsOf(pass, key?.[0] ?? null),
-				...(previous ? wholePrevious(pass) : {}),
+				...(previous === undefined ? {} : { previous }),
 			}),
 	);
 	return groups.rows.map((g) => [...(grain ? g.key : []), ...g.value]);
 }
 
-export type Pass = {
+export type Pass = Read & {
 	input: OracleInput;
 	ctx: ValueCtx;
-	rows: SourceRow[];
 	dimsKey: (row: SourceRow) => Key;
-	/** The fact rows of the comparison period, when a calc reads them. */
-	previous?: SourceRow[];
 	/** The rows totals and `total` refs read: the uncut query's, under dimension cuts. */
-	whole: { rows: SourceRow[]; previous?: SourceRow[] };
+	whole: Read;
 };
 
 /** Every row of one time bucket; without a grain, every row. */
@@ -47,15 +49,10 @@ function totalsOf(pass: Pass, bucket: Key[number]): Around {
 	return { total: pass.whole.rows, bucket: inBucket(pass, bucket) };
 }
 
-/** Every row of the comparison period, for a total's previous refs. */
-function wholePrevious(pass: Pass): Around {
-	const rows = pass.whole.previous;
-	return rows === undefined || rows.length === 0 ? {} : { previous: rows };
-}
-
 /** A group's rows in the comparison period; none is no row to read. */
 function previousOf(pass: Pass, key: Key): Around {
 	if (pass.previous === undefined) return {};
+	if (key.length === 0) return { previous: pass.previous };
 	const id = canonical(key);
 	const rows = pass.previous.filter((row) => canonical(pass.dimsKey(row)) === id);
 	return rows.length === 0 ? {} : { previous: rows };
@@ -74,7 +71,7 @@ function timeGroups(pass: Pass, keptRows: readonly SourceRow[], ranked: readonly
 		(a, b) => compareKeys(a.key.slice(0, 1), b.key.slice(0, 1)) || byTime(a, b),
 	);
 	const dims = (input.query.dimensions ?? []).length === 0 ? [[]] : ranked.map((g) => g.key);
-	return fillBuckets(input, sorted, dims);
+	return fillBuckets(input, pass.span, sorted, dims);
 }
 
 /** The rows of the answer: one ungrouped row, the kept groups, or those split by bucket. */
@@ -95,7 +92,7 @@ export function groupsOf(
 }
 
 /** Fact rows, and the comparison period's when a formula reads them. */
-export type Read = { rows: SourceRow[]; previous?: SourceRow[] };
+export type Read = { span: Span | undefined; rows: SourceRow[]; previous?: SourceRow[] };
 
 export function passOf(input: OracleInput, own: Read, whole: Read = own): Pass {
 	const { query } = input;
@@ -104,9 +101,8 @@ export function passOf(input: OracleInput, own: Read, whole: Read = own): Pass {
 	return {
 		input,
 		ctx: { input, source: sourceOf(input.model, query.source) },
-		rows: own.rows,
+		...own,
 		dimsKey,
-		...(own.previous === undefined ? {} : { previous: own.previous }),
 		whole,
 	};
 }

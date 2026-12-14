@@ -66,6 +66,8 @@ export interface Dialect {
 	textMicros(text: Fragment): Fragment;
 	/** A naive wall-clock time in its column's zone, by the column's rules. */
 	naiveMicros(text: Fragment, rule: NaiveRule): Fragment;
+	/** A native timestamp column when the dialect can resolve it without its text form. */
+	timestampMicros?(this: void, column: Fragment, rule: NaiveRule): Fragment;
 	timestamptzMicros(value: Fragment): Fragment;
 	/** The first instant of a `date` value's day in a zone. */
 	dateMicros(value: Fragment, zone: string): Fragment;

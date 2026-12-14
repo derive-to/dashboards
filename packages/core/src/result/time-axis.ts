@@ -1,15 +1,8 @@
 import type { Calendar, ResolvedRange } from "../query/types";
 import { labelStart, nextBucketStart } from "../time/bucket";
-import { formatTextTime, parseTextTime } from "../time/instant";
-import type { Span } from "../time/range";
+import { formatTextTime } from "../time/instant";
+import { rangeSpan, type Span } from "../time/range";
 import type { ResultColumn, ResultRows, TimeAxis, TimeBucket } from "./types";
-
-/** A resolved range as instants; none when it is absent or does not read. */
-function spanOf(range: ResolvedRange | undefined): Span | undefined {
-	const from = range === undefined ? undefined : parseTextTime(range.from);
-	const to = range === undefined ? undefined : parseTextTime(range.to);
-	return from === undefined || to === undefined ? undefined : { from, to };
-}
 
 /** Which end of a bucket a range leaves out, when it leaves any out. */
 function partialOf(bucket: Span, range: Span | undefined): Pick<TimeBucket, "partial"> {
@@ -29,8 +22,8 @@ export function bucketWithin(
 	bucket: ResolvedRange,
 	range: ResolvedRange | undefined,
 ): ResolvedRange & Pick<TimeBucket, "partial"> {
-	const own = spanOf(bucket);
-	const span = spanOf(range);
+	const own = rangeSpan(bucket);
+	const span = rangeSpan(range);
 	if (range === undefined || own === undefined || span === undefined) return bucket;
 	return {
 		from: span.from > own.from ? range.from : bucket.from,
@@ -76,7 +69,7 @@ export function timeAxis(
 	const at = answer.columns.findIndex((c) => c.role === "time");
 	const grain = answer.columns[at]?.grain;
 	if (grain === undefined) return undefined;
-	const span = spanOf(range);
+	const span = rangeSpan(range);
 	const buckets = labelsOf(answer.rows, at)
 		.flatMap((label) => {
 			const from = labelStart(label, grain, calendar);

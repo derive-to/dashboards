@@ -19,8 +19,3 @@ export function checkStored(level: unknown, seen: Seen): void {
 	if (worst >= 2) throw nanRefusal();
 	if (worst >= 1) seen.unread = true;
 }
-
-/** Refuses when a count of NaN values is above zero, however a reader counted them. */
-export function refuseNaN(count: unknown): void {
-	if (Number(count ?? 0) > 0) throw nanRefusal();
-}

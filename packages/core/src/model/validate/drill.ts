@@ -1,16 +1,21 @@
 import type { Issue } from "../../types/primitives";
 import { memberIdOf, parseMemberId, resolveDimension } from "../member";
-import type { DimensionDef, Model, SourceDef } from "../types";
+import type { DimensionDef, SourceDef } from "../types";
 import { issue, type Path, when } from "./issues";
 import { keptWords } from "./kept";
+import type { SourceCheck } from "./source";
 
 /** Whether a `drill.prefer` entry names a dimension, `join.dimension`, or a join. */
 function names(source: SourceDef, entry: string): boolean {
 	// An entry is a member id without its source: read by the member-id owner under a stand-in.
 	const ref = parseMemberId(`source.${entry}`);
 	if (ref === undefined) return false;
-	if (ref.join !== undefined) return source.joins?.[ref.join] !== undefined;
-	return source.dimensions[ref.name] !== undefined || source.joins?.[ref.name] !== undefined;
+	const name = ref.join ?? ref.name;
+	return (
+		(ref.join === undefined && source.dimensions[name] !== undefined) ||
+		source.joins?.[name] !== undefined ||
+		source.paths?.[name] !== undefined
+	);
 }
 
 /**
@@ -19,12 +24,12 @@ function names(source: SourceDef, entry: string): boolean {
  * nobody. It is refused as a records column of the same kind is (`RECORD_COLUMN_SENSITIVE`):
  * passed over in silence, the model would say to prefer a field that never shows.
  */
-function shutIssues(model: Model, name: string, entry: string, path: Path): Issue[] {
+function shutIssues({ model, name, sensitivity }: SourceCheck, entry: string, path: Path): Issue[] {
 	const id = memberIdOf(name, entry);
 	const resolved = resolveDimension(model, name, id);
 	const field = parseMemberId(id)?.name;
 	if (resolved === undefined || field === undefined) return [];
-	const kept = keptWords(model, { source: resolved.source, name: field }, resolved.dimension);
+	const kept = keptWords(sensitivity, { source: resolved.source, name: field }, resolved.dimension);
 	return kept === undefined
 		? []
 		: [
@@ -37,12 +42,8 @@ function shutIssues(model: Model, name: string, entry: string, path: Path): Issu
 }
 
 /** One `drill.prefer` entry of the source named: it resolves, and to what a drill may offer. */
-function preferIssues(
-	at: { model: Model; name: string; source: SourceDef },
-	entry: string,
-	path: Path,
-): Issue[] {
-	const { model, name, source } = at;
+function preferIssues(check: SourceCheck, entry: string, path: Path): Issue[] {
+	const { source } = check;
 	if (!names(source, entry))
 		return [
 			issue(
@@ -52,8 +53,8 @@ function preferIssues(
 			),
 		];
 	// A join stands for every field of it a drill may offer, so for none of those it leaves out.
-	if (source.joins?.[entry] !== undefined) return [];
-	return shutIssues(model, name, entry, path);
+	if (source.joins?.[entry] !== undefined || source.paths?.[entry] !== undefined) return [];
+	return shutIssues(check, entry, path);
 }
 
 /** A dimension's hints fit it: a format on a number, tones for values it declares. */
@@ -91,13 +92,20 @@ function dimensionHintIssues(def: DimensionDef, path: Path): Issue[] {
  * A `records` hint has a `key` of "expose" or "hide", and a title a list may show. A field it
  * does not have is named by the field check (`known.ts`).
  */
-function recordsIssues(model: Model, name: string, source: SourceDef, path: Path): Issue[] {
+function recordsIssues({ sensitivity, name, source }: SourceCheck, path: Path): Issue[] {
 	if (source.records === undefined) return [];
 	const at = [...path, "records"];
 	const title = source.records?.title;
 	const titled = title === undefined ? undefined : source.dimensions[title];
 	const key: unknown = source.records?.key;
+	const time: unknown = source.records.time;
 	return [
+		...when(
+			time !== undefined && time !== "member",
+			"HINT_INVALID",
+			[...at, "time"],
+			'records.time can be "member" or left out.',
+		),
 		...when(
 			key !== undefined && key !== "expose" && key !== "hide",
 			"HINT_INVALID",
@@ -107,7 +115,7 @@ function recordsIssues(model: Model, name: string, source: SourceDef, path: Path
 		...when(
 			title !== undefined &&
 				titled !== undefined &&
-				keptWords(model, { source: name, name: title }, titled) !== undefined,
+				keptWords(sensitivity, { source: name, name: title }, titled) !== undefined,
 			"HINT_INVALID",
 			[...at, "title"],
 			"A records title is never a sensitive or hidden field, nor one that reads a sensitive field's column: it shows on every item.",
@@ -116,14 +124,13 @@ function recordsIssues(model: Model, name: string, source: SourceDef, path: Path
 }
 
 /** Each drill and records hint resolves: preferred fields, the records title, tones and formats. */
-export function drillIssues(model: Model, name: string, source: SourceDef, path: Path): Issue[] {
+export function drillIssues(check: SourceCheck, path: Path): Issue[] {
+	const { source } = check;
 	const prefer = source.drill === false ? [] : (source.drill?.prefer ?? []);
 	const title = source.records?.title;
 	return [
-		...recordsIssues(model, name, source, path),
-		...prefer.flatMap((entry, i) =>
-			preferIssues({ model, name, source }, entry, [...path, "drill", "prefer", i]),
-		),
+		...recordsIssues(check, path),
+		...prefer.flatMap((entry, i) => preferIssues(check, entry, [...path, "drill", "prefer", i])),
 		...when(
 			title !== undefined && source.dimensions[title] === undefined,
 			"HINT_INVALID",

@@ -5,6 +5,8 @@ import type { DimensionName } from "../types/primitives";
 
 /** The rows behind a tile or a drill: which fields show, in what order, and how a row is named. */
 export type RecordsHint = {
+	/** SQL record pages can show a time as the exact member a filter takes. Order stays chronological. */
+	time?: "member";
 	/** How rows are ordered; newest first by the source's time when left out. */
 	order?: readonly (readonly [DimensionName, "asc" | "desc"])[];
 	/** The fields a row shows; the safe default fields when left out. */

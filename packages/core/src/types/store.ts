@@ -145,7 +145,7 @@ export type Preview = {
 	/** The changes that no longer apply, each with why; a publish waits until each is decided. */
 	refused: readonly Refusal[];
 	/**
-	 * The person's changes to a part of a widget (title, kind, display, query, place) that
+	 * The person's changes to a part of a widget (title, description, kind, display, query, place) that
 	 * someone else changed since the draft started, or that remove a widget they changed. They
 	 * still apply on top; a client warns and offers to drop them. `parts` is what both changed,
 	 * or "removed" when the person's change removes it; `widget.title` is the newer version's.
@@ -154,6 +154,8 @@ export type Preview = {
 		commandId: CommandId;
 		widget: { id: string; title: string };
 		parts: readonly OverlapPart[];
+		/** Edits that can no longer be replayed if this widget keeps the published version. */
+		dropWith?: readonly { commandId: CommandId; parts: readonly WidgetPart[] }[];
 	}[];
 	/** Who published the current version and when, when it is not the draft's own base. */
 	publishedBy?: { author?: Author; at: string };

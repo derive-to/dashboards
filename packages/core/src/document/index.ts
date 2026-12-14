@@ -8,6 +8,7 @@ export {
 	placementOf,
 	type WidgetPart,
 	widgetDiff,
+	widgetEdits,
 } from "./diff";
 export {
 	type ComparisonFields,
@@ -23,17 +24,23 @@ export {
 	sharedDisplay,
 } from "./display";
 export { type ByQuery, comparisonsByQuery } from "./display-comparisons";
-export { entriesNamed, namesValues, refusedDisplayOptions } from "./display-entries";
-export { documentDisplayIssues, editedDisplayIssues } from "./display-validation";
+export { bindDisplay, entriesNamed, namesValues, refusedDisplayOptions } from "./display-entries";
+export {
+	documentDisplayIssues,
+	editedDisplayIssues,
+	widgetDisplayIssues,
+} from "./display-validation";
 export { encodeExplore } from "./explore-link";
 export {
 	closeGaps,
 	closeGapsCommands,
+	compact as compactLayout,
 	DESCRIPTION_MOST,
 	freeSpot,
 	type Gap,
 	GRID_COLUMNS,
 	layoutGaps,
+	packInto,
 	placeItem,
 	TITLE_MOST,
 } from "./layout";

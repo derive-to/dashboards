@@ -3,7 +3,7 @@ import { LISTS } from "./lists";
 // A query as it may be written. A stored query has an id on every entry, every order entry and
 // every node of its filters, so an edit addresses each by id. Whoever writes one (an agent, a
 // page's author, a host's code) may leave out what has one obvious value, and it is filled in as
-// the query is read: its kind, since there is one; an entry's id, which is then its position's
+// the query is read: its kind, since there is one; an entry's id, which defaults to its position
 // (m1, d2, c1), as a question's are; an order entry's id and a filter node's, each the first
 // free one of its own (o1, f1); and a filter given as a list of conditions is all of them. What
 // was written is kept exactly, so a query with all of it reads as it was. Everything else is
@@ -106,23 +106,33 @@ const withIds = (entries: unknown, idOf: (i: number) => string): unknown =>
 			)
 		: entries;
 
-/** The lists of entries the query has, each entry with its id: its own, or its position's (m1, d2, c1). */
-const entryIds = (raw: Loose): Loose =>
-	Object.fromEntries(
-		LISTS.flatMap(([list, letter]) =>
-			list in raw ? [[list, withIds(raw[list], (i) => `${letter}${String(i + 1)}`)]] : [],
-		),
-	);
+const idsOf = (list: unknown): string[] =>
+	Array.isArray(list)
+		? list.flatMap((e: unknown) => (isObject(e) && typeof e["id"] === "string" ? [e["id"]] : []))
+		: [];
 
-/** The query's order, each entry with its id: its own, or the first free one (o1, o2). */
+/** Explicit names win, then unclaimed positions. Only displaced entries need a new name. */
+export function entryIds(raw: Loose): Loose {
+	const taken = new Set(LISTS.flatMap(([list]) => idsOf(raw[list])));
+	const named: Loose = {};
+	for (const [list, letter] of LISTS) {
+		if (!(list in raw)) continue;
+		const entries = raw[list];
+		const place = (i: number) => `${letter}${i + 1}`;
+		const reserved = new Set(taken);
+		if (Array.isArray(entries))
+			entries.forEach((entry: unknown, i) => {
+				if (isObject(entry) && !("id" in entry)) reserved.add(place(i));
+			});
+		const next = freeIds(letter, reserved);
+		named[list] = withIds(entries, (i) => (taken.has(place(i)) ? next() : place(i)));
+	}
+	return named;
+}
+
 function orderIds(raw: Loose): Loose {
 	const order = raw["order"];
-	if (!Array.isArray(order)) return {};
-	const given = order.flatMap((entry: unknown) =>
-		isObject(entry) && typeof entry["id"] === "string" ? [entry["id"]] : [],
-	);
-	const next = freeIds("o", new Set(given));
-	return { order: withIds(order, next) };
+	return Array.isArray(order) ? { order: withIds(order, freeIds("o", new Set(idsOf(order)))) } : {};
 }
 
 /** The query's filters, its own and each measure's, with an id on every node. */

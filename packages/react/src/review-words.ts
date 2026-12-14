@@ -24,6 +24,8 @@ export type ReviewMessages = {
 	yourChanges: string;
 	cannotApply: string;
 	dropChange: string;
+	resolveChanges: (restore: number, drop: number) => string;
+	confirmChanges: string;
 	/** A drop asking to be pressed again: it cannot be undone. */
 	dropForGood: string;
 	/** Widgets the person and the newer version both changed; the person's change applies on top. */
@@ -34,6 +36,7 @@ export type ReviewMessages = {
 	bothTitles: (theirs: string, yours: string) => string;
 	/** Drops the person's changes to the widget, so the newer version's stand. */
 	keepTheirs: (removed: boolean) => string;
+	alsoDrops: (parts: readonly WidgetPart[]) => string;
 	putBack: string;
 	decideFirst: string;
 	/** Under Publish, for a new dashboard with no widgets. */
@@ -80,6 +83,7 @@ export type ReviewMessages = {
 
 const PARTS: Record<WidgetPart, string> = {
 	title: "title",
+	description: "description",
 	kind: "chart type",
 	display: "display",
 	query: "data",
@@ -140,7 +144,7 @@ function changeInEnglish(change: Change): string {
 		case "meta":
 			return change.title === undefined
 				? "Changed the description"
-				: `Renamed the dashboard to “${change.title.to}”`;
+				: `Renamed the dashboard to “${change.title.to}”${change.description ? " and changed the description" : ""}`;
 		case "control.added":
 			return `Added the filter “${change.label}”`;
 		case "control.removed":
@@ -192,6 +196,12 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	yourChanges: "Your changes",
 	cannotApply: "No longer applies",
 	dropChange: "Drop this change",
+	resolveChanges: (restore, drop) => {
+		if (restore === 0) return `Drop ${plural(drop, "change")}`;
+		const putBack = `Restore ${plural(restore, "widget")}`;
+		return drop === 0 ? putBack : `${putBack} and drop ${plural(drop, "change")}`;
+	},
+	confirmChanges: "Confirm changes. Dropped changes can’t be undone.",
 	dropForGood: "Drop it for good: Undo can't bring it back",
 	bothChanged: "Changed by both of you",
 	alsoChanged: (who, n, parts) => {
@@ -204,6 +214,8 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	},
 	bothTitles: (theirs, yours) => `Theirs: “${theirs}”. Yours: “${yours}”.`,
 	keepTheirs: (removed) => (removed ? "Keep it" : "Keep theirs"),
+	alsoDrops: (parts) =>
+		`Keeping theirs also drops your changes to the ${list(parts.map((part) => PARTS[part]))}.`,
 	putBack: "Put the widget back",
 	decideFirst: "Decide each change that no longer applies, then publish.",
 	addWidgetFirst: "Add a widget to publish this dashboard.",

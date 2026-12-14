@@ -311,6 +311,9 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 			label: m.label ?? memberLabel(m.measure, def?.label),
 			type: def === undefined ? "float" : measureType(model, query.source, def),
 			...readsAs(def),
+			...(def !== undefined && "numeric" in def && def.format === "fixed" && def.numeric !== "float"
+				? { places: def.numeric.scale }
+				: {}),
 			...writtenOf(m),
 			additive: def !== undefined && mergesBySum(def),
 		};

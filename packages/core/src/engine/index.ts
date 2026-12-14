@@ -58,7 +58,9 @@ export type {
 export { checkProviderAnswer, isStop, provideQuery, providerWants } from "./provider/run";
 export type { Reader } from "./reader";
 export { type RecordPage, type RecordShape, readRecords } from "./records";
+export { sqlRelated } from "./related";
 export type { Answer, EngineInput, Ran } from "./run";
 export { readQuery, runQuery } from "./segmented";
 export { sqlReader } from "./sql-reader";
+export { sqlTimeBounds } from "./time-bounds";
 export { ENGINE_VERSION } from "./version";

@@ -89,7 +89,11 @@ function refReads(w: Walk, resolved: ResolvedDimension): void {
 			w.joined.members.add(memberIdOf(join.to, name));
 }
 
-/** A dimension id seen from `source`: own or one join away, recorded as its target's own member. */
+function recordDimension(w: Walk, resolved: ResolvedDimension, name: string) {
+	for (const parent of resolved.via ?? []) w.sources.add(parent);
+	w.sources.add(resolved.source);
+	w.members.add(memberIdOf(resolved.source, name));
+}
 function dimension(w: Walk, source: string, id: string, path: readonly (string | number)[]) {
 	const resolved = resolveDimension(w.model, source, id);
 	if (resolved === undefined) {
@@ -98,18 +102,14 @@ function dimension(w: Walk, source: string, id: string, path: readonly (string |
 		return resolved;
 	}
 	const name = parseMemberId(id)?.name ?? id;
-	w.sources.add(resolved.source);
-	w.members.add(`${resolved.source}.${name}`);
+	recordDimension(w, resolved, name);
 	refReads(w, resolved);
 	// A dimension shown as another reads that one too (its names), on its own source or one join
 	// away: whoever may not read the names may not read the dimension.
 	const shownId = shownAsMember(w.model, source, id);
 	const shown = shownId === undefined ? undefined : resolveDimension(w.model, source, shownId);
 	const shownName = parseMemberId(shownId ?? "")?.name;
-	if (shown !== undefined && shownName !== undefined) {
-		w.sources.add(shown.source);
-		w.members.add(`${shown.source}.${shownName}`);
-	}
+	if (shown !== undefined && shownName !== undefined) recordDimension(w, shown, shownName);
 	return resolved;
 }
 

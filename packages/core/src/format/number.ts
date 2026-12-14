@@ -266,14 +266,18 @@ function underHalf(text: string, places: number): boolean | undefined {
 const tinyPercent = (cell: NumberValue, places: number, fraction: boolean) =>
 	typeof cell === "number" ? undefined : underHalf(cell.v, placesOf(places) + (fraction ? 2 : 0));
 
+function exactPlaces(text: string, places: number, shape: NumberShape) {
+	if (places > PLACES_MOST && places <= 38 && Number.isInteger(places))
+		return { maximumFractionDigits: places, ...signOf(shape) };
+	return placed(Math.abs(weigh({ v: text })), places, shape, underHalf(text, placesOf(places)));
+}
+
 function exactText(text: string, formats: Formats, shape: NumberShape): string {
 	const currency = currencyOf(shape.unit);
 	if (shape.places !== undefined) {
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, which Intl formats exactly
 		const exact = text as `${number}`;
-		const size = Math.abs(weigh({ v: text }));
-		const tiny = underHalf(text, placesOf(shape.places));
-		const style = { ...placed(size, shape.places, shape, tiny), ...moneyOf(currency) };
+		const style = { ...exactPlaces(text, shape.places, shape), ...moneyOf(currency) };
 		const written = writeStyled(formats, style, exact);
 		// An amount past what Intl holds is written as infinite: its own digits are the truth.
 		return written.includes("∞") ? ownDigits(text, shape) : written;

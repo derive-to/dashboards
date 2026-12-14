@@ -1,5 +1,5 @@
 import type { Exact } from "./decimal";
-import { decimalPlaces, formatExact, parseExact } from "./text";
+import { decimalPlaces, formatExact, parseExact, plainDecimal } from "./text";
 
 // Decimal texts lined up at one scale, to be added, compared or taken from each other, with
 // whole numbers alone, so a browser that adds a few parts needs no decimal library. The one
@@ -8,6 +8,15 @@ import { decimalPlaces, formatExact, parseExact } from "./text";
 
 /** Some exact values as minor units at one scale. */
 export type Aligned = { units: Exact[]; scale: number };
+
+export function decimalNumber(text: string): number | undefined {
+	const value = Number(text);
+	if (Number.isInteger(value) && !Number.isSafeInteger(value)) return undefined;
+	const digits = plainDecimal(value);
+	if (digits === undefined) return undefined;
+	const pair = alignedUnits([text, digits]);
+	return pair !== undefined && pair.units[0] === pair.units[1] ? value : undefined;
+}
 
 /**
  * Plain decimal texts as minor units at one scale, the finest among them: "1.5" and "2.25" are

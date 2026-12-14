@@ -135,6 +135,7 @@ export function bucketLabels(
 	grain: Grain,
 	calendar: Calendar,
 ): string[] {
+	if (span.from >= span.to) return [];
 	const labels: string[] = [];
 	for (let at = bucketStart(span.from, grain, calendar); at < span.to; ) {
 		labels.push(bucketLabel(latest(at, span.from), grain, calendar));

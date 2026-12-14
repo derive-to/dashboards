@@ -8,14 +8,20 @@ import { type Fragment, sql } from "./sql";
 import type { SqlBase, SqlPass } from "./sql-pass";
 import { levelSql, type Prepared } from "./statement";
 
-/** Checks the plan for every relation the statement reads, then runs it. */
+/** Every composable statement carries the same plan checks as a direct read. */
+export function statement(pass: SqlBase, body: Fragment) {
+	const { b } = pass;
+	assertPlan(b.plan, pass.input.model, pass.ctx, [...b.relations.keys()]);
+	return Object.assign(sql`${withClause(b)}${body}`, { sources: [...b.sources].toSorted() });
+}
+
 export async function read(
 	pass: SqlBase,
 	body: Fragment,
 ): Promise<readonly (readonly unknown[])[]> {
-	const { b } = pass;
-	assertPlan(b.plan, pass.input.model, pass.ctx, [...b.relations.keys()]);
-	return (await pass.session.run(b.dialect.compile(sql`${withClause(b)}${body}`))).rows;
+	const query = statement(pass, body);
+	return (await pass.session.run({ ...pass.b.dialect.compile(query), sources: query.sources }))
+		.rows;
 }
 
 /**
@@ -42,8 +48,7 @@ export function layoutOf(pass: SqlPass, p: Prepared, level: Level): Layout {
 	return {
 		...(pass.query.time?.grain === undefined ? {} : { grain: pass.query.time.grain }),
 		bucket: level.bucket && p.bucket !== undefined,
-		keys: level.keys ? p.keys.length : 0,
-		labelled: level.keys ? p.keys.map((k) => k.label !== undefined) : [],
+		keys: level.keys ? p.keys : [],
 		measures: measureLayout(p),
 	};
 }

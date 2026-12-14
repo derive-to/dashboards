@@ -2,7 +2,7 @@ import { EngineError } from "../../error/refusal";
 import { resolveDimension } from "../../model/member";
 import type { Model } from "../../model/types";
 import { earliest, formatTextTime, latest, MICROS_PER_DAY } from "../../time/instant";
-import { requestInstant, resolveRange, type Span } from "../../time/range";
+import { explicitSpan, requestInstant, resolveRange, type Span } from "../../time/range";
 import type { Moment } from "../../time/temporal";
 import type { Calendar, Grain, WireQuery } from "../types";
 import { trendDimension } from "./fields";
@@ -17,9 +17,7 @@ const refuse = (message: string): never => {
 
 /** A window's instants; refused unless both ends read and `from` is before `to`. */
 function windowSpan(step: { from: string; to: string }, calendar: Calendar): Span {
-	const span = resolveRange(step, 0n, calendar);
-	if (span === undefined || span.from >= span.to) return refuse("A time step has no span.");
-	return span;
+	return explicitSpan(step, calendar.timezone) ?? refuse("A time step has no span.");
 }
 
 /**

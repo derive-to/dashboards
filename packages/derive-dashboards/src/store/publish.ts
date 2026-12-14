@@ -1,26 +1,21 @@
-import {
-	type Author,
-	type DashAdapter,
-	type Doc,
-	type Published,
-	type Row,
-	replay,
-	type Tenant,
-} from "@derive-to/dashboards-core";
+import type { Author, Doc, Published, Row, Tenant } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
 import { keptCommands } from "./commands";
-import { expectHead } from "./review";
+import { expectHead, requiredMerge } from "./review";
 import {
 	advanceDraft,
 	dashboardRow,
+	documentDates,
 	draftClosed,
-	draftDoc,
+	draftDocs,
 	draftRow,
 	expectDraftGeneration,
 	expectRevision,
 	headDoc,
 	inTransaction,
 	now,
+	type StoreContext,
+	type StoreInput,
 } from "./rows";
 import { tenantHash } from "./tenant";
 
@@ -29,43 +24,59 @@ import { tenantHash } from "./tenant";
  * started, the draft itself; otherwise its commands replayed on the newer version, which the
  * review showed. A change that no longer applies refuses the publish until it is decided.
  */
-async function publishedDoc(tx: DashAdapter, draft: Row, dashboard: Row, expected: number) {
+async function publishedDoc(tx: StoreContext, draft: Row, dashboard: Row, expected: number) {
 	const head = await headDoc(tx, dashboard);
 	expectHead(head.version, expected);
 	if (head.version === Number(draft.base_version) || head.doc === undefined)
-		return { doc: draftDoc(draft), head: head.version };
-	const merged = replay(head.doc, await keptCommands(tx, draft.id));
-	const refused = merged.outcomes.flatMap((o) => (o.applied ? [] : [o.issue]));
-	const [issue] = refused;
-	if (issue !== undefined)
-		throw new HttpError(
-			409,
-			"REPLAY_REFUSED",
-			`${String(refused.length)} of your changes no longer apply to version ${String(head.version)}: ${issue.message}`,
-			{ issues: refused },
-		);
-	return { doc: merged.doc, head: head.version, replayedOn: head.version };
+		return { doc: draftDocs(tx, draft).doc, head: head.version };
+	const merged = requiredMerge(
+		head.doc,
+		{
+			base: draftDocs(tx, draft).base,
+			commands: await keptCommands(tx, draft.id),
+			model: tx.model,
+		},
+		head.version,
+	);
+	return {
+		doc: documentDates(merged, tx.omitDateRange),
+		head: head.version,
+		replayedOn: head.version,
+	};
 }
 
-/** The version a retried publish already made, found by its request id. */
-/**
- * The version a retried publish or restore already made, by its author's request id: a request
- * id is the author's own, so another author's same id is never taken for theirs.
- */
-export function earlier(tx: DashAdapter, dashboardId: unknown, requestId: string, author: Author) {
-	return tx.findOne({
+const requestReused = (id: string) =>
+	new HttpError(
+		409,
+		"REQUEST_REUSED",
+		`The request id "${id}" already made a version of this dashboard. Send a new one.`,
+	);
+
+/** Request ids are unique per dashboard. Only the same author and operation can retry one. */
+export async function earlier(
+	tx: StoreContext,
+	a: { id: string; author: Author; requestId: string },
+	restoredFrom: number | null,
+): Promise<number | null> {
+	const done = await tx.db.findOne({
 		table: "dd_dashboard_version",
 		where: [
-			{ field: "dashboard_id", value: dashboardId },
-			{ field: "request_id", value: requestId },
-			{ field: "author_kind", value: author.kind ?? "user" },
-			{ field: "author_id", value: author.id },
+			{ field: "dashboard_id", value: a.id },
+			{ field: "request_id", value: a.requestId },
 		],
 	});
+	if (done === null) return null;
+	if (
+		done.author_kind !== (a.author.kind ?? "user") ||
+		done.author_id !== a.author.id ||
+		(done.restored_from ?? null) !== restoredFrom
+	)
+		throw requestReused(a.requestId);
+	return Number(done.n);
 }
 
 export async function insertVersion(
-	tx: DashAdapter,
+	tx: StoreContext,
 	a: {
 		tenant: Tenant;
 		author: Author;
@@ -77,7 +88,7 @@ export async function insertVersion(
 		restoredFrom?: number;
 	},
 ) {
-	await tx.create({
+	await tx.db.create({
 		table: "dd_dashboard_version",
 		data: {
 			id: crypto.randomUUID(),
@@ -101,8 +112,8 @@ export async function insertVersion(
  * Makes `head + 1` the dashboard's current version, only if `head` still is: the unique version
  * number already stops two publishes, and this keeps the head from ever moving backwards.
  */
-export async function advanceHead(tx: DashAdapter, dashboardId: unknown, head: number, doc: Doc) {
-	const moved = await tx.updateMany({
+export async function advanceHead(tx: StoreContext, dashboardId: unknown, head: number, doc: Doc) {
+	const moved = await tx.db.updateMany({
 		table: "dd_dashboard",
 		where: [
 			{ field: "id", value: dashboardId },
@@ -127,20 +138,15 @@ export async function advanceHead(tx: DashAdapter, dashboardId: unknown, head: n
  * or the current version when this request closed the draft without edits. Null for a new one.
  */
 async function answeredBefore(
-	tx: DashAdapter,
+	tx: StoreContext,
 	a: { id: string; author: Author; requestId: string },
 	rows: { draft: Row | null; dashboard: Row },
 ): Promise<number | null> {
-	const done = await earlier(tx, a.id, a.requestId, a.author);
+	const done = await earlier(tx, a, null);
 	const { draft, dashboard } = rows;
 	if (done !== null) {
-		if (draft?.state === "open")
-			throw new HttpError(
-				409,
-				"REQUEST_REUSED",
-				`The request id "${a.requestId}" already published version ${String(done.n)}. Send a new one for this publish.`,
-			);
-		return Number(done.n);
+		if (draft?.state === "open") throw requestReused(a.requestId);
+		return done;
 	}
 	const quiet = draft?.state === "closed" && draft.closed_by === a.requestId;
 	return quiet && dashboard.current_version !== null ? Number(dashboard.current_version) : null;
@@ -151,18 +157,10 @@ async function answeredBefore(
  * closes the draft. A retry with the same request id returns the version it already made.
  */
 export function publish(
-	db: DashAdapter,
-	a: {
-		tenant: Tenant;
-		id: string;
-		author: Author;
-		expectedGeneration?: number;
-		expectedRevision: number;
-		requestId: string;
-		head: number;
-	},
+	store: StoreContext,
+	a: StoreInput<"publish"> & { retryOnly?: true },
 ): Promise<Published> {
-	return inTransaction(db, async (tx) => {
+	return inTransaction(store, async (tx) => {
 		// Each row read once: the dashboard, then the author's draft.
 		const dashboard = await dashboardRow(tx, a.tenant, { id: a.id });
 		if (dashboard === null)
@@ -170,7 +168,7 @@ export function publish(
 		const draft = await draftRow(tx, a.id, a.author);
 		const before = await answeredBefore(tx, a, { draft, dashboard });
 		if (before !== null) return { dashboardId: a.id, version: before };
-		if (draft?.state !== "open") throw draftClosed();
+		if (a.retryOnly === true || draft?.state !== "open") throw draftClosed();
 		const row = draft;
 		expectDraftGeneration(Number(row.generation), a.expectedGeneration);
 		expectRevision(row, a.expectedRevision);
@@ -190,7 +188,7 @@ export function publish(
 			basedOn: Number(row.base_version),
 		});
 		await advanceHead(tx, dashboard.id, head, doc);
-		await tx.deleteMany({
+		await tx.db.deleteMany({
 			table: "dd_dashboard_draft_command",
 			where: [{ field: "draft_id", value: row.id }],
 		});

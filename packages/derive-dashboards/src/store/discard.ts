@@ -1,25 +1,26 @@
-import type { Author, DashAdapter, Tenant } from "@derive-to/dashboards-core";
-import { advanceDraft, expectRevision, inTransaction, now, openDraft } from "./rows";
+import {
+	advanceDraft,
+	expectRevision,
+	inTransaction,
+	now,
+	openDraft,
+	type StoreContext,
+	type StoreInput,
+} from "./rows";
 
 /**
  * Drops the author's open draft. A custom dashboard that was never published and that nobody
  * else is editing goes with it. A built-in serves its code document and keeps its draft generation.
  */
 export function discardDraft(
-	db: DashAdapter,
-	a: {
-		tenant: Tenant;
-		id: string;
-		author: Author;
-		expectedGeneration?: number;
-		expectedRevision: number;
-	},
+	store: StoreContext,
+	a: StoreInput<"discardDraft">,
 ): Promise<{ removed: boolean }> {
-	return inTransaction(db, async (tx) => {
+	return inTransaction(store, async (tx) => {
 		const { row, dashboard } = await openDraft(tx, a);
 		expectRevision(row, a.expectedRevision);
 		await advanceDraft(tx, row, { state: "closed", updated_at: now() });
-		await tx.deleteMany({
+		await tx.db.deleteMany({
 			table: "dd_dashboard_draft_command",
 			where: [{ field: "draft_id", value: row.id }],
 		});
@@ -27,7 +28,7 @@ export function discardDraft(
 		// generation can reject edits prepared before the discard.
 		if (dashboard.default_of !== null || dashboard.current_version !== null)
 			return { removed: false };
-		const others = await tx.count({
+		const others = await tx.db.count({
 			table: "dd_dashboard_draft",
 			where: [
 				{ field: "dashboard_id", value: dashboard.id },
@@ -36,11 +37,11 @@ export function discardDraft(
 			],
 		});
 		if (others === 0) {
-			await tx.deleteMany({
+			await tx.db.deleteMany({
 				table: "dd_dashboard_draft",
 				where: [{ field: "dashboard_id", value: dashboard.id }],
 			});
-			await tx.deleteMany({
+			await tx.db.deleteMany({
 				table: "dd_dashboard",
 				where: [{ field: "id", value: dashboard.id }],
 			});

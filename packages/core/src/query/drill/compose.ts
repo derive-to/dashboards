@@ -32,7 +32,7 @@ function equalsLeaf(member: string, value: Primitive): WireFilter {
 }
 
 /** The rows in none of the kept groups. */
-function otherFilter(other: Extract<DrillStep, { other: unknown }>["other"]): WireFilter {
+export function otherFilter(other: Extract<DrillStep, { other: unknown }>["other"]): WireFilter {
 	const groups = other.kept.map((tuple): WireFilter => {
 		if (tuple.length !== other.members.length) refuse("A kept group has one value per field.");
 		return { all: other.members.map((member, i) => equalsLeaf(member, tuple[i] ?? null)) };

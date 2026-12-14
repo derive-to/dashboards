@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Ask } from "../src/fill/ask";
 import { checkPage } from "../src/fill/check";
+import { mapPageQueries } from "../src/fill/index";
 import { issueLine } from "../src/fill/issues";
 import {
 	answerOf,
@@ -83,6 +84,13 @@ describe("checkPage: one case per rule", () => {
 		],
 	])("%s", async (_name, body, expected) => {
 		expect(await codes(body)).toEqual(expected);
+	});
+
+	it("still refuses reserved query names after mapping the queries", async () => {
+		const queries = { ...BAR.queries, ["__proto__"]: BAR.queries.main };
+		const page = chart("c", { ...BAR, queries });
+		const edited = mapPageQueries(page, (query) => ({ ...query, total: true }));
+		expect(await codes(edited.html)).toEqual([["c", "DOCUMENT_INVALID", "queries.__proto__"]]);
 	});
 
 	it("a widget the schema refuses, by its path", async () => {

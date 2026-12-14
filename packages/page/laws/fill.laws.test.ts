@@ -4,6 +4,7 @@ import { parse } from "parse5";
 import { describe, expect, it } from "vitest";
 import { unfillPage } from "../src/fill/fill";
 import { readPage } from "../src/fill/html";
+import { mapPageQueries, pageWidgetScripts } from "../src/fill/index";
 import { scriptJson } from "../src/format";
 import { answerOf, BAR, chart, fakeAsk, fill, pageOf, value } from "../test/fixture";
 
@@ -38,6 +39,44 @@ const page = fc
 		});
 	})
 	.map((parts) => pageOf(parts.join("\n")));
+
+describe("editing a page's questions", () => {
+	it("keeps every byte when only object key order changes", () => {
+		fc.assert(
+			fc.property(page, (html) => {
+				const result = mapPageQueries(html, (query) =>
+					Object.fromEntries(Object.entries(query).toReversed()),
+				);
+				expect(result.html).toBe(html);
+			}),
+		);
+	});
+
+	it("edits only direct, complete JSON scripts and keeps invalid ones for the checker", () => {
+		const untouched = `${chart("other")}<template>${value("hidden")}</template>`;
+		const nested = `<dd-chart id="outer">${value("nested")}</dd-chart>`;
+		const broken =
+			'<dd-chart><script data-dd="widget" type="application/json">{</script></dd-chart>';
+		const open =
+			'<dd-value><script data-dd="widget" type="application/json">{"queries":{"main":{}}}';
+		const raw = '{"queries":{"main":{"n":1},"prior":{"n":2},"bad":null}}';
+		const edited = '{"queries":{"main":{"n":1},"prior":{"n":3},"bad":null}}';
+		const before = `📊\r\n${untouched}${nested}${broken}<dd-value id="v"><script type=" APPLICATION/JSON " data-dd=widget>`;
+		const after = `</script  ></dd-value>${open}`;
+		const result = mapPageQueries(before + raw + after, (query, label, name) =>
+			label === "v" && name === "prior" ? { n: 3 } : query,
+		);
+		expect(result).toEqual({ html: `${before}\n${edited}\n${after}`, widgetCount: 2 });
+	});
+
+	it("reads script text for inspection even when the script cannot be edited", () => {
+		const html = '<svg><dd-value><script data-dd="widget"><g>broken</g></script></dd-value></svg>';
+		expect(pageWidgetScripts(html)).toMatchObject([
+			{ tag: "dd-value", label: "dd-value#1", text: "broken", isJson: false },
+		]);
+		expect(mapPageQueries(html, () => ({}))).toEqual({ html, widgetCount: 0 });
+	});
+});
 
 describe("law: the filling step changes only what it owns", () => {
 	it("gives back a page with every answer taken out again, byte for byte", async () => {
@@ -103,6 +142,18 @@ const hostile = fc.oneof(
 );
 
 describe("law: an answer can neither end its script nor add an element", () => {
+	it("writes a mapped query without ending its script or changing other elements", () => {
+		fc.assert(
+			fc.property(hostile, (source) => {
+				const html = pageOf(chart("edit"));
+				const result = mapPageQueries(html, (query) => ({ ...query, source }));
+				expect(tags(result.html)).toEqual(tags(html));
+				const widgets = pageWidgetScripts(result.html).map(({ text }): unknown => JSON.parse(text));
+				expect(widgets).toMatchObject([{ queries: { main: { source } } }]);
+			}),
+		);
+	});
+
 	it("parses back to the same answers, with the same elements as any other answer gives", async () => {
 		await fc.assert(
 			fc.asyncProperty(hostile, hostile, hostile, async (title, label, cell) => {
