@@ -12,9 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Every job runs on Ubicloud: this repository is private, and its runners cost about a
-  # quarter of a GitHub-hosted minute for twice the cores. (release.yml stays on GitHub-hosted
-  # runners: npm trusted publishing needs them.)
+  # CI and release preparation run on Ubicloud. GitHub hosts npm trusted publishing.
   # A pull request's checks run as parallel jobs, so the slowest one, not their sum, sets the
   # wait. Add the full-ci label before pushing to include Node 22 and React 18 in the PR
   # checks. Both also run on main and on manual dispatch.
