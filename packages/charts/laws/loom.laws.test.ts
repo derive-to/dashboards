@@ -282,7 +282,10 @@ describe("law: a loom", () => {
 		fc.assert(
 			fc.property(charts, (given) => {
 				const scene = chart(given);
-				expect([0, of(scene, "name", "text").length]).toContain(of(scene, "value", "text").length);
+				// A wrapped name draws two lines with the same key and one amount.
+				const names = new Set(of(scene, "name", "text").map((node) => node.key));
+				const amounts = of(scene, "value", "text").map((node) => node.key);
+				if (amounts.length > 0) expect(amounts).toEqual([...names]);
 			}),
 		);
 	});
