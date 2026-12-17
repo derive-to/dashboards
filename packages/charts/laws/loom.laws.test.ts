@@ -285,7 +285,7 @@ describe("law: a loom", () => {
 				// A wrapped name draws two lines with the same key and one amount.
 				const names = new Set(of(scene, "name", "text").map((node) => node.key));
 				const amounts = of(scene, "value", "text").map((node) => node.key);
-				if (amounts.length > 0) expect(amounts).toEqual([...names]);
+				expect([[], [...names]]).toContainEqual(amounts);
 			}),
 		);
 	});
