@@ -1,4 +1,4 @@
-import type { IntrospectingConnection } from "@derive-to/dashboards-core";
+import type { TableIntrospectingConnection } from "@derive-to/dashboards-core";
 import { postgresConnection, type RunSql } from "./postgres-connection";
 import { postgresStore, type RunRows } from "./postgres-store";
 
@@ -94,7 +94,7 @@ async function inTransaction<T>(
 export function nodePostgres(
 	pool: PgPool,
 	options: { id?: string; concurrency?: number } = {},
-): { connection: IntrospectingConnection; store: ReturnType<typeof postgresStore> } {
+): { connection: TableIntrospectingConnection; store: ReturnType<typeof postgresStore> } {
 	return {
 		connection: postgresConnection({
 			...options,

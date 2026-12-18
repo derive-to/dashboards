@@ -20,7 +20,7 @@ Install skill for coding agents: `npx skills add derive-to/dashboards --skill de
 - [Endpoints](https://github.com/derive-to/dashboards/blob/main/docs/endpoints.md): every handler endpoint, its body and answer; in a stream (`/dashboards/tiles`, `/query/batch`) a tile or query that fails is its own line and the rest still answer, then `{ done: true }`: a refusal with its code, an unexpected failure as `INTERNAL` with its cause sent to `onError`.
 - [MCP](https://github.com/derive-to/dashboards/blob/main/docs/mcp.md): tools that let agents query and edit dashboards as themselves.
 - [Store](https://github.com/derive-to/dashboards/blob/main/docs/store.md): where drafts, versions and history live.
-- [DuckDB](https://github.com/derive-to/dashboards/blob/main/docs/duckdb.md): native query connections and schema checks with the Node driver.
+- [DuckDB](https://github.com/derive-to/dashboards/blob/main/docs/duckdb.md): native query connections and schema checks with the Node driver. Both built-in connections read a database's tables with `connection.introspect()`, or the named ones alone with `connection.introspectTables([{ schema, name }])`.
 - [A custom data layer](https://github.com/derive-to/dashboards/blob/main/docs/custom-data-layer.md): other databases, with the conformance kit.
 - [Errors](https://github.com/derive-to/dashboards/blob/main/docs/errors.md): every error code and what to do.
 

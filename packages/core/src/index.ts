@@ -302,11 +302,13 @@ export type {
 export type {
 	ColumnType,
 	DbSchema,
+	DbTableName,
 	IntrospectingConnection,
 	Param,
 	QueryConnection,
 	ReadSession,
 	Sql,
+	TableIntrospectingConnection,
 } from "./types/source";
 export type {
 	Author,

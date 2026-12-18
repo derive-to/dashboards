@@ -1,10 +1,11 @@
 import {
-	type IntrospectingConnection,
 	type ReadSession,
 	type RunOptions,
 	StartError,
+	type TableIntrospectingConnection,
 } from "@derive-to/dashboards-core";
 import { duckdb } from "@derive-to/dashboards-core/engine";
+import { askedTables } from "../asked-tables";
 import { abortReason, atDeadline, boundedCall, pastDeadline } from "../bounded";
 import { readAdmission } from "../read-admission";
 import { catalog, describe } from "./catalog";
@@ -58,7 +59,7 @@ export type DuckDBConnectionOptions = { id?: string; concurrency?: number; schem
 export function duckdbConnection(
 	instance: DuckInstance,
 	options: DuckDBConnectionOptions = {},
-): IntrospectingConnection {
+): TableIntrospectingConnection {
 	if (typeof instance?.connect !== "function")
 		throw new StartError("OPTIONS_INVALID", [
 			{ path: ["instance"], message: "Pass a DuckDB instance with a connect() method." },
@@ -69,7 +70,7 @@ export function duckdbConnection(
 			{ path: ["schema"], message: "Pass a non-empty DuckDB schema name." },
 		]);
 	const admit = readAdmission(options.concurrency);
-	const session: IntrospectingConnection["session"] = (run, fn) => {
+	const session: TableIntrospectingConnection["session"] = (run, fn) => {
 		const work = () => snapshot(instance, schema, run, fn);
 		return boundedCall(run, () => (admit ? admit(run, work) : work()));
 	};
@@ -85,6 +86,13 @@ export function duckdbConnection(
 		dialect: duckdb,
 		session,
 		introspect: () => inspect((s) => catalog(s, schema)),
+		// Asked for no table that could be there, there is nothing to open a connection for.
+		introspectTables: async (tables) => {
+			const asked = askedTables(tables);
+			if (asked.length === 0) return { defaultSchema: schema, tables: [] };
+			const found = await inspect((s) => catalog(s, schema, asked));
+			return found;
+		},
 		describe: (sql, columns) => inspect((s) => describe(s, sql, columns)),
 	};
 }

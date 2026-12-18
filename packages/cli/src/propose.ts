@@ -31,11 +31,23 @@ type Join = {
 	unique: boolean;
 };
 
+/**
+ * Whether a foreign key points at the table the source of its name reads (`read`: that table, by
+ * name). A source is named by its table alone, so a key into another schema's table of that name
+ * (`auth.users`, when `users` reads `public.users`) is no join to it, and neither is a key into
+ * a table no source reads. A connection that names no schema is taken at the name.
+ */
+function joinable(fk: Table["foreignKeys"][number], read: ReadonlyMap<string, Table>) {
+	const target = read.get(fk.references.table);
+	if (target === undefined) return false;
+	const { schema } = fk.references;
+	return schema === undefined || target.schema === undefined || target.schema === schema;
+}
+
 /** Each foreign key as a join: `project_id` is the join `project`, one row per fact row. */
-function joinsOf(table: Table, included: ReadonlySet<string>): Join[] {
+function joinsOf(table: Table, read: ReadonlyMap<string, Table>): Join[] {
 	const named = new Map<string, Join>();
-	for (const fk of table.foreignKeys) {
-		if (!included.has(fk.references.table)) continue;
+	for (const fk of table.foreignKeys.filter((f) => joinable(f, read))) {
 		const [only] = fk.columns;
 		const base =
 			fk.columns.length === 1 && only?.endsWith("_id") === true
@@ -110,7 +122,25 @@ function measureOf(column: Column): MeasureDef | undefined {
 	return undefined;
 }
 
-type Draft = { table: Table; key: readonly string[]; joins: Join[] };
+/** A source to be: its table, key and joins, and the table's schema where its name does not say it. */
+/** A source to be: `schema` and `shared` are given where more than one schema holds its table's name. */
+type Draft = {
+	table: Table;
+	key: readonly string[];
+	joins: Join[];
+	schema?: string;
+	shared?: readonly string[];
+};
+/** A draft's table as a person can tell it from another of its name. */
+const calledOf = (d: Draft) =>
+	d.schema === undefined ? d.table.name : `${d.schema}.${d.table.name}`;
+/** Which table a source reads where schemas share its name, for a person to confirm. */
+const schemaNote = (d: Draft): string[] =>
+	d.schema === undefined || d.shared === undefined
+		? []
+		: [
+				`${d.table.name} is in more than one schema (${d.shared.join(", ")}). The source reads ${d.schema}.${d.table.name}. Confirm, or change its schema.`,
+			];
 
 /** The measures and dimensions of a table's own columns: not its key, its tenant columns or its join columns. */
 function members(d: Draft, skip: ReadonlySet<string>, notes: string[]) {
@@ -180,10 +210,12 @@ function sourceOf(
 		...Object.values(tenant),
 		...d.joins.flatMap((j) => j.on.map(([l]) => l)),
 	]);
+	notes.push(...schemaNote(d));
 	const { measures, dimensions } = members(d, skip, notes);
 	const time = timeOf(dimensions);
 	return {
 		table: d.table.name,
+		...(d.schema === undefined ? {} : { schema: d.schema }),
 		in: "main",
 		key: d.key,
 		...(d.table.kind === "table" ? {} : { unproven: true }),
@@ -204,30 +236,66 @@ function sourceOf(
 	};
 }
 
+/** The schemas of each name more than one schema holds: such a name does not say which table. */
+function sharedNames(tables: readonly Table[]): ReadonlyMap<string, readonly string[]> {
+	const schemas = new Map<string, string[]>();
+	for (const { name, schema } of tables)
+		if (schema !== undefined) schemas.set(name, [...(schemas.get(name) ?? []), schema]);
+	return new Map([...schemas].filter(([, held]) => held.length > 1));
+}
+
+/**
+ * A draft per source: the keyed tables, by name. A source is named by its table alone, so where
+ * schemas share a name it reads the last keyed table of that name and says that table's schema.
+ * The note that names the choice is written with the source, so a draft that becomes no source
+ * is not said to be read. A join points only at a table a source reads.
+ */
+function draftsOf(candidates: readonly Table[]) {
+	const notes: string[] = [];
+	const shared = sharedNames(candidates);
+	const keyed = new Map<string, { table: Table; key: readonly string[] }>();
+	for (const table of candidates) {
+		const key = keyOf(table);
+		const called =
+			shared.has(table.name) && table.schema !== undefined
+				? `${table.schema}.${table.name}`
+				: table.name;
+		if (key === undefined)
+			notes.push(`${called} has no unique key, so it is left out. Add a primary key to read it.`);
+		else keyed.set(table.name, { table, key });
+	}
+	const read = new Map([...keyed].map(([name, { table }]) => [name, table]));
+	const drafts = new Map<string, Draft>();
+	for (const [name, { table, key }] of keyed) {
+		const held = shared.get(name);
+		const joins = joinsOf(table, read);
+		drafts.set(name, {
+			table,
+			key,
+			joins,
+			...(held === undefined || table.schema === undefined
+				? {}
+				: { schema: table.schema, shared: held }),
+		});
+	}
+	return { drafts, notes };
+}
+
 /**
  * A first model from what the database says: a source per keyed table, tied to the tenant (when
  * given) by its own columns or a required foreign key; joins from foreign keys; a count, sums of
- * exact and float columns, dimensions of the rest. What it leaves out, and every source open to
- * the whole tenant, is named for a person to confirm.
+ * exact and float columns, dimensions of the rest. What it leaves out, every source open to the
+ * whole tenant, and every source whose name more than one schema holds, is named for a person
+ * to confirm.
  */
 export function proposeModel(schema: DbSchema, tenant: Record<string, string>): Proposal {
-	const notes: string[] = [];
 	const candidates = schema.tables.filter(
 		(t) =>
 			(schema.defaultSchema === undefined || t.schema === schema.defaultSchema) &&
 			!t.name.startsWith("dd_") &&
 			IDENT.test(t.name),
 	);
-	const drafts = new Map<string, Draft>();
-	const names = new Set(candidates.map((t) => t.name));
-	for (const table of candidates) {
-		const key = keyOf(table);
-		if (key === undefined)
-			notes.push(
-				`${table.name} has no unique key, so it is left out. Add a primary key to read it.`,
-			);
-		else drafts.set(table.name, { table, key, joins: joinsOf(table, names) });
-	}
+	const { drafts, notes } = draftsOf(candidates);
 	const keys = Object.keys(tenant);
 	if (keys.length === 0) {
 		const sources = Object.fromEntries(
@@ -241,7 +309,7 @@ export function proposeModel(schema: DbSchema, tenant: Record<string, string>): 
 		const binding = tied.get(name);
 		if (binding === undefined)
 			notes.push(
-				`${name} has no ${Object.values(tenant).join(", ")} and no foreign key to a table that does, so it is left out.`,
+				`${calledOf(d)} has no ${Object.values(tenant).join(", ")} and no foreign key to a table that does, so it is left out.`,
 			);
 		else
 			sources[name] = sourceOf(
