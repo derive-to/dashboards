@@ -43,7 +43,7 @@ pnpm exec derive-dashboards init --tenant org=org_id --out model.ts
 
 Review the proposed sources, keys and access policies. Import `{ model }` from `"./model"` in the CLI config, add `model` to `defineConfig({ connection, model, close: () => instance.closeSync() })`, then run `pnpm exec derive-dashboards check`.
 
-The catalog reads tables, views, primary and unique constraints, foreign keys, checks and decimal precision in the current database. A source can set its own `schema`. For a view, declare a key that uniquely identifies each row and mark it `unproven: true` once you have verified that property. For Parquet, use trusted source SQL such as `sql: "SELECT * FROM read_parquet('data/sales.parquet')"` and declare its unique row key. The CLI describes the projected columns, including decimal precision and scale.
+The catalog reads tables, views, primary and unique constraints, foreign keys, checks and decimal precision in the current database. `connection.introspectTables([{ schema, name }])` reads the named tables alone. DuckDB's catalog gives a foreign key's target by table name and not by schema, so `references.schema` is left out. A source can set its own `schema`. For a view, declare a key that uniquely identifies each row and mark it `unproven: true` once you have verified that property. For Parquet, use trusted source SQL such as `sql: "SELECT * FROM read_parquet('data/sales.parquet')"` and declare its unique row key. The CLI describes the projected columns, including decimal precision and scale.
 
 For money stored as `DECIMAL(18,2)`, use `numeric: { stored: "decimal", scale: 2 }`. Integer cents use `{ stored: "minor_units", scale: 2 }`. Both return decimal text at the model's scale.
 

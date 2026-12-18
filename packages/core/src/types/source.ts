@@ -70,23 +70,20 @@ export interface QueryConnection {
 	): Promise<{ value: T; consistency: "snapshot" | "statement" }>;
 }
 
-/** What `introspect` is asked to read. */
-export type IntrospectOptions = {
-	/**
-	 * The tables to read, each by its schema and name. One that is not there is left out. Left
-	 * out altogether, every table the login can see is read.
-	 */
-	tables?: readonly { schema: string; name: string }[];
-};
+/** A table of a source, by the schema it is in and its own name. */
+export type DbTableName = { schema: string; name: string };
 
 /** What `init` and `check` read from a source. */
 export interface IntrospectingConnection extends QueryConnection {
+	/** What the source says about every table the login can see. */
+	introspect(): Promise<DbSchema>;
 	/**
-	 * What the source says about its tables. Given `tables`, the answer holds those and no
-	 * others, each as it is when all are read, so a host that knows which tables it wants need
-	 * not read a whole catalog.
+	 * What the source says about `tables` alone: each as `introspect` gives it, one that is not
+	 * there left out, and no other table. A connection that has this reads what it is asked for
+	 * and not the whole catalog. The built-in connections have it; one written without it reads
+	 * every table with `introspect`, and its type says so.
 	 */
-	introspect(only?: IntrospectOptions): Promise<DbSchema>;
+	introspectTables?(tables: readonly DbTableName[]): Promise<DbSchema>;
 	/**
 	 * The type of each of `columns` in the result of `sql`, a source's own query, read without
 	 * running it over any row. Throws with the database's message when the query does not run
@@ -98,3 +95,7 @@ export interface IntrospectingConnection extends QueryConnection {
 	): Promise<DbSchema["tables"][number]["columns"]>;
 	/** Changes when the relevant catalog changes. */
 }
+
+/** A connection that reads the tables it is asked for alone, as each built-in connection does. */
+export type TableIntrospectingConnection = IntrospectingConnection &
+	Required<Pick<IntrospectingConnection, "introspectTables">>;

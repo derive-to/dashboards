@@ -874,10 +874,21 @@ endpoint without it does not compile. Two plugins with the same id do not compil
 ## Engines, connections and the store
 
 - A **connection** (`QueryConnection`, from `nodePostgres(pool)`, `postgresConnection` or [`duckdbConnection`](duckdb.md)) is a physical database connection, given in `connections` by the name sources use in `in`: it opens read-only sessions,
-  introspects tables, and runs SQL built by its **dialect**. `connection.introspect()` reads
-  every table the login can see. `connection.introspect({ tables: [{ schema, name }] })`
-  answers for those tables only, each as the whole read gives it, and on Postgres reads only
-  their rows of the catalog, so a host with a very large database reads the tables it wants.
+  introspects tables, and runs SQL built by its **dialect**.
+- Each of those three is also an **introspecting connection** (`IntrospectingConnection`): it
+  says what tables the database has, which is what `init` and `check` read.
+
+  ```ts
+  const all = await connection.introspect(); // every table the login can see
+  const some = await connection.introspectTables([{ schema: "public", name: "orders" }]);
+  ```
+
+  `introspectTables` answers for the tables named and no others, each as `introspect` gives
+  it. One that is not there is left out. It reads only those tables' rows of the catalog, so a
+  host with a very large database reads the tables it wants. A foreign key gives the schema it
+  points into where the database says it (`references.schema`; Postgres does), since two
+  schemas may hold one name. A connection you write yourself may leave `introspectTables` out:
+  its type is then without it, and `introspect` reads every table.
 - A **custom source** (`customSource({ answer, records })`) is a connection that is your own
   data layer: the library asks it grouped reads with every access rule bound into their
   filters, and composes everything else. See [A custom data layer](custom-data-layer.md).

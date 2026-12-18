@@ -31,11 +31,22 @@ type Join = {
 	unique: boolean;
 };
 
+/**
+ * Whether a foreign key points at the table the source of its name reads. A source is named by
+ * its table alone, so a key into another schema's table of that name (`auth.users`, when `users`
+ * is `public.users`) is no join to it. A connection that names no schema is taken at the name.
+ */
+function joinable(fk: Table["foreignKeys"][number], included: ReadonlyMap<string, Table>) {
+	const target = included.get(fk.references.table);
+	if (target === undefined) return false;
+	const { schema } = fk.references;
+	return schema === undefined || target.schema === undefined || target.schema === schema;
+}
+
 /** Each foreign key as a join: `project_id` is the join `project`, one row per fact row. */
-function joinsOf(table: Table, included: ReadonlySet<string>): Join[] {
+function joinsOf(table: Table, included: ReadonlyMap<string, Table>): Join[] {
 	const named = new Map<string, Join>();
-	for (const fk of table.foreignKeys) {
-		if (!included.has(fk.references.table)) continue;
+	for (const fk of table.foreignKeys.filter((f) => joinable(f, included))) {
 		const [only] = fk.columns;
 		const base =
 			fk.columns.length === 1 && only?.endsWith("_id") === true
@@ -219,7 +230,8 @@ export function proposeModel(schema: DbSchema, tenant: Record<string, string>): 
 			IDENT.test(t.name),
 	);
 	const drafts = new Map<string, Draft>();
-	const names = new Set(candidates.map((t) => t.name));
+	// The table each name stands for: the last of that name, as `drafts` keeps it.
+	const names = new Map(candidates.map((t) => [t.name, t]));
 	for (const table of candidates) {
 		const key = keyOf(table);
 		if (key === undefined)

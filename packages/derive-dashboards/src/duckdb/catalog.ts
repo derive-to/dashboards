@@ -1,9 +1,4 @@
-import type {
-	ColumnType,
-	DbSchema,
-	IntrospectOptions,
-	ReadSession,
-} from "@derive-to/dashboards-core";
+import type { ColumnType, DbSchema, DbTableName, ReadSession } from "@derive-to/dashboards-core";
 
 type Table = DbSchema["tables"][number];
 type Column = Table["columns"][number];
@@ -50,13 +45,32 @@ const names = (value: unknown): string[] =>
 	Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 const string = (value: unknown): string => (typeof value === "string" ? value : "");
 
-const TABLES = `SELECT schema_name,table_name,'table' FROM duckdb_tables() WHERE NOT internal AND database_name=current_database()
-UNION ALL SELECT schema_name,view_name,'view' FROM duckdb_views() WHERE NOT internal AND database_name=current_database()
-ORDER BY 1,2`;
-const COLUMNS = `SELECT schema_name,table_name,column_name,data_type,is_nullable FROM duckdb_columns()
-WHERE NOT internal AND database_name=current_database() ORDER BY column_index`;
-const CONSTRAINTS = `SELECT schema_name,table_name,constraint_type,constraint_column_names,referenced_table,referenced_column_names,constraint_text
-FROM duckdb_constraints() WHERE database_name=current_database() ORDER BY constraint_index`;
+/**
+ * The three reads of the catalog. `asked` narrows each to the tables asked for by joining on
+ * the column that names its table, and is empty when every table is read.
+ */
+const statements = (asked: (named: string) => string) => ({
+	tables: `SELECT schema_name,table_name,'table' FROM duckdb_tables()${asked("table_name")} WHERE NOT internal AND database_name=current_database()
+UNION ALL SELECT schema_name,view_name,'view' FROM duckdb_views()${asked("view_name")} WHERE NOT internal AND database_name=current_database()
+ORDER BY 1,2`,
+	columns: `SELECT schema_name,table_name,column_name,data_type,is_nullable FROM duckdb_columns()${asked("table_name")}
+WHERE NOT internal AND database_name=current_database() ORDER BY column_index`,
+	constraints: `SELECT schema_name,table_name,constraint_type,constraint_column_names,referenced_table,referenced_column_names,constraint_text
+FROM duckdb_constraints()${asked("table_name")} WHERE database_name=current_database() ORDER BY constraint_index`,
+});
+
+/** Every table: nothing joined, nothing bound. */
+const EVERY = { asked: () => "", params: [] };
+
+/** The tables asked for as bound pairs, so their names are values and never part of the statement. */
+function only(tables: readonly DbTableName[]) {
+	const pairs = tables.map((_table, i) => `($${2 * i + 1}, $${2 * i + 2})`).join(", ");
+	return {
+		asked: (named: string) =>
+			` JOIN (VALUES ${pairs}) AS asked(s, n) ON asked.s = schema_name AND asked.n = ${named}`,
+		params: tables.flatMap((t) => [t.schema, t.name]),
+	};
+}
 type Rows = readonly (readonly unknown[])[];
 function byTable(rows: Rows) {
 	const groups = new Map<string, (readonly unknown[])[]>();
@@ -82,24 +96,24 @@ function constraints(rows: Rows) {
 		checks: rows.filter((r) => r[2] === "CHECK").map((r) => string(r[6])),
 	};
 }
-/** Whether a table is one of those asked for: every table, when none are named. */
-function askedFor(only: IntrospectOptions) {
-	if (only.tables === undefined) return () => true;
-	const wanted = new Set(only.tables.map((t) => JSON.stringify([t.schema, t.name])));
-	return (table: readonly unknown[]) => wanted.has(JSON.stringify(table.slice(0, 2)));
-}
+/**
+ * What a DuckDB database says about its tables and views. Given `tables` (each once, at least
+ * one), the reads fetch those tables' rows of the catalog and no others.
+ */
 export async function catalog(
 	session: ReadSession,
 	defaultSchema: string,
-	only: IntrospectOptions = {},
+	tables?: readonly DbTableName[],
 ): Promise<DbSchema> {
-	const read = async (text: string) => (await session.run({ text, params: [] })).rows;
-	const tables = (await read(TABLES)).filter(askedFor(only));
-	const cols = byTable(await read(COLUMNS));
-	const rules = byTable(await read(CONSTRAINTS));
+	const { asked, params } = tables === undefined ? EVERY : only(tables);
+	const sql = statements(asked);
+	const read = async (text: string) => (await session.run({ text, params })).rows;
+	const found = await read(sql.tables);
+	const cols = byTable(await read(sql.columns));
+	const rules = byTable(await read(sql.constraints));
 	return {
 		defaultSchema,
-		tables: tables.map((t) => ({
+		tables: found.map((t) => ({
 			schema: string(t[0]),
 			name: string(t[1]),
 			kind: t[2] === "view" ? "view" : "table",

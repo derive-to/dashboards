@@ -1,4 +1,5 @@
-import type { ColumnType, DbSchema, IntrospectOptions } from "@derive-to/dashboards-core";
+import type { ColumnType, DbSchema, DbTableName } from "@derive-to/dashboards-core";
+import { askedTables } from "./asked-tables";
 import type { RunSql } from "./postgres-connection";
 
 /** The schemas Postgres keeps for itself; nothing in them is the host's. */
@@ -88,18 +89,22 @@ const str = (v: unknown): string => {
 	return typeof v === "number" || typeof v === "boolean" || typeof v === "bigint" ? String(v) : "";
 };
 const list = (v: unknown) => (v === null || v === undefined ? [] : str(v).split(SEP));
-/** A table's schema and name as one key. A dot may be part of either, so they are kept a pair. */
-const key = (schema: unknown, table: unknown) => JSON.stringify([str(schema), str(table)]);
-
-/** Groups rows by their table, so each table's parts are read in one pass. */
+/**
+ * Groups rows by their table, so each table's parts are read in one pass. Schema and name are
+ * kept a pair, a map inside a map: a dot may be part of either, so joined text would not tell
+ * `ops."eu.runs"` from `"ops.eu".runs`.
+ */
 function byTable(rows: readonly (readonly unknown[])[]) {
-	const groups = new Map<string, (readonly unknown[])[]>();
+	const schemas = new Map<string, Map<string, (readonly unknown[])[]>>();
 	for (const row of rows) {
-		const group = groups.get(key(row[0], row[1]));
-		if (group === undefined) groups.set(key(row[0], row[1]), [row]);
+		const schema = str(row[0]);
+		const tables = schemas.get(schema) ?? new Map<string, (readonly unknown[])[]>();
+		if (!schemas.has(schema)) schemas.set(schema, tables);
+		const group = tables.get(str(row[1]));
+		if (group === undefined) tables.set(str(row[1]), [row]);
 		else group.push(row);
 	}
-	return (schema: unknown, table: unknown) => groups.get(key(schema, table)) ?? [];
+	return (schema: unknown, table: unknown) => schemas.get(str(schema))?.get(str(table)) ?? [];
 }
 
 function column(row: readonly unknown[]): DbSchema["tables"][number]["columns"][number] {
@@ -155,38 +160,10 @@ function tableOf(
 	};
 }
 
-/** Text no Postgres name holds, and its JSON reader refuses: a NUL, or half of a surrogate pair. */
-const UNNAMEABLE = /[\0\p{Surrogate}]/u;
-
-/**
- * What the statements read: every table, or the ones asked for, each once, as the parameter
- * `ASKED` reads. Nothing at all when none that could be there are asked for.
- */
-function scopeOf(tables: IntrospectOptions["tables"]) {
-	if (tables === undefined) return { narrowed: "", params: [] };
-	const once = new Map(
-		tables
-			.filter((t) => !UNNAMEABLE.test(t.schema) && !UNNAMEABLE.test(t.name))
-			.map((t) => [key(t.schema, t.name), { schema: t.schema, name: t.name }]),
-	);
-	if (once.size === 0) return;
-	return { narrowed: ASKED, params: [JSON.stringify([...once.values()])] };
-}
-
-/**
- * What a Postgres database says about its own tables: columns with types, nullability, numeric
- * precision and scale, unique keys (partial ones with their predicate), foreign keys and checks.
- * `init` proposes a model from it and `check` proves the model against it. Given `only.tables`,
- * every statement reads those tables' rows and no others.
- */
-export async function introspectPostgres(
-	run: RunSql,
-	only: IntrospectOptions = {},
-): Promise<DbSchema> {
-	const scope = scopeOf(only.tables);
-	if (scope === undefined) return { tables: [] };
+/** The five reads as one answer: over every table (`narrowed` empty), or the ones `params` names. */
+async function read(run: RunSql, narrowed: string, params: readonly string[]): Promise<DbSchema> {
 	const [tables, columns, keys, foreign, checks] = await Promise.all(
-		statements(scope.narrowed).map((q) => run(q, scope.params)),
+		statements(narrowed).map((q) => run(q, params)),
 	);
 	const parts = {
 		col: byTable(columns ?? []),
@@ -195,6 +172,29 @@ export async function introspectPostgres(
 		ck: byTable(checks ?? []),
 	};
 	return { tables: (tables ?? []).map((t) => tableOf(t, parts)) };
+}
+
+/**
+ * What a Postgres database says about its own tables: columns with types, nullability, numeric
+ * precision and scale, unique keys (partial ones with their predicate), foreign keys and checks.
+ * `init` proposes a model from it and `check` proves the model against it.
+ */
+export function introspectPostgres(run: RunSql): Promise<DbSchema> {
+	return read(run, "", []);
+}
+
+/**
+ * The same for `tables` alone: every statement reads those tables' rows of the catalog and no
+ * others, and none is sent when no table that could be there is asked for.
+ */
+export async function introspectPostgresTables(
+	run: RunSql,
+	tables: readonly DbTableName[],
+): Promise<DbSchema> {
+	const asked = askedTables(tables);
+	if (asked.length === 0) return { tables: [] };
+	const found = await read(run, ASKED, [JSON.stringify(asked)]);
+	return found;
 }
 
 /** `pg_typeof`'s names for the types `TYPES` reads by their catalog names. */

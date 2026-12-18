@@ -1,8 +1,12 @@
-import type { IntrospectingConnection, ReadSession, RunOptions } from "@derive-to/dashboards-core";
+import type {
+	ReadSession,
+	RunOptions,
+	TableIntrospectingConnection,
+} from "@derive-to/dashboards-core";
 import { postgres } from "@derive-to/dashboards-core/engine";
 import { bounded, pastDeadline } from "./bounded";
 import { HttpError } from "./http";
-import { describePostgres, introspectPostgres } from "./introspect";
+import { describePostgres, introspectPostgres, introspectPostgresTables } from "./introspect";
 import { readAdmission } from "./read-admission";
 
 /**
@@ -122,12 +126,15 @@ function sessionOf(run: RunSql, options: RunOptions, concurrent: boolean): ReadS
  * function inside a transaction on one client, sending `begin` as its BEGIN (`sendsBegin`).
  * With node-postgres, `nodePostgres(pool)` writes both, and the store's, the safe way.
  */
-export function postgresConnection(options: PostgresConnectionOptions): IntrospectingConnection {
+export function postgresConnection(
+	options: PostgresConnectionOptions,
+): TableIntrospectingConnection {
 	const admit = readAdmission(options.concurrency);
 	return {
 		id: options.id ?? "main",
 		dialect: postgres,
-		introspect: (only) => introspectPostgres(options.run, only),
+		introspect: () => introspectPostgres(options.run),
+		introspectTables: (tables) => introspectPostgresTables(options.run, tables),
 		describe: (query, columns) => describePostgres(options.run, query, columns),
 
 		async session(runOptions, fn) {

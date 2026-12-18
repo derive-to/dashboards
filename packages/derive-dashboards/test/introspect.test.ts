@@ -24,6 +24,7 @@ CREATE TABLE public."odd ""name"", \\ and {""json"": [1]}" (id int PRIMARY KEY);
 CREATE VIEW public.recent AS SELECT id FROM public.orders;`;
 
 const ODD = 'odd "name", \\ and {"json": [1]}';
+const ORDERS = { schema: "public", name: "orders" };
 
 const db = new PGlite();
 const sent: { params: readonly unknown[]; rows: number }[] = [];
@@ -69,9 +70,11 @@ describe("introspect on Postgres", () => {
 			references: { schema: "public", table: "users", columns: ["id"] },
 		});
 	});
+});
 
+describe("introspectTables on Postgres", () => {
 	// The law: reading some tables answers what reading all of them answers for those tables.
-	it("answers for the tables asked what it answers for them when asked for all", async () => {
+	it("answers for the tables asked what introspect answers for them", async () => {
 		const whole = await source.introspect();
 		const all = whole.tables.map((t) => ({ schema: String(t.schema), name: t.name }));
 		expect(all).toContainEqual({ schema: "public", name: ODD });
@@ -80,38 +83,32 @@ describe("introspect on Postgres", () => {
 		for (const tables of asks) {
 			const want = whole.tables.filter((t) => tables.some((a) => named(a.schema, a.name)(t)));
 			// oxlint-disable-next-line no-await-in-loop -- one read at a time, each compared alone
-			expect(await source.introspect({ tables })).toEqual({ tables: want });
+			expect(await source.introspectTables(tables)).toEqual({ tables: want });
 		}
 	});
 
 	it("leaves out a table that is not there, and one asked for twice is read once", async () => {
-		const orders = { schema: "public", name: "orders" };
-		const { tables } = await source.introspect({
-			tables: [
-				orders,
-				{ schema: "public", name: "nope" },
-				orders,
-				{ schema: "nope", name: "orders" },
-			],
-		});
+		const { tables } = await source.introspectTables([
+			ORDERS,
+			{ schema: "public", name: "nope" },
+			ORDERS,
+			{ schema: "nope", name: "orders" },
+		]);
 		expect(tables.map((t) => [t.schema, t.name, t.columns.length])).toEqual([
 			["public", "orders", 4],
 		]);
 	});
 
 	it("leaves out a name no table can have, where the database would refuse the question", async () => {
-		const orders = { schema: "public", name: "orders" };
-		const { tables } = await source.introspect({
-			tables: [
-				{ schema: "public", name: "or\0ders" },
-				{ schema: "pub\uD800lic", name: "orders" },
-				{ schema: "public", name: "\uDC00" },
-				orders,
-			],
-		});
+		const { tables } = await source.introspectTables([
+			{ schema: "public", name: "or\0ders" },
+			{ schema: "pub\uD800lic", name: "orders" },
+			{ schema: "public", name: "\uDC00" },
+			ORDERS,
+		]);
 		expect(tables.map((t) => [t.schema, t.name])).toEqual([["public", "orders"]]);
 		sent.length = 0;
-		expect(await source.introspect({ tables: [{ schema: "public", name: "\0" }] })).toEqual({
+		expect(await source.introspectTables([{ schema: "public", name: "\0" }])).toEqual({
 			tables: [],
 		});
 		expect(sent).toEqual([]);
@@ -119,7 +116,7 @@ describe("introspect on Postgres", () => {
 
 	it("asks the database for the named tables' rows only", async () => {
 		sent.length = 0;
-		await source.introspect({ tables: [{ schema: "public", name: "orders" }] });
+		await source.introspectTables([ORDERS]);
 		expect(sent).toHaveLength(5);
 		for (const statement of sent)
 			expect(statement.params).toEqual(['[{"schema":"public","name":"orders"}]']);
@@ -129,7 +126,31 @@ describe("introspect on Postgres", () => {
 
 	it("sends nothing when asked for no tables", async () => {
 		sent.length = 0;
-		expect(await source.introspect({ tables: [] })).toEqual({ tables: [] });
+		expect(await source.introspectTables([])).toEqual({ tables: [] });
+		expect(sent).toEqual([]);
+	});
+
+	it.each([
+		["one table and not a list", ORDERS],
+		["a name and not a table", ["orders"]],
+		["a table with no schema", [{ name: "orders" }]],
+		["a name that is not text", [{ schema: "public", name: 7 }]],
+		["nothing", undefined],
+		["null", null],
+	])("refuses %s, saying what to pass, and sends nothing", async (_case, tables) => {
+		sent.length = 0;
+		// A caller without types: the wrong shape is the case.
+		const asked = tables as never;
+		await expect(source.introspectTables(asked)).rejects.toMatchObject({
+			name: "StartError",
+			code: "OPTIONS_INVALID",
+			issues: [
+				{
+					path: ["tables"],
+					message: "Pass the tables to read as an array of { schema, name }, each a string.",
+				},
+			],
+		});
 		expect(sent).toEqual([]);
 	});
 });
