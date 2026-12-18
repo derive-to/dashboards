@@ -137,6 +137,21 @@ it("describes tables, views, decimal scale and the result of model SQL", async (
 		{ name: "amount", type: "numeric", precision: 38, scale: 2, nullable: true },
 	]);
 });
+it("answers for the tables asked what it answers for them when asked for all", async () => {
+	const whole = await connection.introspect();
+	const recent = whole.tables.filter((t) => t.name === "recent");
+	expect(recent).toHaveLength(1);
+	expect(
+		await connection.introspect({
+			tables: [
+				{ schema: "main", name: "recent" },
+				{ schema: "main", name: "nope" },
+				{ schema: "nope", name: "sales" },
+			],
+		}),
+	).toEqual({ ...whole, tables: recent });
+	expect(await connection.introspect({ tables: [] })).toEqual({ ...whole, tables: [] });
+});
 const options = () => ({
 	signal: new AbortController().signal,
 	deadline: Date.now() + 5000,

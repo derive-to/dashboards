@@ -84,7 +84,7 @@ export function duckdbConnection(
 		id: options.id ?? "main",
 		dialect: duckdb,
 		session,
-		introspect: () => inspect((s) => catalog(s, schema)),
+		introspect: (only) => inspect((s) => catalog(s, schema, only)),
 		describe: (sql, columns) => inspect((s) => describe(s, sql, columns)),
 	};
 }

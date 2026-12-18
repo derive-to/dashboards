@@ -40,7 +40,8 @@ export type DbSchema = {
 		keys: readonly { columns: readonly string[]; primary: boolean; where?: string }[];
 		foreignKeys: readonly {
 			columns: readonly string[];
-			references: { table: string; columns: readonly string[] };
+			/** `schema` is the target table's own, where the source says it: two schemas may hold one name. */
+			references: { schema?: string; table: string; columns: readonly string[] };
 		}[];
 		checks: readonly string[];
 		rowEstimate?: number;
@@ -69,9 +70,23 @@ export interface QueryConnection {
 	): Promise<{ value: T; consistency: "snapshot" | "statement" }>;
 }
 
+/** What `introspect` is asked to read. */
+export type IntrospectOptions = {
+	/**
+	 * The tables to read, each by its schema and name. One that is not there is left out. Left
+	 * out altogether, every table the login can see is read.
+	 */
+	tables?: readonly { schema: string; name: string }[];
+};
+
 /** What `init` and `check` read from a source. */
 export interface IntrospectingConnection extends QueryConnection {
-	introspect(): Promise<DbSchema>;
+	/**
+	 * What the source says about its tables. Given `tables`, the answer holds those and no
+	 * others, each as it is when all are read, so a host that knows which tables it wants need
+	 * not read a whole catalog.
+	 */
+	introspect(only?: IntrospectOptions): Promise<DbSchema>;
 	/**
 	 * The type of each of `columns` in the result of `sql`, a source's own query, read without
 	 * running it over any row. Throws with the database's message when the query does not run

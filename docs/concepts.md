@@ -874,7 +874,10 @@ endpoint without it does not compile. Two plugins with the same id do not compil
 ## Engines, connections and the store
 
 - A **connection** (`QueryConnection`, from `nodePostgres(pool)`, `postgresConnection` or [`duckdbConnection`](duckdb.md)) is a physical database connection, given in `connections` by the name sources use in `in`: it opens read-only sessions,
-  introspects tables, and runs SQL built by its **dialect**.
+  introspects tables, and runs SQL built by its **dialect**. `connection.introspect()` reads
+  every table the login can see. `connection.introspect({ tables: [{ schema, name }] })`
+  answers for those tables only, each as the whole read gives it, and on Postgres reads only
+  their rows of the catalog, so a host with a very large database reads the tables it wants.
 - A **custom source** (`customSource({ answer, records })`) is a connection that is your own
   data layer: the library asks it grouped reads with every access rule bound into their
   filters, and composes everything else. See [A custom data layer](custom-data-layer.md).

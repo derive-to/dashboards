@@ -1,4 +1,9 @@
-import type { ColumnType, DbSchema, ReadSession } from "@derive-to/dashboards-core";
+import type {
+	ColumnType,
+	DbSchema,
+	IntrospectOptions,
+	ReadSession,
+} from "@derive-to/dashboards-core";
 
 type Table = DbSchema["tables"][number];
 type Column = Table["columns"][number];
@@ -77,9 +82,19 @@ function constraints(rows: Rows) {
 		checks: rows.filter((r) => r[2] === "CHECK").map((r) => string(r[6])),
 	};
 }
-export async function catalog(session: ReadSession, defaultSchema: string): Promise<DbSchema> {
+/** Whether a table is one of those asked for: every table, when none are named. */
+function askedFor(only: IntrospectOptions) {
+	if (only.tables === undefined) return () => true;
+	const wanted = new Set(only.tables.map((t) => JSON.stringify([t.schema, t.name])));
+	return (table: readonly unknown[]) => wanted.has(JSON.stringify(table.slice(0, 2)));
+}
+export async function catalog(
+	session: ReadSession,
+	defaultSchema: string,
+	only: IntrospectOptions = {},
+): Promise<DbSchema> {
 	const read = async (text: string) => (await session.run({ text, params: [] })).rows;
-	const tables = await read(TABLES);
+	const tables = (await read(TABLES)).filter(askedFor(only));
 	const cols = byTable(await read(COLUMNS));
 	const rules = byTable(await read(CONSTRAINTS));
 	return {

@@ -127,7 +127,7 @@ export function postgresConnection(options: PostgresConnectionOptions): Introspe
 	return {
 		id: options.id ?? "main",
 		dialect: postgres,
-		introspect: () => introspectPostgres(options.run),
+		introspect: (only) => introspectPostgres(options.run, only),
 		describe: (query, columns) => describePostgres(options.run, query, columns),
 
 		async session(runOptions, fn) {

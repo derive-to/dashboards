@@ -303,6 +303,7 @@ export type {
 	ColumnType,
 	DbSchema,
 	IntrospectingConnection,
+	IntrospectOptions,
 	Param,
 	QueryConnection,
 	ReadSession,
