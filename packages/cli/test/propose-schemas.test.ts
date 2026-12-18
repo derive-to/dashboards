@@ -94,6 +94,27 @@ describe("a name two schemas hold", () => {
 		);
 	});
 
+	it("is not said to be read where the tenant rule leaves the source out", () => {
+		const org = { name: "org_id", type: "integer", nullable: false } as const;
+		const tied = { ...users("auth"), columns: [id, org] };
+		const { model, notes } = proposeModel({ tables: [tied, users("public")] }, { org: "org_id" });
+		expect(model.sources).toEqual({});
+		expect(notes.filter((note) => note.includes("The source reads"))).toEqual([]);
+		expect(notes).toContain(
+			"public.users has no org_id and no foreign key to a table that does, so it is left out.",
+		);
+	});
+
+	it("is said once of a source the tenant rule keeps", () => {
+		const org = { name: "org_id", type: "integer", nullable: false } as const;
+		const tied = { ...users("z"), columns: [id, org] };
+		const { model, notes } = proposeModel({ tables: [users("public"), tied] }, { org: "org_id" });
+		expect(model.sources.users).toMatchObject({ table: "users", schema: "z" });
+		expect(notes.filter((note) => note.includes("The source reads"))).toEqual([
+			"users is in more than one schema (public, z). The source reads z.users. Confirm, or change its schema.",
+		]);
+	});
+
 	it("is not said of a name one schema holds: the source is as it was", () => {
 		const { model, notes } = proposeModel(
 			{ tables: [users("auth"), orders({ schema: "auth" })] },

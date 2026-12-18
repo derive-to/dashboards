@@ -123,7 +123,24 @@ function measureOf(column: Column): MeasureDef | undefined {
 }
 
 /** A source to be: its table, key and joins, and the table's schema where its name does not say it. */
-type Draft = { table: Table; key: readonly string[]; joins: Join[]; schema?: string };
+/** A source to be: `schema` and `shared` are given where more than one schema holds its table's name. */
+type Draft = {
+	table: Table;
+	key: readonly string[];
+	joins: Join[];
+	schema?: string;
+	shared?: readonly string[];
+};
+/** A draft's table as a person can tell it from another of its name. */
+const calledOf = (d: Draft) =>
+	d.schema === undefined ? d.table.name : `${d.schema}.${d.table.name}`;
+/** Which table a source reads where schemas share its name, for a person to confirm. */
+const schemaNote = (d: Draft): string[] =>
+	d.schema === undefined || d.shared === undefined
+		? []
+		: [
+				`${d.table.name} is in more than one schema (${d.shared.join(", ")}). The source reads ${d.schema}.${d.table.name}. Confirm, or change its schema.`,
+			];
 
 /** The measures and dimensions of a table's own columns: not its key, its tenant columns or its join columns. */
 function members(d: Draft, skip: ReadonlySet<string>, notes: string[]) {
@@ -193,6 +210,7 @@ function sourceOf(
 		...Object.values(tenant),
 		...d.joins.flatMap((j) => j.on.map(([l]) => l)),
 	]);
+	notes.push(...schemaNote(d));
 	const { measures, dimensions } = members(d, skip, notes);
 	const time = timeOf(dimensions);
 	return {
@@ -228,8 +246,9 @@ function sharedNames(tables: readonly Table[]): ReadonlyMap<string, readonly str
 
 /**
  * A draft per source: the keyed tables, by name. A source is named by its table alone, so where
- * schemas share a name it reads the last keyed table of that name, says that table's schema, and
- * a note names the choice. A join points only at a table a source reads.
+ * schemas share a name it reads the last keyed table of that name and says that table's schema.
+ * The note that names the choice is written with the source, so a draft that becomes no source
+ * is not said to be read. A join points only at a table a source reads.
  */
 function draftsOf(candidates: readonly Table[]) {
 	const notes: string[] = [];
@@ -249,13 +268,15 @@ function draftsOf(candidates: readonly Table[]) {
 	const drafts = new Map<string, Draft>();
 	for (const [name, { table, key }] of keyed) {
 		const held = shared.get(name);
-		const schema = held === undefined ? undefined : table.schema;
-		if (held !== undefined && schema !== undefined)
-			notes.push(
-				`${name} is in more than one schema (${held.join(", ")}). The source reads ${schema}.${name}. Confirm, or change its schema.`,
-			);
 		const joins = joinsOf(table, read);
-		drafts.set(name, { table, key, joins, ...(schema === undefined ? {} : { schema }) });
+		drafts.set(name, {
+			table,
+			key,
+			joins,
+			...(held === undefined || table.schema === undefined
+				? {}
+				: { schema: table.schema, shared: held }),
+		});
 	}
 	return { drafts, notes };
 }
@@ -288,7 +309,7 @@ export function proposeModel(schema: DbSchema, tenant: Record<string, string>): 
 		const binding = tied.get(name);
 		if (binding === undefined)
 			notes.push(
-				`${name} has no ${Object.values(tenant).join(", ")} and no foreign key to a table that does, so it is left out.`,
+				`${calledOf(d)} has no ${Object.values(tenant).join(", ")} and no foreign key to a table that does, so it is left out.`,
 			);
 		else
 			sources[name] = sourceOf(

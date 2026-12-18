@@ -62,20 +62,23 @@ FROM duckdb_constraints()${asked("table_name")} WHERE database_name=current_data
 /** Every table: nothing joined, nothing bound. */
 const EVERY = { asked: () => "", params: [] };
 
+const UTF8 = new TextEncoder();
 const hex = (text: string) =>
-	Array.from(new TextEncoder().encode(text), (byte) => byte.toString(16).padStart(2, "0")).join("");
+	Array.from(UTF8.encode(text), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 /**
  * The tables asked for as one bound value, so their names are a value and never part of the
  * statement, and the statement is the same for one table as for thousands. Each pair is sent as
  * `hex(schema):hex(name)`, the pairs joined by commas: hex, so no name can hold a separator.
+ * A name is matched by its bytes and not as text, so a database opened with a collation that
+ * compares text without case or accents still answers for the exact name and no other.
  */
 function only(tables: readonly DbTableName[]) {
-	const pairs = `SELECT decode(unhex(split_part(pair, ':', 1))) AS s, decode(unhex(split_part(pair, ':', 2))) AS n
+	const pairs = `SELECT unhex(split_part(pair, ':', 1)) AS s, unhex(split_part(pair, ':', 2)) AS n
 FROM (SELECT unnest(string_split($1, ',')) AS pair)`;
 	return {
 		asked: (named: string) =>
-			` JOIN (${pairs}) AS asked ON asked.s = schema_name AND asked.n = ${named}`,
+			` JOIN (${pairs}) AS asked ON asked.s = encode(schema_name) AND asked.n = encode(${named})`,
 		params: [tables.map((t) => `${hex(t.schema)}:${hex(t.name)}`).join(",")],
 	};
 }

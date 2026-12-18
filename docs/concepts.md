@@ -879,7 +879,7 @@ endpoint without it does not compile. Two plugins with the same id do not compil
   says what tables the database has, which is what `init` and `check` read.
 
   ```ts
-  const all = await connection.introspect(); // every table the login can see
+  const all = await connection.introspect(); // every table in the database's catalog
   const some = await connection.introspectTables([{ schema: "public", name: "orders" }]);
   ```
 
@@ -888,8 +888,17 @@ endpoint without it does not compile. Two plugins with the same id do not compil
   is left out. It reads only those tables' rows of the catalog, so a host with a very large
   database reads the tables it wants. A foreign key gives the schema it
   points into where the database says it (`references.schema`; Postgres does), since two
-  schemas may hold one name. A connection you write yourself may leave `introspectTables` out:
-  its type is then without it, and `introspect` reads every table.
+  schemas may hold one name.
+
+  Both read the database's catalog and never a table's rows. A catalog lists a table whether or
+  not the login may read it: Postgres shows every login the tables of schemas it has no
+  `USAGE` on. A host that shows these tables to people decides who sees which.
+
+  The three built-in connections are each a `TableIntrospectingConnection`, on which
+  `introspectTables` is always there, and a table is named by a `DbTableName`
+  (`{ schema, name }`). Both types are exported from `derive-dashboards/core`. A connection you
+  write yourself may leave `introspectTables` out: it is then an `IntrospectingConnection`,
+  whose type marks the method optional, and `introspect` reads every table.
 - A **custom source** (`customSource({ answer, records })`) is a connection that is your own
   data layer: the library asks it grouped reads with every access rule bound into their
   filters, and composes everything else. See [A custom data layer](custom-data-layer.md).

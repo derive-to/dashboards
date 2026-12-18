@@ -116,6 +116,35 @@ describe("introspectTables on DuckDB", () => {
 		}
 	});
 
+	// A host may open its database with a collation that compares text without case. A table's
+	// name is still its exact text: the other spelling names no table, and never the same one twice.
+	it("matches names exactly where the database compares text without case", async () => {
+		const loose = await DuckDBInstance.create(":memory:", { default_collation: "nocase" });
+		try {
+			const setup = await loose.connect();
+			try {
+				await setup.run('CREATE TABLE "Accounts" (id INTEGER PRIMARY KEY, "Café" VARCHAR)');
+			} finally {
+				setup.closeSync();
+			}
+			const source = duckdbConnection(loose);
+			const exact = { schema: "main", name: "Accounts" };
+			const other = { schema: "main", name: "accounts" };
+			const whole = await source.introspect();
+			expect(await source.introspectTables([other])).toEqual({ defaultSchema: "main", tables: [] });
+			expect(await source.introspectTables([{ schema: "MAIN", name: "Accounts" }])).toEqual({
+				defaultSchema: "main",
+				tables: [],
+			});
+			expect(await source.introspectTables([exact, other])).toEqual(whole);
+			expect(whole.tables.map((t) => [t.name, t.columns.length, t.keys.length])).toEqual([
+				["Accounts", 2, 1],
+			]);
+		} finally {
+			loose.closeSync();
+		}
+	});
+
 	it("opens no connection when asked for no table that could be there", async () => {
 		const before = opened.connections;
 		expect(await connection.introspectTables([])).toEqual({ defaultSchema: "main", tables: [] });
