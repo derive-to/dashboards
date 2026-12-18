@@ -1,5 +1,0 @@
----
-"derive-dashboards": minor
----
-
-A connection reads the tables it is asked for. `connection.introspectTables([{ schema, name }])` answers for those tables and no others, each exactly as `introspect()` gives it, and both built-in connections read only those tables' rows of the catalog, so a host with a very large database can read the few tables it wants. It is an optional method of `IntrospectingConnection`, so a connection written without it does not claim it, and `postgresConnection`, `nodePostgres` and `duckdbConnection` now return a `TableIntrospectingConnection`, which has it. On Postgres a foreign key now names the schema it points into (`references.schema`), a table's keys, foreign keys and checks come in one fixed order, and two tables whose schema and name join to the same dotted text (`ops."eu.runs"` and `"ops.eu".runs`) no longer get each other's columns, keys and checks. `init` no longer proposes a join for a foreign key that points into another schema's table of the same name, and where schemas share a table name the source it proposes says the schema it reads, with a note that names the choice.
