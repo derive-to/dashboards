@@ -51,6 +51,13 @@ afterAll(() => {
 const named = (schema: string, name: string) => (t: { schema?: string; name: string }) =>
 	t.schema === schema && t.name === name;
 
+/** A list with a hole before its one table, as a caller without types can make. */
+function holed(table: unknown): unknown[] {
+	const list: unknown[] = [];
+	list[1] = table;
+	return list;
+}
+
 describe("introspectTables on DuckDB", () => {
 	// The law: reading some tables answers what reading all of them answers for those tables.
 	it("answers for the tables asked what introspect answers for them", async () => {
@@ -79,13 +86,15 @@ describe("introspectTables on DuckDB", () => {
 		expect(tables.map((t) => [t.schema, t.name, t.kind])).toEqual([["main", "recent", "view"]]);
 	});
 
-	it("fetches the asked tables' rows of the catalog only", async () => {
+	it("fetches the asked tables' rows of the catalog only, asked for as one value", async () => {
 		const client = await db.connect();
 		const fetched: number[] = [];
+		const bound: number[] = [];
 		const session = {
 			run: async (statement: Sql) => {
 				const out = await query(client, statement);
 				fetched.push(out.rows.length);
+				bound.push(statement.params.length);
 				return out;
 			},
 		};
@@ -94,6 +103,14 @@ describe("introspectTables on DuckDB", () => {
 			expect(tables.map((t) => t.name)).toEqual(["recent"]);
 			// The view, its one column, and no constraint: two rows, of a catalog of six tables.
 			expect(fetched).toEqual([1, 1, 0]);
+			// One value however many tables are asked for, so the statement does not grow with them.
+			fetched.length = 0;
+			bound.length = 0;
+			const three = [RECENT, { schema: "main", name: "users" }, { schema: "main", name: ODD }];
+			await catalog(session, "main", three);
+			expect(bound).toEqual([1, 1, 1]);
+			// Three tables, and their four columns.
+			expect(fetched.slice(0, 2)).toEqual([3, 4]);
 		} finally {
 			client.closeSync();
 		}
@@ -113,6 +130,7 @@ describe("introspectTables on DuckDB", () => {
 		["one table and not a list", RECENT],
 		["a name and not a table", ["recent"]],
 		["a table with no schema", [{ name: "recent" }]],
+		["a list with a hole in it", holed(RECENT)],
 		["nothing", undefined],
 		["null", null],
 	])("refuses %s, saying what to pass, and opens no connection", async (_case, tables) => {

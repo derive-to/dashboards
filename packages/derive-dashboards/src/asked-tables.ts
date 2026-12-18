@@ -3,6 +3,7 @@ import { type DbTableName, StartError } from "@derive-to/dashboards-core";
 /** Text no table's name holds, and a database refuses as a value: a NUL, or half of a surrogate pair. */
 const UNNAMEABLE = /[\0\p{Surrogate}]/u;
 
+const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
 const isName = (value: unknown): value is DbTableName =>
 	typeof value === "object" &&
 	value !== null &&
@@ -17,7 +18,9 @@ const isName = (value: unknown): value is DbTableName =>
  * told what to pass and a driver never meets it.
  */
 export function askedTables(tables: unknown): DbTableName[] {
-	if (!Array.isArray(tables) || !tables.every((t): t is DbTableName => isName(t)))
+	// Copied, so a hole in a sparse list is seen as the missing table it is.
+	const list = isList(tables) ? [...tables] : undefined;
+	if (list === undefined || !list.every((t): t is DbTableName => isName(t)))
 		throw new StartError("OPTIONS_INVALID", [
 			{
 				path: ["tables"],
@@ -25,7 +28,7 @@ export function askedTables(tables: unknown): DbTableName[] {
 			},
 		]);
 	const once = new Map<string, DbTableName>();
-	for (const { schema, name } of tables)
+	for (const { schema, name } of list)
 		if (!UNNAMEABLE.test(schema) && !UNNAMEABLE.test(name))
 			once.set(JSON.stringify([schema, name]), { schema, name });
 	return [...once.values()];

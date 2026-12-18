@@ -44,6 +44,13 @@ afterAll(() => db.close());
 const named = (schema: string, name: string) => (t: { schema?: string; name: string }) =>
 	t.schema === schema && t.name === name;
 
+/** A list with a hole before its one table, as a caller without types can make. */
+function holed(table: unknown): unknown[] {
+	const list: unknown[] = [];
+	list[1] = table;
+	return list;
+}
+
 describe("introspect on Postgres", () => {
 	it("gives each table its own parts when two schema and table names join to the same text", async () => {
 		const { tables } = await source.introspect();
@@ -135,6 +142,7 @@ describe("introspectTables on Postgres", () => {
 		["a name and not a table", ["orders"]],
 		["a table with no schema", [{ name: "orders" }]],
 		["a name that is not text", [{ schema: "public", name: 7 }]],
+		["a list with a hole in it", holed(ORDERS)],
 		["nothing", undefined],
 		["null", null],
 	])("refuses %s, saying what to pass, and sends nothing", async (_case, tables) => {

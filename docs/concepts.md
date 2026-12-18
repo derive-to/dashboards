@@ -884,8 +884,9 @@ endpoint without it does not compile. Two plugins with the same id do not compil
   ```
 
   `introspectTables` answers for the tables named and no others, each as `introspect` gives
-  it. One that is not there is left out. It reads only those tables' rows of the catalog, so a
-  host with a very large database reads the tables it wants. A foreign key gives the schema it
+  it. Names are matched exactly, so pass each as `introspect` gives it; one that is not there
+  is left out. It reads only those tables' rows of the catalog, so a host with a very large
+  database reads the tables it wants. A foreign key gives the schema it
   points into where the database says it (`references.schema`; Postgres does), since two
   schemas may hold one name. A connection you write yourself may leave `introspectTables` out:
   its type is then without it, and `introspect` reads every table.

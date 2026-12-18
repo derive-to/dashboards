@@ -62,13 +62,21 @@ FROM duckdb_constraints()${asked("table_name")} WHERE database_name=current_data
 /** Every table: nothing joined, nothing bound. */
 const EVERY = { asked: () => "", params: [] };
 
-/** The tables asked for as bound pairs, so their names are values and never part of the statement. */
+const hex = (text: string) =>
+	Array.from(new TextEncoder().encode(text), (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+/**
+ * The tables asked for as one bound value, so their names are a value and never part of the
+ * statement, and the statement is the same for one table as for thousands. Each pair is sent as
+ * `hex(schema):hex(name)`, the pairs joined by commas: hex, so no name can hold a separator.
+ */
 function only(tables: readonly DbTableName[]) {
-	const pairs = tables.map((_table, i) => `($${2 * i + 1}, $${2 * i + 2})`).join(", ");
+	const pairs = `SELECT decode(unhex(split_part(pair, ':', 1))) AS s, decode(unhex(split_part(pair, ':', 2))) AS n
+FROM (SELECT unnest(string_split($1, ',')) AS pair)`;
 	return {
 		asked: (named: string) =>
-			` JOIN (VALUES ${pairs}) AS asked(s, n) ON asked.s = schema_name AND asked.n = ${named}`,
-		params: tables.flatMap((t) => [t.schema, t.name]),
+			` JOIN (${pairs}) AS asked ON asked.s = schema_name AND asked.n = ${named}`,
+		params: [tables.map((t) => `${hex(t.schema)}:${hex(t.name)}`).join(",")],
 	};
 }
 type Rows = readonly (readonly unknown[])[];
