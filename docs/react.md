@@ -2949,6 +2949,10 @@ schema's input types `client.withContext`, `dashboards.api.*({ context })` and
 
 ## Your own view
 
+For a custom component, first decide whether the app or a saved dashboard supplies the
+filters. The [Cutback example](proposals/cutback-reads.md) runs both paths with the public
+client. The [design proposal](proposals/custom-analytics.md) discusses when to use each.
+
 `<Dashboard>` is made of hooks a view of your own can use as they are:
 
 | Hook | Gives |
