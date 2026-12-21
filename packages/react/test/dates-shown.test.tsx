@@ -49,25 +49,25 @@ const both = (range: readonly [string, string]) =>
 describe("the dates a dashboard says it is showing", () => {
 	it("are the dates most of its tiles cover", () => {
 		expect(
-			datesShown({ results: both(AUGUST), pending: new Set(), notUpdated: NONE }, format),
+			datesShown({ results: both(AUGUST), waiting: new Set(), notUpdated: NONE }, format),
 		).toBe("Aug 23 to Nov 20");
 	});
 
 	it("are not known while its tiles wait for the answers to a new pick: not the dates of the pick before", () => {
-		const waiting = { results: both(AUGUST), pending: new Set(["a", "b"]), notUpdated: NONE };
+		const waiting = { results: both(AUGUST), waiting: new Set(["a", "b"]), notUpdated: NONE };
 		expect(datesShown(waiting, format)).toBeNull();
 	});
 
 	it("are not known before any tile has answered: not that the tiles share none", () => {
 		expect(
-			datesShown({ results: new Map(), pending: new Set(["a", "b"]), notUpdated: NONE }, format),
+			datesShown({ results: new Map(), waiting: new Set(["a", "b"]), notUpdated: NONE }, format),
 		).toBeNull();
 	});
 
 	it("are not known while the tiles still waiting could outvote the ones that have answered", () => {
 		// One of five has answered: the other four may read other dates, or every date.
 		const one = new Map([["a", answered("a", ...OCTOBER)]]);
-		const early = { results: one, pending: new Set(["b", "c", "d", "e"]), notUpdated: NONE };
+		const early = { results: one, waiting: new Set(["b", "c", "d", "e"]), notUpdated: NONE };
 		expect(datesShown(early, format)).toBeNull();
 	});
 
@@ -78,7 +78,7 @@ describe("the dates a dashboard says it is showing", () => {
 			["c", answered("c", ...OCTOBER)],
 		]);
 		expect(
-			datesShown({ results: most, pending: new Set(["d", "e"]), notUpdated: NONE }, format),
+			datesShown({ results: most, waiting: new Set(["d", "e"]), notUpdated: NONE }, format),
 		).toBe("Oct 22 to Nov 20");
 	});
 
@@ -92,9 +92,9 @@ describe("the dates a dashboard says it is showing", () => {
 		]);
 		expect(sharedSpan(lifetime)).toBe(EVERY_DATE);
 		expect(
-			sharedWidget({ results: lifetime, pending: new Set(), notUpdated: NONE }),
+			sharedWidget({ results: lifetime, waiting: new Set(), notUpdated: NONE }),
 		).toBeUndefined();
-		expect(datesShown({ results: lifetime, pending: new Set(), notUpdated: NONE }, format)).toBe(
+		expect(datesShown({ results: lifetime, waiting: new Set(), notUpdated: NONE }, format)).toBe(
 			"All time",
 		);
 	});
@@ -106,7 +106,7 @@ describe("the dates a dashboard says it is showing", () => {
 		]);
 		expect(sharedSpan(half)).toBeUndefined();
 		expect(
-			datesShown({ results: half, pending: new Set(), notUpdated: NONE }, format),
+			datesShown({ results: half, waiting: new Set(), notUpdated: NONE }, format),
 		).toBeUndefined();
 	});
 
@@ -116,7 +116,7 @@ describe("the dates a dashboard says it is showing", () => {
 			["b", answered("b", ...OCTOBER)],
 		]);
 		expect(
-			datesShown({ results: apart, pending: new Set(), notUpdated: NONE }, format),
+			datesShown({ results: apart, waiting: new Set(), notUpdated: NONE }, format),
 		).toBeUndefined();
 	});
 });
@@ -166,7 +166,7 @@ describe("the dates of tiles whose answer to a new pick did not come", () => {
 	it("are not said for the pick when no tile is up to date, and each tile then says its own", () => {
 		const results = both(AUGUST);
 		const notUpdated = stale("a", "b");
-		expect(datesShown({ results, pending: new Set(), notUpdated }, format)).toBeNull();
+		expect(datesShown({ results, waiting: new Set(), notUpdated }, format)).toBeNull();
 		expect(gridSpan(results, { notUpdated, said: false })).toBeUndefined();
 	});
 
@@ -182,7 +182,7 @@ describe("the dates of tiles whose answer to a new pick did not come", () => {
 			["c", answered("c", ...OCTOBER)],
 		]);
 		const notUpdated = stale("b", "c");
-		expect(datesShown({ results, pending: new Set(), notUpdated }, format)).toBe(
+		expect(datesShown({ results, waiting: new Set(), notUpdated }, format)).toBe(
 			"Aug 23 to Nov 20",
 		);
 		expect(gridSpan(results, { notUpdated, said: true })).toBe(AUGUST_KEY);

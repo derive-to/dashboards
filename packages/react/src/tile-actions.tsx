@@ -82,16 +82,16 @@ function More({ widget, actions }: { widget: Widget; actions: readonly TileActio
 
 /**
  * A tile's actions as its buttons, each one of the tile's roving stops. Two or more have a menu
- * beside them, which takes their place where the tile is narrow (`folds`: not where a host draws
- * a menu of its own, which is handed the same actions).
+ * beside them, which takes their place where the tile is narrow; one alone stays. Where a host
+ * draws a menu of its own (`hosted`), handed the same actions, that one takes their place.
  */
 export function TileActions(props: {
 	widget: Widget;
 	actions: readonly TileAction[];
-	folds: boolean;
+	hosted: boolean;
 }) {
 	const { widget, actions } = props;
-	const folds = props.folds && actions.length > 1;
+	const folds = props.hosted || actions.length > 1;
 	return (
 		<>
 			{actions.map((action) => (
@@ -109,7 +109,7 @@ export function TileActions(props: {
 					{action.label}
 				</button>
 			))}
-			{folds ? <More widget={widget} actions={actions} /> : null}
+			{folds && !props.hosted ? <More widget={widget} actions={actions} /> : null}
 		</>
 	);
 }

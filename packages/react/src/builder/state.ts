@@ -232,11 +232,6 @@ function stale(query: StoredQuery, time: Time): NonNullable<StoredQuery["calc"]>
 }
 
 /**
- * Changes the time part: its field, grain, range or comparison. A change or difference reads
- * the whole range against the previous one; a grain or a dropped comparison removes it, and
- * the state says which, so the builder can say so in one line instead of failing.
- */
-/**
  * Picks the kind (`setKind`). A kind with no time axis (a scatter, parts, a funnel) picked for a
  * widget drawn over time reads its whole period at once, as a line picked for a lone value is
  * given its dates: the preview draws the kind picked, never the chart it would fall back to.
@@ -247,6 +242,23 @@ export function pickKind(meta: Meta, state: BuilderState, kind: string): Builder
 	return setTime(meta, next, { grain: "total" });
 }
 
+/**
+ * A query with its new time. A lone group that a new grain makes the chart's series, still at a
+ * group's first cut, takes a split's.
+ */
+function withTime(query: StoredQuery, time: Time): StoredQuery {
+	const [only, ...more] = query.dimensions ?? [];
+	const splits = query.time?.grain === undefined && time.grain !== undefined;
+	return splits && more.length === 0 && only?.limit === GROUP_LIMIT
+		? { ...query, time, dimensions: [{ ...only, limit: SPLIT_LIMIT }] }
+		: { ...query, time };
+}
+
+/**
+ * Changes the time part: its field, grain, range or comparison. A change or difference reads
+ * the whole range against the previous one; a grain or a dropped comparison removes it, and
+ * the state says which, so the builder can say so in one line instead of failing.
+ */
 export function setTime(meta: Meta, state: BuilderState, change: TimeChange): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
@@ -257,7 +269,8 @@ export function setTime(meta: Meta, state: BuilderState, change: TimeChange): Bu
 	if (time === undefined) return state;
 	const gone = stale(query, time);
 	const calc = (query.calc ?? []).filter((c) => !gone.includes(c));
-	const next = drawnCompared(meta, withQuery(meta, state, { ...query, time, calc }), change);
+	const asked = { ...withTime(query, time), calc };
+	const next = drawnCompared(meta, withQuery(meta, state, asked), change);
 	return gone.length === 0 ? next : { ...next, removed: gone.map((c) => c.label ?? c.id) };
 }
 

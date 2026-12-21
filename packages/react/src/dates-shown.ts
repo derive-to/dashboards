@@ -47,12 +47,13 @@ export function sharedSpan(results: Results, waiting = 0): string | undefined {
 }
 
 /**
- * A dashboard's tiles: their answers, the tiles still waiting for the answer to the picks as they
- * are, and those that show an earlier one because that answer did not come.
+ * A dashboard's tiles: their answers, the tiles still waiting for an answer to the picks as they
+ * are (one that shows a remembered answer to them has its dates to say), and those that show an
+ * earlier one because that answer did not come.
  */
 type Tiles = {
 	results: Results;
-	pending: ReadonlySet<string>;
+	waiting: ReadonlySet<string>;
 	notUpdated: ReadonlyMap<string, Stale>;
 };
 
@@ -86,11 +87,11 @@ function sharedAnswer(results: Results, waiting = 0) {
  * say is still waiting, or shows an answer to the picks before: its dates are not these picks'.
  */
 function sayingOf(tiles: Tiles) {
-	const unknown = (widget: string) => tiles.pending.has(widget) || tiles.notUpdated.has(widget);
+	const unknown = (widget: string) => tiles.waiting.has(widget) || tiles.notUpdated.has(widget);
 	const answered = new Map([...tiles.results].filter(([widget]) => !unknown(widget)));
-	const one = sharedAnswer(answered, tiles.pending.size);
+	const one = sharedAnswer(answered, tiles.waiting.size);
 	if (one !== undefined) return one;
-	return tiles.pending.size > 0 || (tiles.notUpdated.size > 0 && answered.size === 0)
+	return tiles.waiting.size > 0 || (tiles.notUpdated.size > 0 && answered.size === 0)
 		? null
 		: undefined;
 }

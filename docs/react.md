@@ -1245,7 +1245,7 @@ props) is drawn beside the tile's title, and `ValueIcon` (`{ dimension, value }`
 dimension's value in a table's rows and a drill's records (a logo, an avatar); either draws nothing
 where it returns null. `RecordValue` (`{ member, value, text }`) draws one field of a listed record
 in place of the kit's words for it. `RecordTools` (`{ view, complete, fields, showFields, children }`)
-is drawn over a drill's records, for a host's own search, sort, columns or file: `view.items` are the
+is drawn wherever the kit lists records, over a drill's and in a tile that lists its own, for a host's own search, sort, columns or file: `view.items` are the
 records read so far, `complete` says they are all there are, and `children(view, changed)` draws what
 the tools leave of them, with `changed` true where some are left out. Draw `children` always and in
 one place, so the list keeps its page and focus as more is read. `FilterBar` replaces the whole filter bar (see [Filters](filters.md)).

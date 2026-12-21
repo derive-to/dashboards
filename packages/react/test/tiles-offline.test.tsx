@@ -1,5 +1,5 @@
 import type { TilesRequest, ViewState } from "@derive-to/dashboards-core";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Dashboard, DashboardsError, DashboardsProvider, ENGLISH } from "../src/index";
 import { fakeClient } from "./fake";
@@ -165,12 +165,14 @@ describe("tiles whose answer to a new pick did not arrive", () => {
 			// It is not the viewer's session: nothing says to sign in.
 			expect(screen.queryAllByText(ENGLISH.tileNotUpdated)).toEqual([]);
 			fail(false);
-			act(() => {
-				globalThis.dispatchEvent(new Event("online"));
-			});
+			const again = said.nextElementSibling as HTMLElement;
+			again.focus();
+			fireEvent.click(again);
 			await vi.waitFor(() => {
 				expect(screen.queryAllByText(ENGLISH.tileNotUpdatedYet)).toEqual([]);
 			});
+			// The button is gone, and its focus is on the line it was in, not lost to the page.
+			expect(document.activeElement).toBe(said.parentElement);
 			// The region stays, empty, for the next time.
 			expect(said.isConnected).toBe(true);
 			expect(said.textContent).toBe("");

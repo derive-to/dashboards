@@ -286,8 +286,10 @@
 			background: linear-gradient(to left, transparent, var(--dd-surface) 20px);
 		}
 		/* Keyboard focus shows them; focus a click or a closing panel hands back does not, so a
-		   title is not left covered once the pointer is gone. */
-		.dd-dashboard .dd-tile:not(:hover):not(:has(:focus-visible)) .dd-tile-actions {
+		   title is not left covered once the pointer is gone. An open menu keeps its button. */
+		.dd-dashboard
+			.dd-tile:not(:hover):not(:has(:focus-visible, .dd-tile-actions [aria-expanded="true"]))
+			.dd-tile-actions {
 			opacity: 0;
 		}
 		/* A narrow tile's title has no room to fade under them: they keep a line of their own
@@ -835,8 +837,6 @@
 		container: dd-tile-head / inline-size;
 	}
 	@container dd-tile-head (max-width: 260px) {
-		.dd-tile-open-rows,
-		.dd-tile-explore,
 		.dd-tile-rows[data-folds] {
 			display: none;
 		}

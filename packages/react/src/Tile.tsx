@@ -368,7 +368,7 @@ function TileHeader(
 				) : null}
 				{TileMark ? <TileMark widgetId={props.widgetId} widget={widget} /> : null}
 				<span className="dd-tile-actions" data-roving-actions="">
-					<TileActions widget={widget} actions={props.actionList} folds={TileMenu === undefined} />
+					<TileActions widget={widget} actions={props.actionList} hosted={TileMenu !== undefined} />
 					{props.actions}
 					{TileMenu ? (
 						<TileMenu

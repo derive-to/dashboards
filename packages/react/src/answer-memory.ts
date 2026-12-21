@@ -16,7 +16,10 @@ const keeps = (result: TileResult) => !("error" in result) && result.unreadable 
 /** What a tile store reads and writes of the provider's memory. */
 export type AnswerMemory = {
 	get: (key: string) => TileResult | undefined;
-	/** Holds a key's newest answer; one that may not be shown again takes the held one away. */
+	/**
+	 * Holds a key's newest answer. One that may not be shown again takes away every answer held
+	 * for its widget: a viewer refused under one filter is not shown what another once gave.
+	 */
 	put: (key: string, result: TileResult) => void;
 	/** Forgets everything: the viewer was turned away, or a dashboard was refused. */
 	clear: () => void;
@@ -36,7 +39,10 @@ export function createAnswerMemory(most = MOST): AnswerMemory {
 		put: (key, result) => {
 			// Taken out first, so a key put again is the newest.
 			drop(key);
-			if (!keeps(result)) return;
+			if (!keeps(result)) {
+				for (const [other, { widgetId }] of held) if (widgetId === result.widgetId) drop(other);
+				return;
+			}
 			held.set(key, result);
 			rows += rowsOf(result);
 			for (const oldest of held.keys()) {

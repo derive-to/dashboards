@@ -30,9 +30,9 @@ const isAction = (item: HTMLElement) => item.closest(ACTIONS) !== null;
 
 /**
  * Whether a mark is on screen to be reached: a button a narrow tile folds away is not, and one
- * only faded until a pointer comes is.
+ * only faded until a pointer comes is. A browser that cannot say (Safari before 17.4) has them all.
  */
-const isShown = (item: HTMLElement) => item.checkVisibility();
+const isShown = (item: HTMLElement) => ("checkVisibility" in item ? item.checkVisibility() : true);
 
 /** The marks of a group in reading order, then its own buttons: not those hidden, nor those of a group inside it. */
 function itemsOf(root: HTMLElement): HTMLElement[] {

@@ -99,7 +99,8 @@ function servedFor(
 
 /**
  * Each widget's answer to show, which are still on their way (and of those, which a stream asks
- * for now: only they show they are at work), and which are not updated.
+ * for now: only they show they are at work), which of them have nothing for these picks to show
+ * meanwhile (`waiting`), and which are not updated.
  */
 function collect(
 	keys: ReadonlyMap<string, string>,
@@ -110,6 +111,7 @@ function collect(
 	const results = new Map<string, TileResult>();
 	const pending = new Set<string>();
 	const asked = new Set<string>();
+	const waiting = new Set<string>();
 	const notUpdated = new Map<string, Stale>();
 	let updating = false;
 	for (const [widgetId, key] of keys) {
@@ -117,13 +119,14 @@ function collect(
 		if (shown !== undefined) results.set(widgetId, shown);
 		if (!store.answered(key)) {
 			pending.add(widgetId);
+			if (!store.isOwn(key)) waiting.add(widgetId);
 			if (asking(key)) asked.add(widgetId);
 			if (shown !== undefined && !("error" in shown)) updating = true;
 		}
 		const stale = store.stale(widgetId, key);
 		if (stale !== undefined) notUpdated.set(widgetId, stale);
 	}
-	return { results, pending, asked, notUpdated, updating };
+	return { results, pending, asked, waiting, notUpdated, updating };
 }
 
 /**
@@ -296,7 +299,7 @@ export function useTiles(
 		if (!held.current) again();
 	});
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a frame commit advances the store revision.
-	const { results, pending, asked, notUpdated, updating } = useMemo(
+	const { results, pending, asked, waiting, notUpdated, updating } = useMemo(
 		() => collect(keys, store, sourceText, queue.asking),
 		[keys, store, revision, sourceText, queue],
 	);
@@ -314,6 +317,7 @@ export function useTiles(
 		results,
 		pending,
 		asked,
+		waiting,
 		updating: refreshing,
 		notUpdated: sameNotUpdated,
 		noneUpdated: sameNotUpdated.size > 0 && sameNotUpdated.size === results.size,

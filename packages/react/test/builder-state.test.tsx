@@ -91,6 +91,10 @@ describe("the builder's state", () => {
 		]);
 		const overTime = b.setTime(META, start(), { grain: "week" });
 		expect(limits(b.addGroup(META, overTime, "task.status"))).toEqual([[6, true]]);
+		// Grouped first, then drawn over time: the same chart, the same cut, unless one was picked.
+		expect(limits(b.setTime(META, grouped, { grain: "week" }))).toEqual([[6, true]]);
+		const picked = b.cutGroup(META, grouped, "status", { limit: 20 });
+		expect(limits(b.setTime(META, picked, { grain: "week" }))).toEqual([[20, true]]);
 	});
 
 	it("removes what read a measure when the measure goes, and a new source starts over", () => {

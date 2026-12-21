@@ -64,7 +64,7 @@ type Value = {
 	/** Who answers and for whom: the viewer's key and the client, so no cache serves another viewer. */
 	cacheScope: string;
 	/** The answers lately drawn in that scope, so a dashboard opened again shows them while it asks again. */
-	memory: AnswerMemory;
+	memory: AnswerMemory | undefined;
 	/** Tile answers already read, by dashboard id: drawn at once, and not asked for again. */
 	served?: ServedTiles;
 	/** The dashboard read with the initial tile answers, when the host supplied it. */
@@ -286,8 +286,10 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 	const notes = props.notes === true;
 	const local = props.local === true ? {} : props.local === false ? undefined : props.local;
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
+	// Without a viewer's key nobody can say who comes back to a dashboard: it remembers nothing.
+	const named = viewerKey !== undefined;
 	// biome-ignore lint/correctness/useExhaustiveDependencies: another viewer or client starts an empty memory.
-	const memory = useMemo(() => createAnswerMemory(), [cacheScope]);
+	const memory = useMemo(() => (named ? createAnswerMemory() : undefined), [named, cacheScope]);
 	const bound = useBoundClient(client, props.context);
 	const contextKey = bound.contextKey ?? "absent";
 	// Preloaded props belong to the viewer, client and context that hydrated this provider.
