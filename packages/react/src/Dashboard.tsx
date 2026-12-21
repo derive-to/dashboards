@@ -16,7 +16,7 @@ import { TileRequestStatus } from "./TileRequestStatus";
 import { DashboardLoading, Refused } from "./TileState";
 import { useBoard } from "./useBoard";
 import type { DashboardEvents } from "./useDashboard";
-import { NotUpdatedContext } from "./useTiles";
+import { NoneUpdatedContext, NotUpdatedContext } from "./useTiles";
 
 /**
  * A dashboard by id: its title, filter bar and tiles on a 12-column grid. Picks change the
@@ -176,18 +176,20 @@ function Board(props: DashboardProps) {
 					<div className="dd-board" ref={root} aria-busy={board.shell}>
 						<Bars board={board} props={props} />
 						<NotUpdatedContext.Provider value={board.tiles.notUpdated}>
-							<SavedHeightsContext.Provider value={props.tileHeight === "saved"}>
-								<ExploreProvider value={explore}>
-									<Canvas
-										board={board}
-										shown={{ ...shown, tab }}
-										fresh={fresh}
-										onCreated={setFresh}
-										onBuild={setBuilding}
-										dashboard={props}
-									/>
-								</ExploreProvider>
-							</SavedHeightsContext.Provider>
+							<NoneUpdatedContext.Provider value={board.tiles.noneUpdated}>
+								<SavedHeightsContext.Provider value={props.tileHeight === "saved"}>
+									<ExploreProvider value={explore}>
+										<Canvas
+											board={board}
+											shown={{ ...shown, tab }}
+											fresh={fresh}
+											onCreated={setFresh}
+											onBuild={setBuilding}
+											dashboard={props}
+										/>
+									</ExploreProvider>
+								</SavedHeightsContext.Provider>
+							</NoneUpdatedContext.Provider>
 						</NotUpdatedContext.Provider>
 						<TileRequestStatus
 							stale={board.tiles.notUpdated}

@@ -5,7 +5,7 @@ import { type EndLabel, endLabels, endRoom } from "../marks/end-labels";
 import { cappedLegend, firstLegend, type Legend, underHeader } from "../marks/legend";
 import { MORE_ROOM } from "../marks/more";
 import type { SceneNode } from "../scene/types";
-import { paintAt } from "../theme";
+import { paintAt, repeatsOf } from "../theme";
 import { awayFromEnds, fitted, namedOf, type Painted, type TimePlan } from "./time-plan";
 import { END_ROOM, type TimePlot, timePlot } from "./time-plot";
 import { lastSaid } from "./time-stops";
@@ -50,6 +50,9 @@ function legendOf(plan: TimePlan, env: Env, rows: number): Legend | undefined {
 	if (plan.naming !== "legend") return undefined;
 	// A stack is named from its top down, as it reads.
 	const named = plan.stacked === true ? namedOf(plan).toReversed() : namedOf(plan);
+	// As the marks decide it, in the series' order: a stack's legend is read from the top down,
+	// and one that names the largest is in theirs.
+	const repeats = repeatsOf(plan.table.series.map((_one, i) => paintAt(plan.paints, i)));
 	const items = named.flatMap((i) => {
 		const series = plan.table.series[i];
 		if (series === undefined) return [];
@@ -58,6 +61,7 @@ function legendOf(plan: TimePlan, env: Env, rows: number): Legend | undefined {
 				key: series.key,
 				label: series.label,
 				color: paintAt(plan.paints, i),
+				repeats: repeats[i] === true,
 				...(plan.swatch === undefined ? {} : { shape: plan.swatch }),
 				total: totalOf(series.values),
 			},

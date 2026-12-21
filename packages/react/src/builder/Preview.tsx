@@ -1,9 +1,10 @@
 import type { TileAnswer, Widget } from "@derive-to/dashboards-core";
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import { useDashboards } from "../context";
 import { isTotal } from "../format";
 import { useDashboardMotion } from "../motion";
 import { TableTile } from "../renderers/index";
+import { SeriesSlotsContext } from "../scope";
 import { Loading, Refused, rendererOf, Unrendered } from "../TileState";
 import { TileBoundary } from "../tile-boundary";
 import { KindSketch } from "./KindSketch";
@@ -21,6 +22,8 @@ export function Body({
 	widget: Widget;
 }): ReactNode {
 	const { renderers, locale, messages } = useDashboards();
+	// The dashboard's book, so a value wears here the colour it wears on the board's tiles.
+	const slots = useContext(SeriesSlotsContext);
 	const { error } = b.preview;
 	if (error !== undefined) return <Refused message={error} />;
 	if (tile === undefined) return <Loading />;
@@ -34,6 +37,7 @@ export function Body({
 			widget={widget}
 			messages={messages}
 			timeZone={tile.receipt.calendar.timezone}
+			{...(slots === undefined ? {} : { slots })}
 			{...(locale === undefined ? {} : { locale })}
 		/>
 	);

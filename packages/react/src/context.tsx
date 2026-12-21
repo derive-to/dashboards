@@ -1,4 +1,11 @@
-import { type Author, admitJson, type TileResult, type Widget } from "@derive-to/dashboards-core";
+import {
+	type Author,
+	admitJson,
+	type Cell,
+	type DrillItemsView,
+	type TileResult,
+	type Widget,
+} from "@derive-to/dashboards-core";
 import {
 	type ComponentType,
 	createContext,
@@ -9,8 +16,10 @@ import {
 	useState,
 } from "react";
 import { SWRConfig, unstable_serialize } from "swr";
+import { type AnswerMemory, createAnswerMemory } from "./answer-memory";
 import { contextKeyFor, type DashboardsClient } from "./client";
 import { FilterBar, type FilterBarOptions, type FilterBarProps } from "./FilterBar";
+import { modeOf } from "./local-mode";
 import type { LocalOptions } from "./local-tiles";
 import { ENGLISH, type Messages } from "./messages";
 import { type DashboardMotion, MotionContext, useMotionSettings } from "./motion";
@@ -22,6 +31,7 @@ import type {
 	TextareaProps,
 } from "./primitives";
 import { BUILTIN_RENDERERS, type TileRenderer } from "./renderers/index";
+import type { TileAction } from "./tile-actions";
 import type { TileError } from "./tile-boundary";
 
 /** The props every link the library draws passes: a router's link component takes them. */
@@ -54,6 +64,8 @@ type Value = {
 	authorName?: (author: Author) => string | undefined;
 	/** Who answers and for whom: the viewer's key and the client, so no cache serves another viewer. */
 	cacheScope: string;
+	/** The answers lately drawn in that scope, so a dashboard opened again shows them while it asks again. */
+	memory: AnswerMemory | undefined;
 	/** Tile answers already read, by dashboard id: drawn at once, and not asked for again. */
 	served?: ServedTiles;
 	/** The dashboard read with the initial tile answers, when the host supplied it. */
@@ -191,11 +203,42 @@ function useBoundClient(client: DashboardsClient, context: unknown): DashboardsC
 	);
 }
 
-/** What a host's tile menu is drawn for: the tile's widget and its id on the dashboard. */
-export type TileMenuProps = { widgetId: string; widget: Widget };
+/** What a host's tile mark is drawn for: the tile's widget and its id on the dashboard. */
+export type TileMarkProps = { widgetId: string; widget: Widget };
+
+/** What a host's tile menu is drawn for: the tile, and its rows to save another way. */
+export type TileMenuProps = TileMarkProps & {
+	/** The headings and rows its CSV holds; absent where it has none to save. */
+	exportRows?: () => string[][];
+};
+
+/** What a host's `TileActionsMenu` is given: a tile menu's props and the tile's own actions. */
+export type TileActionsMenuProps = TileMenuProps & {
+	/** The tile's own actions as they stand (Rows, CSV, Explore), for the menu to list. */
+	actions: readonly TileAction[];
+};
 
 /** What a host's value icon is drawn for: a dimension's model member and one of its values. */
 export type ValueIconProps = { dimension: string; value: string };
+
+/** One field of a listed record: its member, its value, and the words the kit writes for it. */
+export type RecordValueProps = { member: string; value: Cell; text: string };
+
+/**
+ * What a host's tools beside a drill's records are given. `view` holds every record read so far,
+ * and `complete` whether those are all there are: a search or a sort is of the whole list only
+ * then. `children` draws the records the tools leave, given the view to draw (fewer `items`,
+ * another order, fewer `columns`) and whether that is fewer than were read; always draw it, in
+ * one place, so the list keeps its page and focus as more is read.
+ */
+export type RecordToolsProps = {
+	view: DrillItemsView;
+	complete: boolean;
+	/** Whether the records are drawn as the full table, and how to draw them so. */
+	fields: boolean;
+	showFields: () => void;
+	children: (view: DrillItemsView, changed: boolean) => ReactNode;
+};
 
 /**
  * The parts a host may draw itself. The filter bar defaults to the library's own, and is handed
@@ -207,9 +250,18 @@ export type ValueIconProps = { dimension: string; value: string };
 export type Components = {
 	FilterBar: ComponentType<FilterBarProps & FilterBarOptions>;
 	TileMenu?: ComponentType<TileMenuProps>;
+	/**
+	 * Drawn in place of `TileMenu`, for a menu that also lists the tile's own `actions`: a narrow
+	 * tile then folds its buttons into this one menu.
+	 */
+	TileActionsMenu?: ComponentType<TileActionsMenuProps>;
 	/** Drawn beside a framed tile's title, always shown: what scopes the tile (its own filter). */
-	TileMark?: ComponentType<TileMenuProps>;
+	TileMark?: ComponentType<TileMarkProps>;
 	ValueIcon?: ComponentType<ValueIconProps>;
+	/** A record's field in a drill's list and table, drawn in place of the kit's words (and icon) for it. */
+	RecordValue?: ComponentType<RecordValueProps>;
+	/** Drawn over a drill's records: the host's own search, sort, columns or file. */
+	RecordTools?: ComponentType<RecordToolsProps>;
 	/**
 	 * The controls the kit draws everywhere else, each the kit's own unless given: `Select` for
 	 * one value from a few as a form field (the builder's grain, comparison, sort and display
@@ -236,6 +288,13 @@ function withDefaultMessages(messages: Partial<Messages> | undefined) {
 	};
 }
 
+/** The answers lately drawn, for one named viewer; another scope starts an empty memory. */
+function useMemory(viewerKey: string | undefined, scope: string) {
+	const named = viewerKey !== undefined && viewerKey !== "";
+	// biome-ignore lint/correctness/useExhaustiveDependencies: another viewer, client or way of answering (`local`) is another scope.
+	return useMemo(() => (named ? createAnswerMemory() : undefined), [named, scope]);
+}
+
 export function DashboardsProvider(props: DashboardsProviderProps) {
 	const { client, renderers, locale, messages, viewerKey, authorName, link, components } = props;
 	const { onError } = props;
@@ -244,6 +303,8 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 	const notes = props.notes === true;
 	const local = props.local === true ? {} : props.local === false ? undefined : props.local;
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
+	// Without a viewer's key nobody can say who comes back to a dashboard: it remembers nothing.
+	const memory = useMemory(viewerKey, `${cacheScope}:${modeOf(local)}`);
 	const bound = useBoundClient(client, props.context);
 	const contextKey = bound.contextKey ?? "absent";
 	// Preloaded props belong to the viewer, client and context that hydrated this provider.
@@ -258,6 +319,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			client: bound,
 			contextKey,
 			cacheScope,
+			memory,
 			renderers: { ...BUILTIN_RENDERERS, ...renderers },
 			...(locale === undefined ? {} : { locale }),
 			messages: withDefaultMessages(messages),
@@ -275,6 +337,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			bound,
 			contextKey,
 			cacheScope,
+			memory,
 			renderers,
 			locale,
 			messages,

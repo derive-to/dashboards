@@ -1235,10 +1235,21 @@ calc is never taken for one, whatever its id. A favorite this person may not cha
 shows a plain star. Under `places`, a change too small for them still says which way it went and a
 value that is not zero never reads as zero.
 
-The provider's `components` take parts a host draws. `TileMenu` (`{ widgetId, widget }`) is
-drawn after a framed tile's own actions, and `ValueIcon` (`{ dimension, value }`) before a
-dimension's value in a table's rows (a logo, an avatar); either draws nothing where it returns
-null. `FilterBar` replaces the whole filter bar (see [Filters](filters.md)).
+The provider's `components` take parts a host draws. `TileMenu` (`{ widgetId, widget,
+exportRows? }`) is drawn after a framed tile's own actions: `exportRows()` gives the rows the CSV
+file holds, the header first, where the tile offers one. Where a tile's head is too narrow for its
+buttons they fold into one menu of the kit's (`messages.tileOptions(title)`). To have one menu
+there, give `TileActionsMenu` in place of `TileMenu`: it takes the tile's own `actions` too (Rows,
+CSV and Explore, each `{ id, label, name, disabled, run }`), and must list them, since the buttons
+of a narrow tile then fold into it. `TileMark` (the same first two
+props) is drawn beside the tile's title, and `ValueIcon` (`{ dimension, value }`) before a
+dimension's value in a table's rows and a drill's records (a logo, an avatar); either draws nothing
+where it returns null. `RecordValue` (`{ member, value, text }`) draws one field of a listed record
+in place of the kit's words for it. `RecordTools` (`{ view, complete, fields, showFields, children }`)
+is drawn wherever the kit lists records, over a drill's and in a tile that lists its own, for a host's own search, sort, columns or file: `view.items` are the
+records read so far, `complete` says they are all there are, and `children(view, changed)` draws what
+the tools leave of them, with `changed` true where some are left out. Draw `children` always and in
+one place, so the list keeps its page and focus as more is read. `FilterBar` replaces the whole filter bar (see [Filters](filters.md)).
 
 The kit's own controls can be a host's too, so the builder, the drill, notes and the filter bar
 look like the rest of the app. Each one given replaces the kit's control everywhere it appears;
@@ -1374,12 +1385,12 @@ ago it was, in the reader's language ("41 min. ago", "3 days ago"), kept up each
 the time itself as its `title`; from a week away it is the date and time as written anywhere.
 In a narrow tile a brief end (a number, "41 min. ago") keeps its place at the end of its row,
 and a long one goes under the row's words. Any widget's `display.empty`
-replaces "No data" when its answer has no rows, and a line or bar chart's `display.colors`
-(`{ Failed: "var(--red)" }`) colors a series by its label.
+replaces "No data" when its answer has no rows, and a line, bar or parts chart's `display.colors`
+(`{ Failed: "var(--red)" }`) colors a series, or a part, by its label.
 
 The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
-every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area`, `multiples` and `number`
-take `colors`; `bar` takes `against`, `goal`, `around`, `namesInside` and `shade`, `line` takes
+every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area`, `multiples`, `parts` and
+`number` take `colors`; `bar` takes `against`, `goal`, `around`, `namesInside` and `shade`, `line` takes
 `around` and `between`, `area` takes `share`, `multiples` takes `ownScales` and `columns`,
 `parts` takes `namesUnder`, `scatter` takes `fit`, `corners`, `panels`, `image`, `across` and
 `up`, `interval` takes `low`, `high`, `reference` and `intervalLabel`, and `loom` takes
@@ -1833,7 +1844,7 @@ is](#how-tall-a-tile-is)).
 
 | Kind | The question | Its query | Options | A click opens |
 | --- | --- | --- | --- | --- |
-| `parts` | What is this whole made of? | one field, one value that adds up | `namesUnder` | a part's row |
+| `parts` | What is this whole made of? | one field, one value that adds up | `namesUnder`, `colors` | a part's row |
 | `calendar` | Which days were busy? | `time.grain: "day"`, one value, no split | none | that day's row |
 | `slope` | Who moved up the order, and who down? | one field, and one value with `time.compare`, or two values in one unit | none | the row |
 | `interval` | How sure is each estimate, and is it clear of the line? | one field, an estimate, a low and a high | `low`, `high`, `reference`, `intervalLabel` | the row |
@@ -3016,6 +3027,9 @@ a `dd-*` class.
 | `--dd-font`, `--dd-font-display` | Every word and number; and, when you set the second, the face of the dashboard's name, a tile's title and a number tile's large value. |
 | `--dd-table-pad-x`, `--dd-table-pad-y` | A table cell's padding: how dense a table is. |
 | `--dd-table-font` | A table's text size (14px): a host whose own tables are smaller sets it. |
+| `--dd-table-head`, `--dd-table-head-ink`, `--dd-empty-ink` | The ground and text of a table's header row (the tile's own and `--dd-muted` when unset), in a tile and in the drill, and the ink of a cell with nothing to say. |
+| `--dd-tile-pad-x` | The room at a tile's start and end (22px), so every title starts on one edge. |
+| `--dd-number-ink`, `--dd-number-size`, `--dd-number-least`, `--dd-number-body`, `--dd-number-alone` | A number tile's figure: its colour (the tile's ink when unset), the most it grows to (38px), the least it shrinks to before it is written short (14px), and the height kept for it and the line under it (62px), or for a figure alone (42px), so its row does not move as answers arrive. |
 | `--dd-table-compact-pad-x`, `--dd-table-compact-pad-y` | A compact table's cell padding (8px, 4px): the closer rows a tile with `display.compact` asks for. |
 
 For the previous light theme, set `--dd-radius: 4px`, `--dd-accent: #1d5fd3` and `--dd-accent-soft: #e2ebff` on your dashboard container. The previous dark accent and tint were `#79a2fd` and `#1b2a4f`.
@@ -3218,9 +3232,18 @@ Sign in again to update it." (`messages.tileNotUpdated`), and no longer says
 which filters did not reach it, until the viewer comes back to the page and it is asked for
 again. A tile whose answer to a new pick did not arrive, or that the server failed, is marked
 the same way and says "Showing the last result. Trying again."
-(`messages.tileNotUpdatedYet`) until its own answer is in, and the dashboard says how many
-tiles are so once, to a screen reader (`messages.tilesNotUpdatedYet(tiles)`): it never shows the answer to the
-filters before as the answer to these. A filter's list of values that found the viewer signed out says "Sign in again to load
+(`messages.tileNotUpdatedYet`) until its own answer is in, and the dashboard says once how many
+tiles are so (`messages.tilesNotUpdatedYet(tiles)`), with "Try again" beside it. Where no tile is
+up to date, that one line is the only one seen, and each tile's note is for a screen reader. The
+dates a dashboard says are only ever those of tiles that are up to date: after a new range that did
+not arrive, each tile says the dates it does show. It never shows the answer to the
+filters before as the answer to these.
+
+A dashboard opened again under the same provider shows the answers it last drew at once, marked
+busy, while its tiles ask again. The provider keeps them for one viewer and one client
+(`viewerKey`, `client`), each under the whole question it answers, and never keeps a refusal. It
+forgets them all when a request is turned away. Keep the provider above your pages for this to
+reach from one page to the next. A filter's list of values that found the viewer signed out says "Sign in again to load
 the values." with no Retry. To send a signed-out viewer to your sign-in page yourself, give
 the client `onSignedOut`:
 

@@ -50,15 +50,17 @@ describe("a headline in a small tile", () => {
 		// Whether the whole form fits is read from the tile's width and the figures it has.
 		expect(value).toMatch(/--dd-fits: [^;]*100cqi[^;]*var\(--dd-chars/u);
 		// The room a figure needs to fit is that of a figure at the least size the value is set
-		// at: the clamp's floor times the width a figure takes for its size. Any retune keeps it.
+		// at: the clamp's floor, one token in both, times the width a figure takes for its size.
+		const least = "var(--dd-number-least, 14px)";
 		const size =
-			/font-size: clamp\((\d+(?:\.\d+)?)px,[^;]*var\(--dd-chars, \d+\) \* (\d*\.?\d+)\)/u.exec(
+			/font-size: clamp\(\s*(var\([^)]*\)),[^;]*var\(--dd-chars, \d+\) \* (\d*\.?\d+)\)/u.exec(
 				value,
 			);
-		const room = /--dd-fits: [^;]*var\(--dd-chars, \d+\) \* (\d*\.?\d+)px/u.exec(value);
-		expect(size).not.toBeNull();
-		expect(room).not.toBeNull();
-		expect(Number(room?.[1])).toBeCloseTo(Number(size?.[1]) * Number(size?.[2]), 6);
+		const room = /--dd-fits: [^;]*var\(--dd-chars, \d+\) \* (\d*\.?\d+) \* (var\([^)]*\))/u.exec(
+			value,
+		);
+		expect([size?.[1], room?.[2]]).toEqual([least, least]);
+		expect(Number(room?.[1])).toBeCloseTo(Number(size?.[2]), 6);
 		expect(theme).toMatch(/\.dd-number-whole \{[^}]*max-width: calc\(var\(--dd-fits\)/u);
 		expect(theme).toMatch(
 			/\.dd-number-compact \{[^}]*max-width: calc\(\(1px - var\(--dd-fits\)\)/u,

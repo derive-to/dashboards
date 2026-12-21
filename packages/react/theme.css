@@ -286,8 +286,10 @@
 			background: linear-gradient(to left, transparent, var(--dd-surface) 20px);
 		}
 		/* Keyboard focus shows them; focus a click or a closing panel hands back does not, so a
-		   title is not left covered once the pointer is gone. */
-		.dd-dashboard .dd-tile:not(:hover):not(:has(:focus-visible)) .dd-tile-actions {
+		   title is not left covered once the pointer is gone. An open menu keeps its button. */
+		.dd-dashboard
+			.dd-tile:not(:hover):not(:has(:focus-visible, .dd-tile-actions [aria-expanded="true"]))
+			.dd-tile-actions {
 			opacity: 0;
 		}
 		/* A narrow tile's title has no room to fade under them: they keep a line of their own
@@ -485,6 +487,10 @@
 		width: auto;
 		min-width: 180px;
 	}
+	/* A tile's menu is as wide as its few words, so it does not cover the tile. */
+	.dd-fb-pop.dd-tile-menu-pop {
+		min-width: 120px;
+	}
 	.dd-tab-menu-pop .dd-tab-item[aria-disabled="true"] {
 		color: var(--dd-muted);
 		background: none;
@@ -673,7 +679,7 @@
 		background: var(--dd-surface);
 		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-radius);
-		padding: 18px 22px 20px;
+		padding: 18px var(--dd-tile-pad-x, 22px) 20px;
 		box-shadow: var(--dd-card-shadow);
 	}
 	/*
@@ -830,14 +836,16 @@
 		gap: 4px 8px;
 		margin-bottom: 10px;
 	}
-	/* A narrow tile keeps its title readable: its marks open what is behind them, so Rows goes. */
+	/* A narrow tile keeps its title readable: its buttons fold into one, with a menu of them. */
 	.dd-dashboard .dd-tile-header {
 		container: dd-tile-head / inline-size;
 	}
 	@container dd-tile-head (max-width: 260px) {
-		.dd-tile-open-rows,
-		.dd-tile-explore {
+		.dd-tile-rows[data-folds] {
 			display: none;
+		}
+		.dd-tile-rows.dd-tile-more {
+			display: inline-block;
 		}
 	}
 	/* A line under the title says what the tile shows: muted, small, two lines at most. */
@@ -879,6 +887,9 @@
 		border-radius: var(--dd-radius-small);
 		padding: 2px 8px;
 		cursor: pointer;
+	}
+	.dd-tile-more {
+		display: none;
 	}
 	.dd-tile-rows:hover,
 	.dd-records-more:hover {
@@ -934,8 +945,16 @@
 	.dd-cell[data-kind="number"] .dd-tile {
 		justify-content: start;
 	}
+	/* Its body keeps the room of a figure and the line under it from the start: waiting, answered
+	   and answered with its change it is as tall, so nothing under its row moves as they come. One
+	   whose query holds the figure alone keeps the room of that only. A host with another figure
+	   size says its own (`--dd-number-body`, and `--dd-number-alone` for a figure alone). */
+	.dd-tile[data-kind="number"][data-alone] {
+		--dd-number-body: var(--dd-number-alone, 42px);
+	}
 	.dd-cell[data-kind="number"] .dd-tile-body {
-		flex: 0 1 auto;
+		flex: 0 0 auto;
+		min-block-size: var(--dd-number-body, 62px);
 	}
 	/* A chart fills its tile and has nothing to scroll to: its body cannot be left scrolled by a
 	   hair after a resize, with an axis cut. */
@@ -1069,6 +1088,7 @@
 			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 156px / 80% 10px no-repeat;
 	}
 	.dd-tile[data-kind="number"] .dd-tile-state[data-waiting] {
+		min-block-size: var(--dd-number-body, 62px);
 		background:
 			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 4px / min(46%, 170px) 32px no-repeat,
 			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 48px / min(72%, 250px) 10px no-repeat;
@@ -1119,14 +1139,24 @@
 		container-type: inline-size;
 	}
 	/* As large as its tile's width and its own length allow: a long amount is set smaller, down
-	   to a size still read (14px, 8.4px a figure). Past that it is written in its compact form:
+	   to a size still read (`--dd-number-least`, 14px). Past that it is written in its compact form:
 	   a number is never cut, since a cut number reads as another number. `--dd-fits` is 1px
 	   where the whole number fits and 0 where it does not. */
 	.dd-number-value {
-		--dd-fits: clamp(0px, (100cqi - var(--dd-chars, 8) * 8.4px) * 999, 1px);
+		--dd-fits: clamp(
+			0px,
+			(100cqi - var(--dd-chars, 8) * 0.6 * var(--dd-number-least, 14px)) *
+			999,
+			1px
+		);
 		white-space: nowrap;
+		color: var(--dd-number-ink, inherit);
 		font-family: var(--dd-font-display, var(--dd-font));
-		font-size: clamp(14px, min(16cqi, calc(100cqi / (var(--dd-chars, 8) * 0.6))), 38px);
+		font-size: clamp(
+			var(--dd-number-least, 14px),
+			min(16cqi, calc(100cqi / (var(--dd-chars, 8) * 0.6))),
+			var(--dd-number-size, 38px)
+		);
 		line-height: 1.1;
 		letter-spacing: -0.04em;
 		font-weight: 600;
@@ -1260,8 +1290,8 @@
 		position: sticky;
 		inset-block-start: 0;
 		z-index: 1;
-		background: var(--dd-surface);
-		color: var(--dd-muted);
+		background: var(--dd-table-head, var(--dd-surface));
+		color: var(--dd-table-head-ink, var(--dd-muted));
 		font-size: 12px;
 		font-weight: 500;
 		line-height: 1.3;
@@ -1305,7 +1335,7 @@
 	}
 	/* Nothing to say is said faintly: a column of dashes at a word's strength reads as data. */
 	.dd-table [data-empty="true"] {
-		color: color-mix(in srgb, var(--dd-muted) 50%, transparent);
+		color: var(--dd-empty-ink, color-mix(in srgb, var(--dd-muted) 50%, transparent));
 	}
 	.dd-table-text {
 		display: block;
@@ -2233,10 +2263,15 @@
 	   the surface with a hairline, so what scrolls under it never shows through; under the
 	   Share panel, which sits at the same foot on a phone. */
 	.dd-unreachable {
+		display: flex;
+		align-items: center;
+		gap: 12px;
 		position: sticky;
 		bottom: var(--dd-gap);
 		z-index: 5;
-		margin: 0;
+		inline-size: fit-content;
+		max-inline-size: 100%;
+		margin: 0 auto;
 		padding: 8px 12px;
 		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-radius);
@@ -5666,14 +5701,15 @@
 		background: var(--dd-surface);
 		border-inline-end: 1px solid var(--dd-line-soft);
 	}
-	.dd-drill .dd-records-scroll thead th:first-child {
+	.dd-drill .dd-records-scroll thead tr > th:first-child {
 		z-index: 2;
+		background: var(--dd-table-head, var(--dd-surface));
 	}
 	.dd-drill .dd-records-scroll table thead th {
 		position: sticky;
 		inset-block-start: 0;
-		background: var(--dd-surface);
-		color: var(--dd-muted);
+		background: var(--dd-table-head, var(--dd-surface));
+		color: var(--dd-table-head-ink, var(--dd-muted));
 		font: 400 13px / 1.4 var(--dd-font);
 	}
 	/* A row's name at the weight a Breakdown's row has, not a heading's. */

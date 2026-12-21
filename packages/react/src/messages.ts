@@ -173,6 +173,8 @@ export type Messages = ReviewMessages &
 		/** The filter bar's words; any subset, the rest stay English. */
 		filterBar?: Partial<FilterWords>;
 		rowsBehind: (title: string) => string;
+		/** The one button a narrow tile has for Rows, CSV and Explore, for a screen reader. */
+		tileOptions: (title: string) => string;
 		/** On a tile's button that saves its answer as a file. */
 		csv: string;
 		/** What that button does, for a screen reader: "Download Revenue by plan as CSV". */

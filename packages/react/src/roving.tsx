@@ -28,10 +28,18 @@ const LINE = `tr, ${ACTIONS}`;
 
 const isAction = (item: HTMLElement) => item.closest(ACTIONS) !== null;
 
-/** The marks of a group in reading order, then its own buttons: not those of a group inside it. */
+/**
+ * Whether a mark is there to be reached: a button a narrow tile folds away or that is off is not,
+ * and one only faded until a pointer comes is. A browser that cannot say what it shows (Safari
+ * before 17.4) has them all.
+ */
+const isShown = (item: HTMLElement) =>
+	!item.matches(":disabled") && ("checkVisibility" in item ? item.checkVisibility() : true);
+
+/** The marks of a group in reading order, then its own buttons: not those hidden, nor those of a group inside it. */
 function itemsOf(root: HTMLElement): HTMLElement[] {
 	const items = [...root.querySelectorAll<HTMLElement>(`[${ROVING}]`)].filter(
-		(item) => item.parentElement?.closest("[data-roving-group]") === root,
+		(item) => item.parentElement?.closest("[data-roving-group]") === root && isShown(item),
 	);
 	return [...items.filter((item) => !isAction(item)), ...items.filter((item) => isAction(item))];
 }
@@ -98,7 +106,7 @@ function nextItem(items: readonly HTMLElement[], from: HTMLElement, key: string)
 /**
  * A group's marks as one tab stop, as props for the element that holds them. It keeps exactly
  * one mark reachable by Tab (the one last focused, else the first), as marks come and go: a
- * sort, more rows, a new answer.
+ * sort, more rows, a new answer, a tile too narrow for its buttons.
  */
 export function useRoving<T extends HTMLElement>() {
 	const root = useRef<T>(null);
@@ -107,10 +115,13 @@ export function useRoving<T extends HTMLElement>() {
 		const group = root.current;
 		if (group === null) return;
 		const items = itemsOf(group);
-		if (active.current === null || !items.includes(active.current))
-			active.current = items[0] ?? null;
-		for (const item of items) {
-			const stop = item === active.current ? 0 : -1;
+		// Only a mark that was focused keeps the stop: a button drawn before the answer does not
+		// hold it from the answer's first mark.
+		const held = active.current;
+		const reached = held !== null && items.includes(held) ? held : items[0];
+		for (const item of group.querySelectorAll<HTMLElement>(`[${ROVING}]`)) {
+			if (item.parentElement?.closest("[data-roving-group]") !== group) continue;
+			const stop = item === reached ? 0 : -1;
 			if (item.tabIndex !== stop) item.tabIndex = stop;
 		}
 	}, []);
@@ -119,9 +130,12 @@ export function useRoving<T extends HTMLElement>() {
 		const group = root.current;
 		if (group === null) return;
 		const watch = new MutationObserver(settle);
-		watch.observe(group, { childList: true, subtree: true });
+		watch.observe(group, { childList: true, subtree: true, attributeFilter: ["disabled"] });
+		const resized = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(settle);
+		resized?.observe(group);
 		return () => {
 			watch.disconnect();
+			resized?.disconnect();
 		};
 	}, [settle]);
 	const onFocus = (event: FocusEvent<T>) => {

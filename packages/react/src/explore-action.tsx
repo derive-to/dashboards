@@ -4,6 +4,7 @@ import useSWR from "swr";
 import { metaKey, useDashboards } from "./context";
 import type { ExploredFrom } from "./explore/Explore";
 import { ScopeContext } from "./scope";
+import type { TileAction } from "./tile-actions";
 
 /**
  * A tile's Explore, where the host gave `<Dashboard onExplore>`: which sources the viewer may ask
@@ -51,29 +52,24 @@ export function useExploreAction(
 }
 
 /**
- * Explore on a tile, after Rows and CSV: offered only where the viewer may ask free questions
+ * A tile's Explore, after Rows and CSV: offered only where the viewer may ask free questions
  * of every source the tile reads (a dashboard's `view` is not that grant; each of its queries
- * goes to Explore), and not while editing. A narrow tile hides it as it hides Rows.
+ * goes to Explore), and not while editing.
  */
-export function ExploreButton({ widgetId, widget }: { widgetId: string; widget: Widget }) {
+export function useTileExplore(widgetId: string, widget: Widget): TileAction | undefined {
 	const action = useContext(ExploreContext);
 	const editing = useContext(ScopeContext)?.draft === true;
 	const { messages } = useDashboards();
 	const sources = Object.values(widget.queries).map((query) => query.source);
-	if (action === undefined || editing || sources.length === 0) return null;
-	if (!sources.every((source) => action.reads(source))) return null;
-	return (
-		<button
-			type="button"
-			className="dd-tile-rows dd-tile-explore"
-			data-roving=""
-			tabIndex={-1}
-			aria-label={messages.exploreTile(widget.title)}
-			onClick={() => {
-				action.open(widgetId);
-			}}
-		>
-			{messages.explore}
-		</button>
-	);
+	if (action === undefined || editing || sources.length === 0) return undefined;
+	if (!sources.every((source) => action.reads(source))) return undefined;
+	return {
+		id: "explore",
+		label: messages.explore,
+		name: messages.exploreTile(widget.title),
+		disabled: false,
+		run: () => {
+			action.open(widgetId);
+		},
+	};
 }

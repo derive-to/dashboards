@@ -192,6 +192,7 @@ export function Canvas(props: {
 						ghosts={shown.ghosts}
 						highlight={panels.point}
 						fresh={props.fresh}
+						datesSaid={typeof span === "string"}
 						arrangeable={shown.arrangeable}
 						onEdit={(widgetId) => {
 							props.onBuild({ widgetId });

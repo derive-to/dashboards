@@ -14,7 +14,6 @@ export type Planner = (props: TileRendererProps) => Plan | undefined;
 const UNCOLOURED = [
 	"heatmap",
 	"funnel",
-	"parts",
 	"density",
 	"scatter",
 	"slope",

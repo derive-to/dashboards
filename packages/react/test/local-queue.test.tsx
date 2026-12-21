@@ -1,10 +1,10 @@
 import type { TileAnswer, TileLine, TilesRequest } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { type DashboardsClient, DashboardsError } from "../src/client";
+import { modeOf } from "../src/local-mode";
 import type { LocalDemand, LocalMismatch, LocalTiles } from "../src/local-tiles";
 import { createTileQueue } from "../src/tile-queue";
 import { createTileStore } from "../src/tile-store";
-import { modeOf } from "../src/useTiles";
 import { doc, receipt } from "./fake";
 
 // The tile queue with local answers: the tiles local answers give are drawn, the server is

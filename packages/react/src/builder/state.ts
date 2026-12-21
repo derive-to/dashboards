@@ -39,6 +39,8 @@ import { fieldIn, type Meta } from "./labels";
 /** The builder's changes to measures, groups, time and filters. Calcs are in `calc.ts`. */
 
 const GROUP_LIMIT = 10;
+/** A group that splits a chart into series starts at as many as there are series colours, so none repeats. */
+const SPLIT_LIMIT = 6;
 const sourceOf = (member: string) => parseMemberId(member)?.source ?? member;
 
 /**
@@ -129,11 +131,12 @@ export function addGroup(
 	const query = state.query;
 	const has = (query?.dimensions ?? []).some((d) => d.member === member && sameAsk(d, extra));
 	if (query === undefined || has) return state;
+	const splits = (query.dimensions ?? []).length > 0 || query.time?.grain !== undefined;
 	const dimension = {
 		id: freshId(query, lastPart(member)),
 		member,
 		...extraOf(extra),
-		limit: GROUP_LIMIT,
+		limit: splits ? SPLIT_LIMIT : GROUP_LIMIT,
 		other: true,
 	};
 	const before = (query.dimensions ?? []).map((d) => ({ ...d, other: false }));
@@ -229,11 +232,6 @@ function stale(query: StoredQuery, time: Time): NonNullable<StoredQuery["calc"]>
 }
 
 /**
- * Changes the time part: its field, grain, range or comparison. A change or difference reads
- * the whole range against the previous one; a grain or a dropped comparison removes it, and
- * the state says which, so the builder can say so in one line instead of failing.
- */
-/**
  * Picks the kind (`setKind`). A kind with no time axis (a scatter, parts, a funnel) picked for a
  * widget drawn over time reads its whole period at once, as a line picked for a lone value is
  * given its dates: the preview draws the kind picked, never the chart it would fall back to.
@@ -244,6 +242,29 @@ export function pickKind(meta: Meta, state: BuilderState, kind: string): Builder
 	return setTime(meta, next, { grain: "total" });
 }
 
+/**
+ * A query with its new time. A lone group that a new grain makes the chart's series, still at a
+ * group's first cut, takes a split's, and a group's again once the grain is gone.
+ */
+function withTime(query: StoredQuery, time: Time): StoredQuery {
+	const [only, ...more] = query.dimensions ?? [];
+	const [was, now] = [query.time?.grain, time.grain].map((grain) =>
+		grain === undefined ? GROUP_LIMIT : SPLIT_LIMIT,
+	);
+	return only !== undefined &&
+		now !== undefined &&
+		was !== now &&
+		more.length === 0 &&
+		only.limit === was
+		? { ...query, time, dimensions: [{ ...only, limit: now }] }
+		: { ...query, time };
+}
+
+/**
+ * Changes the time part: its field, grain, range or comparison. A change or difference reads
+ * the whole range against the previous one; a grain or a dropped comparison removes it, and
+ * the state says which, so the builder can say so in one line instead of failing.
+ */
 export function setTime(meta: Meta, state: BuilderState, change: TimeChange): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
@@ -254,7 +275,8 @@ export function setTime(meta: Meta, state: BuilderState, change: TimeChange): Bu
 	if (time === undefined) return state;
 	const gone = stale(query, time);
 	const calc = (query.calc ?? []).filter((c) => !gone.includes(c));
-	const next = drawnCompared(meta, withQuery(meta, state, { ...query, time, calc }), change);
+	const asked = { ...withTime(query, time), calc };
+	const next = drawnCompared(meta, withQuery(meta, state, asked), change);
 	return gone.length === 0 ? next : { ...next, removed: gone.map((c) => c.label ?? c.id) };
 }
 

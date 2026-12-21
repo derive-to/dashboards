@@ -7,7 +7,8 @@ import {
 } from "@derive-to/dashboards-core";
 import { createContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { type DashboardRead, useDashboards } from "./context";
-import { createLocalTiles, type LocalOptions } from "./local-tiles";
+import { modeOf } from "./local-mode";
+import { createLocalTiles } from "./local-tiles";
 import { type TileSource, tileKeys } from "./tile-keys";
 import type { TilePriority } from "./tile-priority";
 import { createTileQueue } from "./tile-queue";
@@ -23,6 +24,12 @@ const NO_KEYS: ReadonlyMap<string, string> = new Map();
  * dashboard's grid passes nothing new down to it.
  */
 export const NotUpdatedContext = createContext<ReadonlyMap<string, Stale>>(new Map());
+
+/**
+ * Whether no tile shown is up to date: the dashboard then says so once, and each tile's own note
+ * is only for a screen reader, whose marks point at it.
+ */
+export const NoneUpdatedContext = createContext(false);
 
 /** The zone the dashboard's dates are read in, for what a tile draws without an answer of its own. */
 export const BoardZoneContext = createContext<string | undefined>(undefined);
@@ -93,7 +100,8 @@ function servedFor(
 
 /**
  * Each widget's answer to show, which are still on their way (and of those, which a stream asks
- * for now: only they show they are at work), and which are not updated.
+ * for now: only they show they are at work), which of them have nothing for these picks to show
+ * meanwhile (`waiting`), and which are not updated.
  */
 function collect(
 	keys: ReadonlyMap<string, string>,
@@ -104,6 +112,7 @@ function collect(
 	const results = new Map<string, TileResult>();
 	const pending = new Set<string>();
 	const asked = new Set<string>();
+	const waiting = new Set<string>();
 	const notUpdated = new Map<string, Stale>();
 	let updating = false;
 	for (const [widgetId, key] of keys) {
@@ -111,13 +120,14 @@ function collect(
 		if (shown !== undefined) results.set(widgetId, shown);
 		if (!store.answered(key)) {
 			pending.add(widgetId);
+			if (!store.isOwn(key)) waiting.add(widgetId);
 			if (asking(key)) asked.add(widgetId);
 			if (shown !== undefined && !("error" in shown)) updating = true;
 		}
 		const stale = store.stale(widgetId, key);
 		if (stale !== undefined) notUpdated.set(widgetId, stale);
 	}
-	return { results, pending, asked, notUpdated, updating };
+	return { results, pending, asked, waiting, notUpdated, updating };
 }
 
 /**
@@ -148,6 +158,10 @@ function useRetry(store: ReturnType<typeof createTileStore>, again: () => void) 
 	}, [store]);
 }
 
+/** Whether tiles show earlier answers and none is up to date: a tile that never answered has none to be. */
+const noneOf = (results: ReadonlyMap<string, TileResult>, stale: ReadonlyMap<string, Stale>) =>
+	stale.size > 0 && [...results].every(([id, result]) => stale.has(id) || "error" in result);
+
 /** Once per set of wanted answers: a version conflict means the document shown is behind. */
 function useStaleCheck(
 	results: ReadonlyMap<string, TileResult>,
@@ -164,12 +178,6 @@ function useStaleCheck(
 		onStale?.();
 	}, [stale, signature, onStale]);
 }
-
-/** Local answers off, drawn, or only checked against the server's (`onMismatch` or `onCheck`). */
-export const modeOf = (local?: LocalOptions) => {
-	if (local === undefined) return "off";
-	return local.onMismatch === undefined && local.onCheck === undefined ? "on" : "check";
-};
 
 /**
  * The answers for one tab's tiles under the current picks, filled in as each tile finishes and
@@ -191,7 +199,8 @@ export function useTiles(
 		hold?: boolean;
 	} & TilePriority,
 ) {
-	const { client, contextKey, served, servedDashboards, renderers, local } = useDashboards();
+	const { client, contextKey, memory, served, servedDashboards, renderers, local } =
+		useDashboards();
 	const { dashboardId, doc, tab, picks } = a;
 	const sourceText = canonical([dashboardId, a.source ?? null]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the source is read by its text, so an equal one made again is the same.
@@ -212,7 +221,16 @@ export function useTiles(
 		[dashboardId, doc, tab, picks, sourceText, renderers, a.refreshKey, contextKey],
 	);
 	const [revision, redraw] = useReducer((n: number) => n + 1, 0);
-	const [store] = useState(() => createTileStore(redraw));
+	// The provider's memory as it is now: another way of answering (`local`) starts a new one.
+	const memoryNow = useRef(memory);
+	memoryNow.current = memory;
+	const [store] = useState(() =>
+		createTileStore(redraw, {
+			get: (key) => memoryNow.current?.get(key),
+			put: (key, result) => memoryNow.current?.put(key, result),
+			clear: () => memoryNow.current?.clear(),
+		}),
+	);
 	// Answers read on the server are taken once, for the first tiles there are keys for, as
 	// they are drawn: on the server, which runs no effect, and in the browser over its HTML.
 	if (doc !== undefined && tab !== undefined)
@@ -289,7 +307,7 @@ export function useTiles(
 		if (!held.current) again();
 	});
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a frame commit advances the store revision.
-	const { results, pending, asked, notUpdated, updating } = useMemo(
+	const { results, pending, asked, waiting, notUpdated, updating } = useMemo(
 		() => collect(keys, store, sourceText, queue.asking),
 		[keys, store, revision, sourceText, queue],
 	);
@@ -307,8 +325,10 @@ export function useTiles(
 		results,
 		pending,
 		asked,
+		waiting,
 		updating: refreshing,
 		notUpdated: sameNotUpdated,
+		noneUpdated: noneOf(results, sameNotUpdated),
 		signedOut: store.signedOut(),
 		denial: store.denial(),
 		drillRevision: `${sourceText}:${String(store.drillRevision())}`,

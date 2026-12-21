@@ -15,6 +15,12 @@ export type SwarmPoint<V extends ValueIn = Value> = Named & {
 	group?: string;
 	/** The value its dot's area shows, when the chart is given a size measure. */
 	size?: V;
+	/**
+	 * Its group's place in the palette, as a scatter's points take it, so a group wears one colour
+	 * on every chart: a density draws each group in the first its points give. A swarm's dots wear
+	 * the chart's one colour.
+	 */
+	slot?: number;
 };
 
 /**

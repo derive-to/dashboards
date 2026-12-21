@@ -164,7 +164,7 @@ describe("a table in a tile", () => {
 
 	it("says nothing faintly: an empty cell's dash is half the quiet ink", () => {
 		expect(rule('.dd-table [data-empty="true"]')).toContain(
-			"color: color-mix(in srgb, var(--dd-muted) 50%, transparent);",
+			"color: var(--dd-empty-ink, color-mix(in srgb, var(--dd-muted) 50%, transparent));",
 		);
 	});
 });

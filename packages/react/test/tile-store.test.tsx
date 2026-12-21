@@ -42,7 +42,7 @@ describe("the tile store's failures", () => {
 });
 
 describe("a tile that still shows an earlier answer", () => {
-	const answer = (widgetId: string) => ({ widgetId, answer: { columns: [], rows: [] } }) as never;
+	const answer = (widgetId: string) => ({ widgetId, columns: [], rows: [] }) as never;
 	const failure = (widgetId: string) => ({
 		widgetId,
 		error: { code: "TILES_FAILED", message: "Failed to fetch" },

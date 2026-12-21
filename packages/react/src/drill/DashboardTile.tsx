@@ -7,7 +7,7 @@ import { Tile } from "../Tile";
 import { TileRequestStatus } from "../TileRequestStatus";
 import { Refused } from "../TileState";
 import { useDashboard } from "../useDashboard";
-import { NotUpdatedContext, useTiles } from "../useTiles";
+import { NoneUpdatedContext, NotUpdatedContext, useTiles } from "../useTiles";
 import type { DashboardDrillProps } from "./board";
 import { type DrillHost, DrillHostContext } from "./host";
 import { DrillPanel } from "./lazy";
@@ -113,13 +113,15 @@ function SingleTile(props: DashboardTileProps) {
 		<DrillHostContext.Provider value={host}>
 			<div className="dd-dashboard-tile" data-dd-motion={mode}>
 				<NotUpdatedContext.Provider value={tiles.notUpdated}>
-					<Tile
-						widgetId={widgetId}
-						widget={widget}
-						result={tiles.results.get(widgetId)}
-						loading={tiles.pending.has(widgetId)}
-						asking={tiles.asked.has(widgetId)}
-					/>
+					<NoneUpdatedContext.Provider value={tiles.noneUpdated}>
+						<Tile
+							widgetId={widgetId}
+							widget={widget}
+							result={tiles.results.get(widgetId)}
+							loading={tiles.pending.has(widgetId)}
+							asking={tiles.asked.has(widgetId)}
+						/>
+					</NoneUpdatedContext.Provider>
 				</NotUpdatedContext.Provider>
 				<TileRequestStatus
 					stale={tiles.notUpdated}

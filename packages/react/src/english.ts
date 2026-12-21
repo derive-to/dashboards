@@ -102,6 +102,7 @@ export const ENGLISH: Messages & {
 		`Showing ${String(n)} ${n === 1 ? "row" : "rows"}${more ? ", more to load" : ""}`,
 	reset: "Reset",
 	rowsBehind: (title) => `Rows behind ${title}`,
+	tileOptions: (title) => `Options for ${title}`,
 	csv: "CSV",
 	csvLabel: (title) => `Download ${title} as CSV`,
 	notFilteredBy: (controls) => `Not filtered by ${controls.join(", ")}`,
