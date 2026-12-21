@@ -150,6 +150,11 @@ export function TabMenu(props: { tab: Tab; busy: boolean; stop: boolean; actions
 					event.currentTarget.focus({ preventScroll: true });
 					setOpen(!open);
 				}}
+				onKeyDown={(event) => {
+					if (event.key !== "ArrowDown") return;
+					event.preventDefault();
+					setOpen(true);
+				}}
 			>
 				<span aria-hidden>⋯</span>
 			</button>

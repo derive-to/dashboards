@@ -221,7 +221,16 @@ export function useTiles(
 		[dashboardId, doc, tab, picks, sourceText, renderers, a.refreshKey, contextKey],
 	);
 	const [revision, redraw] = useReducer((n: number) => n + 1, 0);
-	const [store] = useState(() => createTileStore(redraw, memory));
+	// The provider's memory as it is now: another way of answering (`local`) starts a new one.
+	const memoryNow = useRef(memory);
+	memoryNow.current = memory;
+	const [store] = useState(() =>
+		createTileStore(redraw, {
+			get: (key) => memoryNow.current?.get(key),
+			put: (key, result) => memoryNow.current?.put(key, result),
+			clear: () => memoryNow.current?.clear(),
+		}),
+	);
 	// Answers read on the server are taken once, for the first tiles there are keys for, as
 	// they are drawn: on the server, which runs no effect, and in the browser over its HTML.
 	if (doc !== undefined && tab !== undefined)
