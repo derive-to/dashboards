@@ -10,11 +10,11 @@ import type { CSSProperties, ReactNode } from "react";
 import { groupName } from "../bucket-name";
 import { betterMark, type Went, wentFor } from "../change-text";
 import { isNumeric, isValue } from "../columns";
-import { useHostComponents } from "../context";
 import type { DrillMarkProps } from "../drill/props";
 import { compareGroupLabel } from "../drill/words";
 import { formatCell, plotValue } from "../format";
 import type { CellFormat, Messages } from "../messages";
+import { ValueIcon } from "../value-icon";
 import type { Moved } from "./moved";
 import type { Course } from "./table-over";
 import { depthOf, dotReach, reachOf, sideDepthOf } from "./table-scale";
@@ -412,16 +412,6 @@ function Words(props: { cell: ResultCell; column: ResultColumn; text: string }) 
 			{props.text}
 		</span>
 	);
-}
-
-/** The host's icon for a dimension's value, when it draws one (`components.ValueIcon`). */
-function ValueIcon(props: { dimension: string; value: string }) {
-	const Icon = useHostComponents().ValueIcon;
-	return Icon ? (
-		<span className="dd-value-icon" aria-hidden="true">
-			<Icon {...props} />
-		</span>
-	) : null;
 }
 
 /** No value, in a column that is not the row's name: a dash for the eye, the words ("No coupon") for a screen reader. */

@@ -114,6 +114,23 @@ describe("a parts tile", () => {
 		]);
 	});
 
+	it("paints a part the widget colours itself in that colour, and the others from the palette", () => {
+		const fills = (display: Record<string, unknown>) => {
+			const { container, unmount } = render(<PartsTile {...partsProps(byStatus, display)} />);
+			const drawn = [...container.querySelectorAll(".dd-chart-picture [fill]")].map((mark) =>
+				mark.getAttribute("fill"),
+			);
+			unmount();
+			return drawn;
+		};
+		const own = fills({ colors: { open: "#00aa00" } });
+		expect(own).toContain("#00aa00");
+		expect(fills({})).not.toContain("#00aa00");
+		expect(own.filter((fill) => fill !== "#00aa00")).toEqual(
+			fills({}).filter((_, at) => own[at] !== "#00aa00"),
+		);
+	});
+
 	it("opens a part's row on a click, as the drill is asked to", () => {
 		const props = partsProps(byStatus);
 		const scene = planOf(props, "parts")?.draw(ENV);

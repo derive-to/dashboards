@@ -1,4 +1,11 @@
-import { type Author, admitJson, type TileResult, type Widget } from "@derive-to/dashboards-core";
+import {
+	type Author,
+	admitJson,
+	type Cell,
+	type DrillItemsView,
+	type TileResult,
+	type Widget,
+} from "@derive-to/dashboards-core";
 import {
 	type ComponentType,
 	createContext,
@@ -209,6 +216,25 @@ export type TileMenuProps = TileMarkProps & {
 /** What a host's value icon is drawn for: a dimension's model member and one of its values. */
 export type ValueIconProps = { dimension: string; value: string };
 
+/** One field of a listed record: its member, its value, and the words the kit writes for it. */
+export type RecordValueProps = { member: string; value: Cell; text: string };
+
+/**
+ * What a host's tools beside a drill's records are given. `view` holds every record read so far,
+ * and `complete` whether those are all there are: a search or a sort is of the whole list only
+ * then. `children` draws the records the tools leave, given the view to draw (fewer `items`,
+ * another order, fewer `columns`) and whether that is fewer than were read; always draw it, in
+ * one place, so the list keeps its page and focus as more is read.
+ */
+export type RecordToolsProps = {
+	view: DrillItemsView;
+	complete: boolean;
+	/** Whether the records are drawn as the full table, and how to draw them so. */
+	fields: boolean;
+	showFields: () => void;
+	children: (view: DrillItemsView, changed: boolean) => ReactNode;
+};
+
 /**
  * The parts a host may draw itself. The filter bar defaults to the library's own, and is handed
  * the dashboard's `filterBar` options beside its own props. The others are the host's only:
@@ -222,6 +248,10 @@ export type Components = {
 	/** Drawn beside a framed tile's title, always shown: what scopes the tile (its own filter). */
 	TileMark?: ComponentType<TileMarkProps>;
 	ValueIcon?: ComponentType<ValueIconProps>;
+	/** A record's field in a drill's list and table, drawn in place of the kit's words (and icon) for it. */
+	RecordValue?: ComponentType<RecordValueProps>;
+	/** Drawn over a drill's records: the host's own search, sort, columns or file. */
+	RecordTools?: ComponentType<RecordToolsProps>;
 	/**
 	 * The controls the kit draws everywhere else, each the kit's own unless given: `Select` for
 	 * one value from a few as a form field (the builder's grain, comparison, sort and display

@@ -179,7 +179,7 @@ describe("a density chart draws", () => {
 	});
 
 	it("each group in the palette place its points ask for, one with no place in the first left", () => {
-		const strokes = (points: readonly SwarmPoint<Value>[]) =>
+		const strokes = (points: SwarmPoint<Value>[]) =>
 			lines(drawn({}, points)).map((line) => [line.key, line.stroke]);
 		expect(strokes(PLACED)).toEqual([
 			["Won", "--dd-series-5"],

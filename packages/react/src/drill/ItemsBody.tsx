@@ -13,6 +13,36 @@ export function ItemsBody(a: { d: DrillController; view: DrillItemsView; props: 
 	const format = useDashboards();
 	const { d, view, props } = a;
 	const p = view.percentile;
+	const Tools = format.components.RecordTools;
+	const fields = showsFields(d.state);
+	const setFields = (wide: boolean) => {
+		if (d.state) d.setView(itemFields(d.state, wide).view, "push");
+	};
+	const { items: read, hasMore, loadingMore, moreError } = d.items;
+	const records = { ...view, items: read };
+	const draw = (shown: DrillItemsView, changed: boolean) => (
+		<Items
+			count={(range) =>
+				changed ? (
+					<p className="dd-records-count" aria-live="polite">
+						{format.messages.drillShowing(shown.items.length, String(read.length))}
+					</p>
+				) : (
+					<RecordCount d={d} range={range} />
+				)
+			}
+			fields={fields}
+			switchMode={() => {
+				setFields(!fields);
+			}}
+			view={shown}
+			items={shown.items}
+			options={props}
+			noun={d.summary?.noun?.one}
+			timeZone={d.summary?.receipt.calendar.timezone}
+			Empty={props.components?.Empty}
+		/>
+	);
 	return (
 		<>
 			<OnlyToggle d={d} />
@@ -24,19 +54,20 @@ export function ItemsBody(a: { d: DrillController; view: DrillItemsView; props: 
 					)}
 				</p>
 			)}
-			<Items
-				count={(range) => <RecordCount d={d} range={range} />}
-				fields={showsFields(d.state)}
-				switchMode={() => {
-					if (d.state) d.setView(itemFields(d.state, !showsFields(d.state)).view, "push");
-				}}
-				view={view}
-				items={d.items.items}
-				options={props}
-				noun={d.summary?.noun?.one}
-				timeZone={d.summary?.receipt.calendar.timezone}
-				Empty={props.components?.Empty}
-			/>
+			{Tools === undefined || read.length === 0 ? (
+				draw(records, false)
+			) : (
+				<Tools
+					view={records}
+					complete={!hasMore && !loadingMore && !moreError && view.truncated !== true}
+					fields={fields}
+					showFields={() => {
+						setFields(true);
+					}}
+				>
+					{draw}
+				</Tools>
+			)}
 		</>
 	);
 }

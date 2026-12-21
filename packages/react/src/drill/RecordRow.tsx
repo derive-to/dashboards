@@ -1,4 +1,5 @@
 import type { DrillItemsView, ItemColumn } from "@derive-to/dashboards-core";
+import type { ReactNode } from "react";
 import { isNumberType } from "../columns";
 import { useDashboards } from "../context";
 import { headOf } from "./counts";
@@ -7,7 +8,7 @@ import type { recordParts } from "./item-parts";
 export function RecordRow(props: {
 	parts: ReturnType<typeof recordParts>;
 	field?: ItemColumn | undefined;
-	value?: string | undefined;
+	value?: ReactNode;
 	date?: string | undefined;
 	opens: boolean;
 }) {

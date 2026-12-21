@@ -1242,8 +1242,13 @@ and `exportRows()` gives the rows the CSV file holds, the header first, where th
 Where a tile's head is too narrow for its buttons they fold into one menu of the kit's
 (`messages.tileOptions(title)`), unless the host draws a `TileMenu`. `TileMark` (the same first two
 props) is drawn beside the tile's title, and `ValueIcon` (`{ dimension, value }`) before a
-dimension's value in a table's rows (a logo, an avatar); either draws nothing where it returns
-null. `FilterBar` replaces the whole filter bar (see [Filters](filters.md)).
+dimension's value in a table's rows and a drill's records (a logo, an avatar); either draws nothing
+where it returns null. `RecordValue` (`{ member, value, text }`) draws one field of a listed record
+in place of the kit's words for it. `RecordTools` (`{ view, complete, fields, showFields, children }`)
+is drawn over a drill's records, for a host's own search, sort, columns or file: `view.items` are the
+records read so far, `complete` says they are all there are, and `children(view, changed)` draws what
+the tools leave of them, with `changed` true where some are left out. Draw `children` always and in
+one place, so the list keeps its page and focus as more is read. `FilterBar` replaces the whole filter bar (see [Filters](filters.md)).
 
 The kit's own controls can be a host's too, so the builder, the drill, notes and the filter bar
 look like the rest of the app. Each one given replaces the kit's control everywhere it appears;
@@ -1379,12 +1384,12 @@ ago it was, in the reader's language ("41 min. ago", "3 days ago"), kept up each
 the time itself as its `title`; from a week away it is the date and time as written anywhere.
 In a narrow tile a brief end (a number, "41 min. ago") keeps its place at the end of its row,
 and a long one goes under the row's words. Any widget's `display.empty`
-replaces "No data" when its answer has no rows, and a line or bar chart's `display.colors`
-(`{ Failed: "var(--red)" }`) colors a series by its label.
+replaces "No data" when its answer has no rows, and a line, bar or parts chart's `display.colors`
+(`{ Failed: "var(--red)" }`) colors a series, or a part, by its label.
 
 The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
-every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area`, `multiples` and `number`
-take `colors`; `bar` takes `against`, `goal`, `around`, `namesInside` and `shade`, `line` takes
+every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area`, `multiples`, `parts` and
+`number` take `colors`; `bar` takes `against`, `goal`, `around`, `namesInside` and `shade`, `line` takes
 `around` and `between`, `area` takes `share`, `multiples` takes `ownScales` and `columns`,
 `parts` takes `namesUnder`, `scatter` takes `fit`, `corners`, `panels`, `image`, `across` and
 `up`, `interval` takes `low`, `high`, `reference` and `intervalLabel`, and `loom` takes
@@ -1838,7 +1843,7 @@ is](#how-tall-a-tile-is)).
 
 | Kind | The question | Its query | Options | A click opens |
 | --- | --- | --- | --- | --- |
-| `parts` | What is this whole made of? | one field, one value that adds up | `namesUnder` | a part's row |
+| `parts` | What is this whole made of? | one field, one value that adds up | `namesUnder`, `colors` | a part's row |
 | `calendar` | Which days were busy? | `time.grain: "day"`, one value, no split | none | that day's row |
 | `slope` | Who moved up the order, and who down? | one field, and one value with `time.compare`, or two values in one unit | none | the row |
 | `interval` | How sure is each estimate, and is it clear of the line? | one field, an estimate, a low and a high | `low`, `high`, `reference`, `intervalLabel` | the row |

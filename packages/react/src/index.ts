@@ -35,6 +35,8 @@ export {
 	type DashboardsProviderProps,
 	type LinkComponent,
 	type LinkProps,
+	type RecordToolsProps,
+	type RecordValueProps,
 	type ServedTiles,
 	type TileMarkProps,
 	type TileMenuProps,

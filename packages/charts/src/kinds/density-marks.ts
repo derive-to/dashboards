@@ -46,7 +46,12 @@ export type DensityAt = {
 export function groupPaints(read: Read, slot: number): Paint[] {
 	const quiet = (group: Group) => (!group.named && read.grouped) || group.place >= PALETTE;
 	if (read.groups.some((group) => group.slot !== undefined))
-		return paintsOf(read.groups.map((group) => ({ slot: group.slot, other: quiet(group) })));
+		return paintsOf(
+			read.groups.map((group) => ({
+				...(group.slot === undefined ? {} : { slot: group.slot }),
+				other: quiet(group),
+			})),
+		);
 	return read.groups.map((group) => (quiet(group) ? OTHER : seriesPaint(slot + group.place)));
 }
 

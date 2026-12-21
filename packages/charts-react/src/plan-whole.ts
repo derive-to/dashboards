@@ -28,25 +28,28 @@ import { hasTimeAxis, instead, overTime } from "./plan-time";
  * The parts with their places in the palette: the dashboard's book places a field's values past
  * the palette's last (a seventh status), which a parts chart refuses, so each takes the colour
  * the other tiles paint its place with (`chartColors`), apart from the others while the palette
- * lasts. The chart folds what is past it into Other.
+ * lasts. A part the widget colours itself (`display.colors`, by its name) wears that. The chart
+ * folds what is past the palette into Other.
  */
-function inPalette(rows: readonly BarRow[]): BarRow[] {
+function inPalette(rows: readonly BarRow[], own: From["colors"]): BarRow[] {
 	const colors = chartColors(rows, PALETTE);
 	return rows.map((row, at) => {
 		const { slot: _book, ...rest } = row;
+		const color = own?.[row.label];
+		if (color !== undefined) return { ...rest, color };
 		const slot = colors[at];
 		return slot === undefined ? rest : { ...rest, slot };
 	});
 }
 
 /** The parts of the answer's first value by its field, as one bar. None for an answer read otherwise. */
-function partsOf(props: TileRendererProps, drawn: Drawn): Plan | undefined {
+function partsOf(props: TileRendererProps, drawn: Drawn, own: From["colors"]): Plan | undefined {
 	const { answer, slots, locale, messages, timeZone } = props;
 	const read = answerRows({ answer, slots, locale, messages, timeZone });
 	const names = displayOf("parts", props.widget.display).namesUnder === true ? "under" : "over";
 	const sort = answer.columns[0]?.type === "time" ? "given" : "value";
 	const entry = valueColumns(answer.columns)[0]?.id;
-	const rows = inPalette(read.rows);
+	const rows = inPalette(read.rows, own);
 	return {
 		drawn,
 		drew: "parts",
@@ -82,5 +85,7 @@ export function wholePlan(props: TileRendererProps, drawn: Drawn, from: From): P
 			"A parts bar needs a field to group by: one part for each of its values",
 		);
 	}
-	return valueColumns(props.answer.columns).length > 0 ? partsOf(props, drawn) : undefined;
+	return valueColumns(props.answer.columns).length > 0
+		? partsOf(props, drawn, from.colors)
+		: undefined;
 }

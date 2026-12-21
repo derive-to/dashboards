@@ -9,12 +9,10 @@ import {
 } from "react";
 import { isNumberType } from "../columns";
 import { useDashboards } from "../context";
-import { formatCell } from "../format";
 import { headOf } from "./counts";
 import { DrillHostContext } from "./host";
 import { hrefOf, Opener, openerOf, opens } from "./ItemLink";
 import {
-	columnShape,
 	type ItemParts,
 	itemParts,
 	itemTitle,
@@ -24,6 +22,7 @@ import {
 } from "./item-parts";
 import { asItem, type Item } from "./item-type";
 import { RecordHeading, RecordRow } from "./RecordRow";
+import { RecordValue } from "./RecordValue";
 import { RecordPager, useRecordPage } from "./record-page";
 
 /** What a host's own item row is given: the item's link and parts, and how to open it. */
@@ -101,7 +100,7 @@ function Table(props: PageProps) {
 							</th>
 							{rest.map((c) => (
 								<td key={c.member} data-numeric={isNumberType(c.type)} data-type={c.type}>
-									{formatCell(item.values[c.member] ?? null, columnShape(c), cell)}
+									<RecordValue item={item} column={c} format={cell} />
 								</td>
 							))}
 						</tr>
@@ -185,9 +184,7 @@ function List(props: PageProps) {
 									opens={opens(options, item)}
 									date={sorted?.label}
 									field={field}
-									value={
-										field && formatCell(item.values[field.member] ?? null, columnShape(field), cell)
-									}
+									value={field && <RecordValue item={item} column={field} format={cell} />}
 								/>
 							</Opener>
 						) : (

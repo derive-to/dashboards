@@ -84,7 +84,7 @@ export const DISPLAY_OPTIONS = {
 	multiples: { ...CHART, ownScales: "boolean", columns: "boolean" },
 	heatmap: SHARED,
 	funnel: SHARED,
-	parts: { ...SHARED, namesUnder: "boolean" },
+	parts: { ...CHART, namesUnder: "boolean" },
 	density: SHARED,
 	scatter: {
 		...SHARED,

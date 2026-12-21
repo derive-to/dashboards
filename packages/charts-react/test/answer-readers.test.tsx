@@ -254,11 +254,12 @@ describe("a flow read from an answer", () => {
 describe("a swarm read from an answer", () => {
 	it("is a point a row, in its group, sized by the second value, keyed by its cell", () => {
 		const { points, measure, size } = answerSwarm({ answer: health, ...format });
-		expect(points).toEqual([
-			{ key: '"Amber Labs"', label: "Amber Labs", value: 92, group: "Pro", size: "4800" },
-			{ key: '"Birch Works"', label: "Birch Works", value: 71, group: "Pro", size: "2100" },
-			{ key: '"Delta Studio"', label: "Delta Studio", value: 18, group: "Starter", size: "180" },
-			{ key: '"Ember Health"', label: "Ember Health", value: 55, group: "Starter", size: null },
+		// Each point carries its group's own colour, the one the group wears on the other tiles.
+		expect(points.map(({ key, label, ...rest }) => [key, label, rest])).toEqual([
+			['"Amber Labs"', "Amber Labs", { value: 92, group: "Pro", slot: 0, size: "4800" }],
+			['"Birch Works"', "Birch Works", { value: 71, group: "Pro", slot: 0, size: "2100" }],
+			['"Delta Studio"', "Delta Studio", { value: 18, group: "Starter", slot: 1, size: "180" }],
+			['"Ember Health"', "Ember Health", { value: 55, group: "Starter", slot: 1, size: null }],
 		]);
 		expect([measure.label, size?.label]).toEqual(["Health score", "MRR"]);
 	});
