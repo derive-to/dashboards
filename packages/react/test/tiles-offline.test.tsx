@@ -158,6 +158,10 @@ describe("tiles whose answer to a new pick did not arrive", () => {
 			expect(said.getAttribute("role")).toBe("status");
 			const tile = screen.getByText("1,234").closest<HTMLElement>(".dd-tile");
 			expect(tile?.dataset.notUpdated).toBe("");
+			// No tile is up to date, so the board's line is the one seen, with a way to ask now.
+			expect(notes.every((note) => note.classList.contains("dd-sr-only"))).toBe(true);
+			expect(said.parentElement?.classList.contains("dd-unreachable")).toBe(true);
+			expect(said.nextElementSibling?.textContent).toBe(ENGLISH.drillRetry);
 			// It is not the viewer's session: nothing says to sign in.
 			expect(screen.queryAllByText(ENGLISH.tileNotUpdated)).toEqual([]);
 			fail(false);

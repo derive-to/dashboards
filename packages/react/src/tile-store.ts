@@ -1,4 +1,5 @@
 import type { TileResult } from "@derive-to/dashboards-core";
+import { type AnswerMemory, createAnswerMemory } from "./answer-memory";
 
 /** The tile error of a request a sign-in layer turned away. */
 export const SIGNED_OUT = "TILES_SIGNED_OUT";
@@ -54,9 +55,11 @@ function nextFrame(run: () => void): () => void {
 
 /**
  * Tile answers by key, and each widget's last answer. Answers that arrive are held and drawn
- * together at most once per animation frame, however many lines the stream sends in it.
+ * together at most once per animation frame, however many lines the stream sends in it. What it
+ * draws it also leaves in `memory`, which outlives it: a key with no answer yet shows the one
+ * remembered for it, and is asked for all the same.
  */
-export function createTileStore(onDraw: () => void) {
+export function createTileStore(onDraw: () => void, memory: AnswerMemory = createAnswerMemory()) {
 	const answers = new Map<string, TileResult>();
 	const last = new Map<string, TileResult>();
 	// A request that never reached the server (offline) is not an answer: it is kept apart, the
@@ -79,6 +82,7 @@ export function createTileStore(onDraw: () => void) {
 			if ("error" in result && FAILED.has(result.error.code)) {
 				failed.set(key, result);
 				unanswered.set(key, turnedAwayTile(result) ? "signedOut" : "failed");
+				if (turnedAwayTile(result)) memory.clear();
 				continue;
 			}
 			failed.delete(key);
@@ -86,14 +90,16 @@ export function createTileStore(onDraw: () => void) {
 			if (closesDrill(result) && !closesDrill(last.get(widgetId))) drillRevision++;
 			answers.set(key, result);
 			last.set(widgetId, result);
+			memory.put(key, result);
 		}
 		queued.clear();
 		onDraw();
 	};
 	return {
-		/** The answer for a key, or else the last one the widget had, while its new one loads. */
+		/** The answer for a key, else the one remembered for it, else the widget's last, while its new one loads. */
 		shown: (widgetId: string, key: string, requestedSource = source) =>
 			answers.get(key) ??
+			memory.get(key) ??
 			(requestedSource === source ? last.get(widgetId) : undefined) ??
 			failed.get(key),
 		answered: (key: string) => answers.has(key) || failed.has(key),
@@ -116,6 +122,7 @@ export function createTileStore(onDraw: () => void) {
 			for (const [widgetId, key, result] of given()) {
 				answers.set(key, result);
 				last.set(widgetId, result);
+				memory.put(key, result);
 			}
 		},
 		/** Whether any tile's request got no answer. */
@@ -130,7 +137,9 @@ export function createTileStore(onDraw: () => void) {
 		 * try: a try that has answered other tiles has not answered this one.
 		 */
 		stale: (widgetId: string, key: string): Stale | undefined =>
-			answers.has(key) || !last.has(widgetId) ? undefined : unanswered.get(key),
+			answers.has(key) || !(last.has(widgetId) || memory.get(key) !== undefined)
+				? undefined
+				: unanswered.get(key),
 		/**
 		 * Forgets every request that got no answer, so the next refresh asks for them all again:
 		 * when the viewer comes back (focus, online) or presses Try again, a sign-in layer's
@@ -187,6 +196,7 @@ export function createTileStore(onDraw: () => void) {
 			failed.clear();
 			unanswered.clear();
 			queued.clear();
+			memory.clear();
 		},
 		stop: () => {
 			cancel?.();

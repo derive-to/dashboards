@@ -176,7 +176,10 @@ const CELL = closed({ label: TEXT }, { key: TEXT, ...VALUE, text: TEXT, ...TINT 
 const STACK_ROW = closed({ label: TEXT }, { key: TEXT, other: FLAG });
 const STACK_PART = closed({ label: TEXT }, { key: TEXT, ...TINT, slot: SLOT });
 /** A swarm's point: where it lies, the row of its group, and the size its dot shows. */
-const SWARM_POINT = closed({ label: TEXT }, { key: TEXT, ...VALUE, group: TEXT, size: ANY, slot: NUMBER });
+const SWARM_POINT = closed(
+	{ label: TEXT },
+	{ key: TEXT, ...VALUE, group: TEXT, size: ANY, slot: NUMBER },
+);
 /** How wide a text is drawn, which a chart lays out by. */
 const MEASURER = is(
 	(v) => typeof v === "function",

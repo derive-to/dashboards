@@ -24,6 +24,12 @@ const NO_KEYS: ReadonlyMap<string, string> = new Map();
  */
 export const NotUpdatedContext = createContext<ReadonlyMap<string, Stale>>(new Map());
 
+/**
+ * Whether no tile shown is up to date: the dashboard then says so once, and each tile's own note
+ * is only for a screen reader, whose marks point at it.
+ */
+export const NoneUpdatedContext = createContext(false);
+
 /** The zone the dashboard's dates are read in, for what a tile draws without an answer of its own. */
 export const BoardZoneContext = createContext<string | undefined>(undefined);
 
@@ -191,7 +197,8 @@ export function useTiles(
 		hold?: boolean;
 	} & TilePriority,
 ) {
-	const { client, contextKey, served, servedDashboards, renderers, local } = useDashboards();
+	const { client, contextKey, memory, served, servedDashboards, renderers, local } =
+		useDashboards();
 	const { dashboardId, doc, tab, picks } = a;
 	const sourceText = canonical([dashboardId, a.source ?? null]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the source is read by its text, so an equal one made again is the same.
@@ -212,7 +219,7 @@ export function useTiles(
 		[dashboardId, doc, tab, picks, sourceText, renderers, a.refreshKey, contextKey],
 	);
 	const [revision, redraw] = useReducer((n: number) => n + 1, 0);
-	const [store] = useState(() => createTileStore(redraw));
+	const [store] = useState(() => createTileStore(redraw, memory));
 	// Answers read on the server are taken once, for the first tiles there are keys for, as
 	// they are drawn: on the server, which runs no effect, and in the browser over its HTML.
 	if (doc !== undefined && tab !== undefined)
@@ -309,6 +316,7 @@ export function useTiles(
 		asked,
 		updating: refreshing,
 		notUpdated: sameNotUpdated,
+		noneUpdated: sameNotUpdated.size > 0 && sameNotUpdated.size === results.size,
 		signedOut: store.signedOut(),
 		denial: store.denial(),
 		drillRevision: `${sourceText}:${String(store.drillRevision())}`,

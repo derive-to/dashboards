@@ -1,0 +1,52 @@
+import type { TileResult } from "@derive-to/dashboards-core";
+
+// The answers a provider has lately drawn, so a dashboard opened again shows what it showed
+// while its tiles ask again. It outlives the board, and is of one viewer and one client: the
+// provider makes a new one when either changes. A tile's key holds all its answer depends on
+// (`tileKeys`), so an answer is only ever shown for the question it answered.
+
+/** The most answers held, and the most rows among them: the longest unused go first. */
+const MOST = { answers: 200, rows: 50_000 };
+
+const rowsOf = (result: TileResult) => ("error" in result ? 0 : result.rows.length);
+
+/** Whether an answer may be shown again: a refusal, or one the viewer may not see, never is. */
+const keeps = (result: TileResult) => !("error" in result) && result.unreadable !== true;
+
+/** What a tile store reads and writes of the provider's memory. */
+export type AnswerMemory = {
+	get: (key: string) => TileResult | undefined;
+	/** Holds a key's newest answer; one that may not be shown again takes the held one away. */
+	put: (key: string, result: TileResult) => void;
+	/** Forgets everything: the viewer was turned away, or a dashboard was refused. */
+	clear: () => void;
+};
+
+export function createAnswerMemory(most = MOST): AnswerMemory {
+	const held = new Map<string, TileResult>();
+	let rows = 0;
+	const drop = (key: string) => {
+		const was = held.get(key);
+		if (was === undefined) return;
+		rows -= rowsOf(was);
+		held.delete(key);
+	};
+	return {
+		get: (key) => held.get(key),
+		put: (key, result) => {
+			// Taken out first, so a key put again is the newest.
+			drop(key);
+			if (!keeps(result)) return;
+			held.set(key, result);
+			rows += rowsOf(result);
+			for (const oldest of held.keys()) {
+				if (held.size <= most.answers && rows <= most.rows) break;
+				drop(oldest);
+			}
+		},
+		clear: () => {
+			held.clear();
+			rows = 0;
+		},
+	};
+}

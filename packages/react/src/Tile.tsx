@@ -11,9 +11,11 @@ import { useDashboards } from "./context";
 import { EVERY_DATE, spanKey, wasRead } from "./dates-shown";
 import { DrillWaiting, useTileDrill } from "./drill/host";
 import { describedBy, isLine, type TileDrill } from "./drill/props";
-import { ExploreButton } from "./explore-action";
-import { ExportButton } from "./export/ExportButton";
+import { useTileExplore } from "./explore-action";
+import { csvOf, exportRows } from "./export/csv";
+import { downloadCsv } from "./export/download";
 import { formatPeriod } from "./format-time";
+import type { Messages } from "./messages";
 import { useDashboardMotion } from "./motion";
 import { useTileNotes } from "./notes";
 import { TileNotes } from "./notes/TileNotes";
@@ -22,8 +24,14 @@ import { useRoving } from "./roving";
 import { ScopeContext, SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
 import { rendererOf, TileState, Unrendered } from "./TileState";
+import { type TileAction, TileActions } from "./tile-actions";
 import { TileBoundary } from "./tile-boundary";
-import { BoardHeadedContext, BoardZoneContext, NotUpdatedContext } from "./useTiles";
+import {
+	BoardHeadedContext,
+	BoardZoneContext,
+	NoneUpdatedContext,
+	NotUpdatedContext,
+} from "./useTiles";
 
 type Props = {
 	widgetId: string;
@@ -280,43 +288,57 @@ function BareTile({ widgetId, widget }: Pick<Props, "widgetId" | "widget">) {
 	);
 }
 
-/** A tile's Rows (where it drills) and CSV: shown only for an answer with a value to open. */
-function RowsAndCsv(props: {
+/** A tile's Rows (where it drills) and CSV: offered only for an answer with a value to open. */
+function rowsAndCsv(a: {
 	widget: Widget;
 	answer: Extract<TileResult, { rows: unknown }>;
 	drill: TileDrill | undefined;
 	/** Its next answer is being read (a new view): the one shown is not saved as a file meanwhile. */
 	reading: boolean;
-}) {
-	const { messages } = useDashboards();
-	const { drill, widget, answer } = props;
-	if (listsRecords(widget)) return null;
-	return (
-		<>
-			{drill === undefined ? null : (
-				<button
-					type="button"
-					className="dd-tile-rows dd-tile-open-rows"
-					data-roving=""
-					tabIndex={-1}
-					aria-label={messages.rowsBehind(widget.title)}
-					onClick={() => {
-						drill.openAll(rowsEntry(widget, answer));
-					}}
-				>
-					{messages.rows}
-				</button>
-			)}
-			<ExportButton title={widget.title} answer={answer} disabled={props.reading} />
-		</>
-	);
+	csv: boolean;
+	messages: Messages;
+}): TileAction[] {
+	const { drill, widget, answer, messages } = a;
+	if (listsRecords(widget)) return [];
+	const rows: TileAction[] =
+		drill === undefined
+			? []
+			: [
+					{
+						id: "rows",
+						label: messages.rows,
+						name: messages.rowsBehind(widget.title),
+						disabled: false,
+						run: () => {
+							drill.openAll(rowsEntry(widget, answer));
+						},
+					},
+				];
+	if (!a.csv) return rows;
+	return [
+		...rows,
+		{
+			id: "csv",
+			label: messages.csv,
+			name: messages.csvLabel(widget.title),
+			disabled: a.reading,
+			run: () => {
+				downloadCsv(widget.title, csvOf(answer, messages));
+			},
+		},
+	];
 }
 
 /**
  * A framed tile's title, its mark, its actions (its own, the page's, the host's menu) and the line
  * under its title.
  */
-function TileHeader(props: Props & { children: ReactNode }) {
+function TileHeader(
+	props: Props & {
+		actionList: readonly TileAction[];
+		exportRows: (() => string[][]) | undefined;
+	},
+) {
 	const { components, messages } = useDashboards();
 	const { TileMenu, TileMark } = components;
 	const { widget } = props;
@@ -346,9 +368,16 @@ function TileHeader(props: Props & { children: ReactNode }) {
 				) : null}
 				{TileMark ? <TileMark widgetId={props.widgetId} widget={widget} /> : null}
 				<span className="dd-tile-actions" data-roving-actions="">
-					{props.children}
+					<TileActions widget={widget} actions={props.actionList} folds={TileMenu === undefined} />
 					{props.actions}
-					{TileMenu ? <TileMenu widgetId={props.widgetId} widget={widget} /> : null}
+					{TileMenu ? (
+						<TileMenu
+							widgetId={props.widgetId}
+							widget={widget}
+							actions={props.actionList}
+							{...(props.exportRows === undefined ? {} : { exportRows: props.exportRows })}
+						/>
+					) : null}
 				</span>
 			</header>
 			{(widget.description ?? "") === "" ? null : (
@@ -377,6 +406,32 @@ const busyMarks = (loading: boolean, asking: boolean | undefined, waiting: boole
 	...(waiting ? { "data-drill-waiting": "" } : {}),
 });
 
+/** What a reader can do with a tile, in order, and the rows its CSV file holds where it offers one. */
+function useTileActions(
+	props: Props,
+	opened: Extract<TileResult, { rows: unknown }> | undefined,
+	drill: ReturnType<typeof useTileDrill>,
+) {
+	const { messages, csv } = useDashboards();
+	const explore = useTileExplore(props.widgetId, props.widget);
+	const own =
+		opened === undefined
+			? []
+			: rowsAndCsv({
+					widget: props.widget,
+					answer: opened,
+					drill,
+					reading: props.loading,
+					csv,
+					messages,
+				});
+	const saves = own.some((action) => action.id === "csv" && !action.disabled);
+	return {
+		actions: explore === undefined ? own : [...own, explore],
+		saved: saves && opened !== undefined ? () => exportRows(opened, messages) : undefined,
+	};
+}
+
 function FramedTile(props: Props) {
 	const { mode } = useDashboardMotion();
 	const { messages } = useDashboards();
@@ -387,6 +442,7 @@ function FramedTile(props: Props) {
 	// being signed out or the request having failed.
 	const stale = useContext(NotUpdatedContext).get(props.widgetId);
 	const notUpdated = stale !== undefined;
+	const saidOnce = useContext(NoneUpdatedContext);
 	// Each mark is read with the note, so a value reached by Tab is not heard as the answer to these.
 	const noteId = useId();
 	const drill = useMemo(
@@ -397,6 +453,7 @@ function FramedTile(props: Props) {
 	const roving = useRoving<HTMLElement>();
 	// What it stands for opens only when it has a value: Rows, CSV and its marks.
 	const opened = opensRows(props.result) ? props.result : undefined;
+	const { actions, saved } = useTileActions(props, opened, drill);
 	return (
 		<section
 			{...roving}
@@ -407,15 +464,10 @@ function FramedTile(props: Props) {
 			data-widget={props.widgetId}
 			{...(notUpdated ? { "data-not-updated": "" } : {})}
 		>
-			<TileHeader {...props}>
-				{opened === undefined ? null : (
-					<RowsAndCsv widget={props.widget} answer={opened} drill={drill} reading={props.loading} />
-				)}
-				<ExploreButton widgetId={props.widgetId} widget={props.widget} />
-			</TileHeader>
+			<TileHeader {...props} actionList={actions} exportRows={saved} />
 			<Span result={props.result} shared={props.sharedSpan} />
 			{notUpdated ? (
-				<p id={noteId} className="dd-tile-note dd-not-updated">
+				<p id={noteId} className={`dd-tile-note dd-not-updated${saidOnce ? " dd-sr-only" : ""}`}>
 					{stale === "signedOut" ? messages.tileNotUpdated : messages.tileNotUpdatedYet}
 				</p>
 			) : null}

@@ -24,6 +24,8 @@ export type GridProps = {
 	pending: ReadonlySet<string>;
 	/** Of those, the ones a request asks for now: they show the moving line. */
 	asked: ReadonlySet<string>;
+	/** The dashboard says the dates its tiles cover, so they need not. */
+	datesSaid: boolean;
 	edit: DraftEditor;
 	onEdit: (widgetId: string) => void;
 	/** The widget just added or changed: brought into view and marked for a moment. */
@@ -123,12 +125,10 @@ export function Grid(props: GridProps) {
 	const widgets = useSameWidgets(doc.widgets);
 	const { onEdit, onRemove, onStep } = useTileCalls(edit, props);
 	const editing = edit.draft !== undefined && arrangeable;
-	const view = useViewGrid(
-		props.tab.layout,
-		widgets,
-		props.results,
-		editing ? arrange.layout : undefined,
-	);
+	const view = useViewGrid(props.tab.layout, widgets, props.results, {
+		editingLayout: editing ? arrange.layout : undefined,
+		said: props.datesSaid,
+	});
 	// Read, the order is the drawn layout's, with overlaps a host's older layout keeps resolved;
 	// edited, the saved one's, which a drag never reorders.
 	const cells = useReadingOrder(editing ? props.tab.layout : view.layout, view.layout);

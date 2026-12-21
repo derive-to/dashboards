@@ -830,14 +830,18 @@
 		gap: 4px 8px;
 		margin-bottom: 10px;
 	}
-	/* A narrow tile keeps its title readable: its marks open what is behind them, so Rows goes. */
+	/* A narrow tile keeps its title readable: its buttons fold into one, with a menu of them. */
 	.dd-dashboard .dd-tile-header {
 		container: dd-tile-head / inline-size;
 	}
 	@container dd-tile-head (max-width: 260px) {
 		.dd-tile-open-rows,
-		.dd-tile-explore {
+		.dd-tile-explore,
+		.dd-tile-rows[data-folds] {
 			display: none;
+		}
+		.dd-tile-rows.dd-tile-more {
+			display: inline-block;
 		}
 	}
 	/* A line under the title says what the tile shows: muted, small, two lines at most. */
@@ -879,6 +883,9 @@
 		border-radius: var(--dd-radius-small);
 		padding: 2px 8px;
 		cursor: pointer;
+	}
+	.dd-tile-more {
+		display: none;
 	}
 	.dd-tile-rows:hover,
 	.dd-records-more:hover {
@@ -2243,6 +2250,10 @@
 	   the surface with a hairline, so what scrolls under it never shows through; under the
 	   Share panel, which sits at the same foot on a phone. */
 	.dd-unreachable {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
 		position: sticky;
 		bottom: var(--dd-gap);
 		z-index: 5;

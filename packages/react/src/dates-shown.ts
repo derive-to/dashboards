@@ -2,6 +2,7 @@ import { isDateRange, type Picks, type TileResult } from "@derive-to/dashboards-
 import { useState } from "react";
 import { formatPeriod } from "./format-time";
 import type { Messages } from "./messages";
+import type { Stale } from "./tile-store";
 
 // The dates a dashboard says it is showing: the span most of its tiles cover, from the answers
 // to the picks as they are now. The one owner of that rule: which tiles count, what most is.
@@ -45,8 +46,29 @@ export function sharedSpan(results: Results, waiting = 0): string | undefined {
 	return top !== undefined && top[1] * 2 > read ? top[0] : undefined;
 }
 
-/** A dashboard's tiles: their answers, and the tiles still waiting for the answer to the picks as they are. */
-type Tiles = { results: Results; pending: ReadonlySet<string> };
+/**
+ * A dashboard's tiles: their answers, the tiles still waiting for the answer to the picks as they
+ * are, and those that show an earlier one because that answer did not come.
+ */
+type Tiles = {
+	results: Results;
+	pending: ReadonlySet<string>;
+	notUpdated: ReadonlyMap<string, Stale>;
+};
+
+/**
+ * The span the grid's tiles leave out, said once for them. A tile that shows an earlier answer
+ * says its own dates beside tiles that are up to date; where none is, they share the one the
+ * dashboard says (`said`), and each says it where the dashboard cannot.
+ */
+export function gridSpan(
+	results: Results,
+	a: { notUpdated: Tiles["notUpdated"]; said: boolean },
+): string | undefined {
+	const updated = new Map([...results].filter(([widget]) => !a.notUpdated.has(widget)));
+	if (updated.size > 0) return sharedSpan(updated);
+	return a.said ? sharedSpan(results) : undefined;
+}
 
 /** The answer of a tile that covers the span most tiles do; none when the tiles share none. */
 function sharedAnswer(results: Results, waiting = 0) {
@@ -61,13 +83,16 @@ function sharedAnswer(results: Results, waiting = 0) {
  * which is of the picks before, so only the tiles that have answered say, and they say once
  * they are most of the tiles whatever the rest answer: the first tile to answer does not speak
  * for a dashboard of five. Undefined when the tiles share none. Null while a tile that could
- * say is still waiting.
+ * say is still waiting, or shows an answer to the picks before: its dates are not these picks'.
  */
 function sayingOf(tiles: Tiles) {
-	const answered = new Map([...tiles.results].filter(([widget]) => !tiles.pending.has(widget)));
+	const unknown = (widget: string) => tiles.pending.has(widget) || tiles.notUpdated.has(widget);
+	const answered = new Map([...tiles.results].filter(([widget]) => !unknown(widget)));
 	const one = sharedAnswer(answered, tiles.pending.size);
 	if (one !== undefined) return one;
-	return tiles.pending.size > 0 ? null : undefined;
+	return tiles.pending.size > 0 || (tiles.notUpdated.size > 0 && answered.size === 0)
+		? null
+		: undefined;
 }
 
 /**

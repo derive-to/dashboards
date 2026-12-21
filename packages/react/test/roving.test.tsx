@@ -101,6 +101,46 @@ describe("a tile's marks are one tab stop", () => {
 	});
 });
 
+describe("a mark that cannot be reached", () => {
+	const roving = (folded: boolean, answered: boolean) => (
+		<Roving>
+			{answered ? (
+				<button type="button" data-roving="">
+					Value
+				</button>
+			) : null}
+			<span data-roving-actions="">
+				<button type="button" data-roving="" style={folded ? { display: "none" } : {}}>
+					Explore
+				</button>
+				<button type="button" data-roving="">
+					More
+				</button>
+			</span>
+		</Roving>
+	);
+	const reached = () =>
+		[...document.querySelectorAll<HTMLElement>("[data-roving]")]
+			.filter((item) => item.tabIndex === 0)
+			.map((item) => item.textContent);
+
+	it("never holds the tab stop, nor takes an arrow key", () => {
+		render(roving(true, true));
+		expect(reached()).toEqual(["Value"]);
+		const value = screen.getByText("Value");
+		value.focus();
+		fireEvent.keyDown(value, { key: "ArrowDown" });
+		expect(document.activeElement?.textContent).toBe("More");
+	});
+
+	it("gives the stop to the answer's first mark once it is drawn, though a button came first", async () => {
+		const shown = render(roving(false, false));
+		expect(reached()).toEqual(["Explore"]);
+		shown.rerender(roving(false, true));
+		await expect.poll(reached).toEqual(["Value"]);
+	});
+});
+
 describe("a dashboard", () => {
 	it("gives each tile's marks one tab stop, a headline's and its period before's included", async () => {
 		render(
@@ -130,9 +170,10 @@ describe("a dashboard", () => {
 		);
 		await screen.findByRole("button", { name: /^open, 3\. Open what is behind it\.$/u });
 		const tile = '.dd-tile[data-widget="byStatus"]';
-		// Its marks, Rows and CSV: past the column heads' sort buttons, the tile is one stop.
+		// Its marks, Rows and CSV, and the menu a narrow tile folds them into (which only the theme,
+		// not read here, hides): past the column heads' sort buttons, the tile is one stop.
 		const marks = [...document.querySelectorAll<HTMLElement>(`${tile} [data-roving]`)];
-		expect(marks.filter((m) => m.matches(".dd-tile-rows"))).toHaveLength(2);
+		expect(marks.filter((m) => m.matches(".dd-tile-rows:not(.dd-tile-more)"))).toHaveLength(2);
 		expect(marks.filter((m) => m.tabIndex === 0)).toHaveLength(1);
 		const data = [...document.querySelectorAll<HTMLElement>(`${tile} [data-roving][data-drill]`)];
 		const last = data.at(-1) as HTMLElement;

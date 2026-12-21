@@ -39,6 +39,8 @@ import { fieldIn, type Meta } from "./labels";
 /** The builder's changes to measures, groups, time and filters. Calcs are in `calc.ts`. */
 
 const GROUP_LIMIT = 10;
+/** A group that splits a chart into series starts at as many as there are series colours, so none repeats. */
+const SPLIT_LIMIT = 6;
 const sourceOf = (member: string) => parseMemberId(member)?.source ?? member;
 
 /**
@@ -129,11 +131,12 @@ export function addGroup(
 	const query = state.query;
 	const has = (query?.dimensions ?? []).some((d) => d.member === member && sameAsk(d, extra));
 	if (query === undefined || has) return state;
+	const splits = (query.dimensions ?? []).length > 0 || query.time?.grain !== undefined;
 	const dimension = {
 		id: freshId(query, lastPart(member)),
 		member,
 		...extraOf(extra),
-		limit: GROUP_LIMIT,
+		limit: splits ? SPLIT_LIMIT : GROUP_LIMIT,
 		other: true,
 	};
 	const before = (query.dimensions ?? []).map((d) => ({ ...d, other: false }));

@@ -1,0 +1,120 @@
+import type { TileResult, TilesRequest } from "@derive-to/dashboards-core";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createAnswerMemory } from "../src/answer-memory";
+import { Dashboard, DashboardsError, DashboardsProvider, ENGLISH } from "../src/index";
+import { fakeClient, receipt } from "./fake";
+
+// A dashboard opened again shows the answers it last drew while its tiles ask again, for the
+// same viewer, client, filters and version. What may not be shown again is forgotten.
+
+afterEach(() => {
+	cleanup();
+	vi.restoreAllMocks();
+});
+
+/** A client whose tiles wait while `net.held`, or are turned away while `net.away`. */
+function client(net: { held: boolean; away: boolean }) {
+	const asked: TilesRequest[] = [];
+	const real = fakeClient(asked);
+	return {
+		asked,
+		client: {
+			...real,
+			async *tiles(request: TilesRequest, signal?: AbortSignal) {
+				if (net.away)
+					throw new DashboardsError(401, { code: "NO_HANDLER", message: "Signed out." });
+				if (net.held) await new Promise(() => {});
+				yield* real.tiles(request, signal);
+			},
+		},
+	};
+}
+
+const page = (a: {
+	client: ReturnType<typeof client>["client"];
+	open: boolean;
+	viewer?: string;
+}) => (
+	<DashboardsProvider client={a.client} locale="en-US" viewerKey={a.viewer ?? "ada"}>
+		{a.open ? <Dashboard id="default:acme" /> : <p>Elsewhere</p>}
+	</DashboardsProvider>
+);
+
+/** Opens the dashboard and reads it, then leaves it with its next answers held back. */
+async function readThenLeft() {
+	const net = { held: false, away: false };
+	const served = client(net);
+	const shown = render(page({ client: served.client, open: true }));
+	await screen.findByText("1,234");
+	net.held = true;
+	shown.rerender(page({ client: served.client, open: false }));
+	expect(screen.queryByText("1,234")).toBeNull();
+	return { net, served, shown };
+}
+
+describe("a dashboard opened again", () => {
+	it("shows its last answers at once, busy, while it asks for them again", async () => {
+		const { served, shown } = await readThenLeft();
+		shown.rerender(page({ client: served.client, open: true }));
+		const tile = (await screen.findByText("1,234")).closest(".dd-tile");
+		expect(tile?.getAttribute("aria-busy")).toBe("true");
+	});
+
+	it("never shows a refusal from memory: that tile waits for its answer", async () => {
+		const { served, shown } = await readThenLeft();
+		shown.rerender(page({ client: served.client, open: true }));
+		await screen.findByText("1,234");
+		expect(screen.queryByText("Only admins can see revenue.")).toBeNull();
+	});
+
+	it("shows another viewer nothing of it", async () => {
+		const { served, shown } = await readThenLeft();
+		shown.rerender(page({ client: served.client, open: true, viewer: "bea" }));
+		await screen.findByText("Open tasks");
+		expect(screen.queryByText("1,234")).toBeNull();
+	});
+
+	it("shows nothing of it once a request was turned away: the session may have ended", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const { net, served, shown } = await readThenLeft();
+		net.away = true;
+		shown.rerender(page({ client: served.client, open: true }));
+		await screen.findByText(ENGLISH.dashboardSignedOutShown);
+		shown.rerender(page({ client: served.client, open: false }));
+		net.away = false;
+		shown.rerender(page({ client: served.client, open: true }));
+		await screen.findByText("Open tasks");
+		expect(screen.queryByText("1,234")).toBeNull();
+	});
+});
+
+describe("the memory of answers", () => {
+	const answer = (rows: number): TileResult => ({
+		widgetId: "w",
+		columns: [],
+		rows: Array.from({ length: rows }, () => []),
+		status: "complete",
+		receipt,
+	});
+	const held = (memory: ReturnType<typeof createAnswerMemory>, keys: readonly string[]) =>
+		keys.filter((key) => memory.get(key) !== undefined);
+
+	it("holds the newest answers, by count and by rows, the oldest gone first", () => {
+		const memory = createAnswerMemory({ answers: 2, rows: 10 });
+		for (const key of ["a", "b", "c"]) memory.put(key, answer(1));
+		expect(held(memory, ["a", "b", "c"])).toEqual(["b", "c"]);
+		memory.put("b", answer(1));
+		memory.put("d", answer(9));
+		expect(held(memory, ["a", "b", "c", "d"])).toEqual(["b", "d"]);
+		memory.put("e", answer(11));
+		expect(held(memory, ["a", "b", "c", "d", "e"])).toEqual([]);
+	});
+
+	it("drops a key's answer once its newest may not be shown again", () => {
+		const memory = createAnswerMemory();
+		memory.put("a", answer(1));
+		memory.put("a", { widgetId: "w", error: { code: "FORBIDDEN", message: "No." } });
+		expect(memory.get("a")).toBeUndefined();
+	});
+});

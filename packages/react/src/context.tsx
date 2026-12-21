@@ -9,6 +9,7 @@ import {
 	useState,
 } from "react";
 import { SWRConfig, unstable_serialize } from "swr";
+import { type AnswerMemory, createAnswerMemory } from "./answer-memory";
 import { contextKeyFor, type DashboardsClient } from "./client";
 import { FilterBar, type FilterBarOptions, type FilterBarProps } from "./FilterBar";
 import type { LocalOptions } from "./local-tiles";
@@ -22,6 +23,7 @@ import type {
 	TextareaProps,
 } from "./primitives";
 import { BUILTIN_RENDERERS, type TileRenderer } from "./renderers/index";
+import type { TileAction } from "./tile-actions";
 import type { TileError } from "./tile-boundary";
 
 /** The props every link the library draws passes: a router's link component takes them. */
@@ -54,6 +56,8 @@ type Value = {
 	authorName?: (author: Author) => string | undefined;
 	/** Who answers and for whom: the viewer's key and the client, so no cache serves another viewer. */
 	cacheScope: string;
+	/** The answers lately drawn in that scope, so a dashboard opened again shows them while it asks again. */
+	memory: AnswerMemory;
 	/** Tile answers already read, by dashboard id: drawn at once, and not asked for again. */
 	served?: ServedTiles;
 	/** The dashboard read with the initial tile answers, when the host supplied it. */
@@ -191,8 +195,16 @@ function useBoundClient(client: DashboardsClient, context: unknown): DashboardsC
 	);
 }
 
-/** What a host's tile menu is drawn for: the tile's widget and its id on the dashboard. */
-export type TileMenuProps = { widgetId: string; widget: Widget };
+/** What a host's tile mark is drawn for: the tile's widget and its id on the dashboard. */
+export type TileMarkProps = { widgetId: string; widget: Widget };
+
+/** What a host's tile menu is drawn for: the tile, and what a reader can do with it. */
+export type TileMenuProps = TileMarkProps & {
+	/** The tile's own actions as they stand (Rows, CSV, Explore), for the menu to list. */
+	actions: readonly TileAction[];
+	/** The headings and rows its CSV holds, to save another way; absent where it has none to save. */
+	exportRows?: () => string[][];
+};
 
 /** What a host's value icon is drawn for: a dimension's model member and one of its values. */
 export type ValueIconProps = { dimension: string; value: string };
@@ -208,7 +220,7 @@ export type Components = {
 	FilterBar: ComponentType<FilterBarProps & FilterBarOptions>;
 	TileMenu?: ComponentType<TileMenuProps>;
 	/** Drawn beside a framed tile's title, always shown: what scopes the tile (its own filter). */
-	TileMark?: ComponentType<TileMenuProps>;
+	TileMark?: ComponentType<TileMarkProps>;
 	ValueIcon?: ComponentType<ValueIconProps>;
 	/**
 	 * The controls the kit draws everywhere else, each the kit's own unless given: `Select` for
@@ -244,6 +256,8 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 	const notes = props.notes === true;
 	const local = props.local === true ? {} : props.local === false ? undefined : props.local;
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: another viewer or client starts an empty memory.
+	const memory = useMemo(() => createAnswerMemory(), [cacheScope]);
 	const bound = useBoundClient(client, props.context);
 	const contextKey = bound.contextKey ?? "absent";
 	// Preloaded props belong to the viewer, client and context that hydrated this provider.
@@ -258,6 +272,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			client: bound,
 			contextKey,
 			cacheScope,
+			memory,
 			renderers: { ...BUILTIN_RENDERERS, ...renderers },
 			...(locale === undefined ? {} : { locale }),
 			messages: withDefaultMessages(messages),
@@ -275,6 +290,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			bound,
 			contextKey,
 			cacheScope,
+			memory,
 			renderers,
 			locale,
 			messages,

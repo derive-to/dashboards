@@ -36,6 +36,7 @@ export {
 	type LinkComponent,
 	type LinkProps,
 	type ServedTiles,
+	type TileMarkProps,
 	type TileMenuProps,
 	useDashboards,
 	type ValueIconProps,
@@ -145,6 +146,7 @@ export { pointCell, pointText, rowAt } from "./series-points";
 export { chartColors, type SeriesSlots, type SplitSeries, seriesSlots } from "./series-slots";
 export { type DashboardShell, useBoardShell } from "./shell";
 export { Tile } from "./Tile";
+export type { TileAction } from "./tile-actions";
 export type { TileError } from "./tile-boundary";
 export { tapOpens, useTapPreview } from "./touch";
 // The layers <Dashboard> is made of, for a view of a host's own: the dashboard and its

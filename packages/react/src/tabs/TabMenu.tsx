@@ -1,42 +1,8 @@
 import type { Tab } from "@derive-to/dashboards-core";
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useDashboards } from "../context";
 import { Popover } from "../filters/popover";
-
-/** Arrow keys, Home and End move between the menu's items, as the ARIA menu pattern asks. */
-function moveInMenu(event: KeyboardEvent<HTMLDivElement>) {
-	const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]")];
-	const at = items.findIndex((item) => item === document.activeElement);
-	const last = items.length - 1;
-	const to: Record<string, number> = {
-		ArrowDown: at >= last ? 0 : at + 1,
-		ArrowUp: at <= 0 ? last : at - 1,
-		Home: 0,
-		End: last,
-	};
-	const next = to[event.key];
-	if (next === undefined) return;
-	event.preventDefault();
-	items[next]?.focus();
-}
-
-/** One item of the menu. Off, it is still reached and read, and does nothing. */
-function Item(props: { label: string; off: boolean; onPick: () => void }) {
-	return (
-		<button
-			type="button"
-			role="menuitem"
-			tabIndex={-1}
-			className="dd-fb-preset dd-tab-item"
-			aria-disabled={props.off}
-			onClick={() => {
-				if (!props.off) props.onPick();
-			}}
-		>
-			{props.label}
-		</button>
-	);
-}
+import { MenuItem, moveInMenu } from "../menu-items";
 
 /** Where Remove stands: asking or not, and the id of the question it is described by. */
 type Ask = { on: boolean; set: (on: boolean) => void; id: string };
@@ -112,13 +78,13 @@ function MenuBody(props: {
 	return (
 		<>
 			<div role="menu" aria-label={props.label} className="dd-fb-menu" onKeyDown={moveInMenu}>
-				<Item label={messages.renameTab} off={busy} onPick={pick(actions.rename)} />
-				<Item
+				<MenuItem label={messages.renameTab} off={busy} onPick={pick(actions.rename)} />
+				<MenuItem
 					label={messages.moveTabLeft}
 					off={busy || actions.left === undefined}
 					onPick={pick(actions.left)}
 				/>
-				<Item
+				<MenuItem
 					label={messages.moveTabRight}
 					off={busy || actions.right === undefined}
 					onPick={pick(actions.right)}

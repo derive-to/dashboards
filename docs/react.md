@@ -1235,8 +1235,13 @@ calc is never taken for one, whatever its id. A favorite this person may not cha
 shows a plain star. Under `places`, a change too small for them still says which way it went and a
 value that is not zero never reads as zero.
 
-The provider's `components` take parts a host draws. `TileMenu` (`{ widgetId, widget }`) is
-drawn after a framed tile's own actions, and `ValueIcon` (`{ dimension, value }`) before a
+The provider's `components` take parts a host draws. `TileMenu` (`{ widgetId, widget, actions,
+exportRows? }`) is drawn after a framed tile's own actions: `actions` are the tile's own (Rows, CSV
+and Explore, each `{ id, label, name, disabled, run }`), for a host that lists them in its one menu,
+and `exportRows()` gives the rows the CSV file holds, the header first, where the tile offers one.
+Where a tile's head is too narrow for its buttons they fold into one menu of the kit's
+(`messages.tileOptions(title)`), unless the host draws a `TileMenu`. `TileMark` (the same first two
+props) is drawn beside the tile's title, and `ValueIcon` (`{ dimension, value }`) before a
 dimension's value in a table's rows (a logo, an avatar); either draws nothing where it returns
 null. `FilterBar` replaces the whole filter bar (see [Filters](filters.md)).
 
@@ -3221,9 +3226,18 @@ Sign in again to update it." (`messages.tileNotUpdated`), and no longer says
 which filters did not reach it, until the viewer comes back to the page and it is asked for
 again. A tile whose answer to a new pick did not arrive, or that the server failed, is marked
 the same way and says "Showing the last result. Trying again."
-(`messages.tileNotUpdatedYet`) until its own answer is in, and the dashboard says how many
-tiles are so once, to a screen reader (`messages.tilesNotUpdatedYet(tiles)`): it never shows the answer to the
-filters before as the answer to these. A filter's list of values that found the viewer signed out says "Sign in again to load
+(`messages.tileNotUpdatedYet`) until its own answer is in, and the dashboard says once how many
+tiles are so (`messages.tilesNotUpdatedYet(tiles)`), with "Try again" beside it. Where no tile is
+up to date, that one line is the only one seen, and each tile's note is for a screen reader. The
+dates a dashboard says are only ever those of tiles that are up to date: after a new range that did
+not arrive, each tile says the dates it does show. It never shows the answer to the
+filters before as the answer to these.
+
+A dashboard opened again under the same provider shows the answers it last drew at once, marked
+busy, while its tiles ask again. The provider keeps them for one viewer and one client
+(`viewerKey`, `client`), each under the whole question it answers, and never keeps a refusal. It
+forgets them all when a request is turned away. Keep the provider above your pages for this to
+reach from one page to the next. A filter's list of values that found the viewer signed out says "Sign in again to load
 the values." with no Retry. To send a signed-out viewer to your sign-in page yourself, give
 the client `onSignedOut`:
 

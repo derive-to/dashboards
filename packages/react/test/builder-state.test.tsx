@@ -80,6 +80,19 @@ describe("the builder's state", () => {
 		});
 	});
 
+	it("starts a group that splits the chart at as many values as there are series colours", () => {
+		const limits = (state: ReturnType<typeof start>) =>
+			state.query?.dimensions?.map((d) => [d.limit, d.other]);
+		const grouped = b.addGroup(META, start(), "task.status");
+		expect(limits(grouped)).toEqual([[10, true]]);
+		expect(limits(b.addGroup(META, grouped, "task.priority"))).toEqual([
+			[10, false],
+			[6, true],
+		]);
+		const overTime = b.setTime(META, start(), { grain: "week" });
+		expect(limits(b.addGroup(META, overTime, "task.status"))).toEqual([[6, true]]);
+	});
+
 	it("removes what read a measure when the measure goes, and a new source starts over", () => {
 		let state = b.addMeasure(META, start(), "task.hours");
 		state = b.addGroup(META, state, "task.status");
