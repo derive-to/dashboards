@@ -50,6 +50,9 @@ const UNGROUPED = WON.map(({ group: _group, ...point }) => point);
 const drawn = (options: Partial<DensityOptions> = {}, points = DEALS, room = env): Scene =>
 	densityChart(points, { measure: score, ...options }, room);
 
+/** The deals with each group's palette place on its points, as a dashboard's book gives them. */
+const PLACED = DEALS.map((point) => ({ ...point, slot: point.group === "Won" ? 4 : 1 }));
+
 /** The curves' lines, in drawing order. */
 const lines = (scene: Scene) => of(scene, "line", "path");
 
@@ -172,6 +175,20 @@ describe("a density chart draws", () => {
 		expect(paints(drawn({ slot: 2 })).lines).toEqual([
 			["Won", "--dd-series-3"],
 			["Lost", "--dd-series-4"],
+		]);
+	});
+
+	it("each group in the palette place its points ask for, one with no place in the first left", () => {
+		const strokes = (points: readonly SwarmPoint<Value>[]) =>
+			lines(drawn({}, points)).map((line) => [line.key, line.stroke]);
+		expect(strokes(PLACED)).toEqual([
+			["Won", "--dd-series-5"],
+			["Lost", "--dd-series-2"],
+		]);
+		expect(strokes([...PLACED, ...group("Open", [30])])).toEqual([
+			["Won", "--dd-series-5"],
+			["Lost", "--dd-series-2"],
+			["Open", "--dd-series-1"],
 		]);
 	});
 

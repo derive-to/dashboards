@@ -26,8 +26,8 @@ export type AnswerSwarm = {
 	/**
 	 * A point a row of the answer, in its order: keyed by its raw cell (`keyAt` says a row's key,
 	 * for `focus`), named as the tile names it, with its value (a number, or a decimal's own
-	 * digits as the answer gives them), its group's name when the answer has a second field, and
-	 * its size when it has a second value.
+	 * digits as the answer gives them), its group's name and palette place when the answer has a
+	 * second field, and its size when it has a second value.
 	 */
 	points: SwarmPoint[];
 	/** How the values read, from the first value's column (`measureOf`). */
@@ -76,6 +76,8 @@ export function answerSwarm({ answer, slots, ...format }: AnswerOf): AnswerSwarm
 		label: cell.point.x,
 		value: valueAt(answer, cell.row, value),
 		...(grouped ? { group: cell.series.label } : {}),
+		// A group keeps its place in the dashboard's book, so it wears one colour on every tile.
+		...(grouped && cell.series.slot !== undefined ? { slot: cell.series.slot } : {}),
 		...(size === undefined ? {} : { size: valueAt(answer, cell.row, size) }),
 	}));
 	const keys = new Map(cells.map(({ cell, key }) => [cell.row, key]));

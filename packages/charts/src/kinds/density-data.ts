@@ -43,6 +43,8 @@ export type Group = {
 	label: string;
 	values: readonly number[];
 	place: number;
+	/** The palette place its points ask for, when any does. */
+	slot: number | undefined;
 	/** Whether a host named it: the points in no group were not. */
 	named: boolean;
 };
@@ -59,9 +61,13 @@ export type Read = {
 /** Each list of points as read, while it holds what it held (`once`, by the list as checked): a resize reads it no more. */
 const READ: Kept<Checked<readonly SwarmPoint<ValueIn>[]>, Read> = new WeakMap();
 
-/** The values that can be drawn, by group: each named group's in the order the groups first come, and those of no group. */
+/**
+ * The values that can be drawn, by group: each named group's in the order the groups first come,
+ * and those of no group; and the palette place each named group's points ask for, the first given.
+ */
 function byGroup(points: readonly SwarmPoint<ValueIn>[]) {
 	const named = new Map<string, number[]>();
+	const slots = new Map<string, number>();
 	const loose: number[] = [];
 	for (const [i, point] of points.entries()) {
 		const value = drawable(point.value, "points[#].value", i);
@@ -69,9 +75,11 @@ function byGroup(points: readonly SwarmPoint<ValueIn>[]) {
 		if (value === null) continue;
 		const into = name === undefined ? loose : (named.get(name) ?? []);
 		into.push(value);
-		if (name !== undefined) named.set(name, into);
+		if (name === undefined) continue;
+		named.set(name, into);
+		if (point.slot !== undefined && !slots.has(name)) slots.set(name, point.slot);
 	}
-	return { named, loose };
+	return { named, slots, loose };
 }
 
 /**
@@ -81,16 +89,24 @@ function byGroup(points: readonly SwarmPoint<ValueIn>[]) {
  */
 export function readOf(checked: Checked<readonly SwarmPoint<ValueIn>[]>, ungrouped: string): Read {
 	return once(READ, checked, [ungrouped], () => {
-		const { named, loose } = byGroup(checked.data);
+		const { named, slots, loose } = byGroup(checked.data);
 		const grouped = named.size > 0;
 		const groups = [...named].map(
-			([name, values], place): Group => ({ key: name, label: name, values, place, named: true }),
+			([name, values], place): Group => ({
+				key: name,
+				label: name,
+				values,
+				place,
+				slot: slots.get(name),
+				named: true,
+			}),
 		);
 		const rest: Group = {
 			key: grouped ? "" : ALONE,
 			label: grouped ? ungrouped : "",
 			values: loose,
 			place: groups.length,
+			slot: undefined,
 			named: false,
 		};
 		const all = [...groups, ...(loose.length > 0 ? [rest] : [])];

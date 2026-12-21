@@ -1,6 +1,6 @@
 import { densityChart, type HoverStop } from "@derive-to/dashboards-charts";
 import type { ResultColumn, TileAnswer } from "@derive-to/dashboards-core";
-import { ENGLISH, type TileRendererProps } from "@derive-to/dashboards-react";
+import { ENGLISH, seriesSlots, type TileRendererProps } from "@derive-to/dashboards-react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { answerSwarm, CHARTS_RENDERERS, DensityTile } from "../src/index";
@@ -152,6 +152,31 @@ describe("a density tile", () => {
 		expect(scene?.summary).toContain("Won");
 		expect(scene?.summary).toContain("Lost");
 		expect(scene?.hover?.stops.length).toBeGreaterThan(1);
+	});
+
+	it("draws each group in its place in the dashboard's book, whatever order the records come in", () => {
+		const slots = seriesSlots();
+		const placed = (rows: TileAnswer["rows"]) => {
+			const read = answerSwarm({
+				answer: answer([DEAL, OUTCOME, DEAL_SIZE], rows),
+				slots,
+				...FORMAT,
+			});
+			return new Map(read.points.map((point) => [point.group, point.slot]));
+		};
+		const rows = deals.rows.map((row) => row.slice(0, 3));
+		expect(placed(rows)).toEqual(
+			new Map([
+				["Won", 0],
+				["Lost", 1],
+			]),
+		);
+		expect(placed(rows.toReversed())).toEqual(
+			new Map([
+				["Lost", 1],
+				["Won", 0],
+			]),
+		);
 	});
 
 	it("draws one spread when the records fall into no groups", () => {

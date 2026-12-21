@@ -9,7 +9,7 @@ import { alongLine, type Marked, marked, type NoteRoom, uprightNotes } from "../
 import { xGrid } from "../marks/x-axis";
 import type { Paint, SceneNode } from "../scene/types";
 import { fitted } from "../text/measure";
-import { MARK, OTHER, PALETTE, paintAt, SPACE, seriesPaint, TEXT } from "../theme";
+import { MARK, OTHER, PALETTE, paintAt, paintsOf, SPACE, seriesPaint, TEXT } from "../theme";
 import { FEWEST, type Group, type Read } from "./density-data";
 import { curveOf, type DensityLayout, nameOf } from "./density-layout";
 
@@ -38,16 +38,17 @@ export type DensityAt = {
 };
 
 /**
- * Each group's colour by its place: palette places in the order given, counted on from the
- * chart's own (`slot`). Past the palette's six, and for the points in no group among groups
- * that have names, the quiet grey.
+ * Each group's colour. Where the points ask for a palette place, by the rule a chart's series
+ * take theirs by; else palette places in the order given, counted on from the chart's own
+ * (`slot`). Past the palette's six, and for the points in no group among groups that have names,
+ * the quiet grey.
  */
-export const groupPaints = (read: Read, slot: number): Paint[] =>
-	read.groups.map((group) =>
-		(group.named || !read.grouped) && group.place < PALETTE
-			? seriesPaint(slot + group.place)
-			: OTHER,
-	);
+export function groupPaints(read: Read, slot: number): Paint[] {
+	const quiet = (group: Group) => (!group.named && read.grouped) || group.place >= PALETTE;
+	if (read.groups.some((group) => group.slot !== undefined))
+		return paintsOf(read.groups.map((group) => ({ slot: group.slot, other: quiet(group) })));
+	return read.groups.map((group) => (quiet(group) ? OTHER : seriesPaint(slot + group.place)));
+}
 
 /** A group's colour: its place's. */
 export const colorOf = (group: Group, at: Pick<DensityAt, "paints">): Paint =>

@@ -7,6 +7,8 @@ import {
 	type TileRendererProps,
 	WidgetBuilder,
 } from "../src/index";
+import { SeriesSlotsContext } from "../src/scope";
+import { type SeriesSlots, seriesSlots } from "../src/series-slots";
 import { client } from "./builder-client";
 import { rule } from "./stylesheet";
 
@@ -62,6 +64,28 @@ describe("the builder's preview", () => {
 		fireEvent.keyDown(search, { key: "Enter" });
 		await screen.findByText("drawn");
 		expect(zones.at(-1)).toBe("America/New_York");
+	});
+
+	it("gives its renderer the board's palette book, so a value wears the colour it wears on the board", async () => {
+		const books: (SeriesSlots | undefined)[] = [];
+		const Spy = (props: TileRendererProps) => {
+			books.push(props.slots);
+			return <p>drawn</p>;
+		};
+		const book = seriesSlots();
+		render(
+			<DashboardsProvider client={client([])} locale="en-US" renderers={{ number: Spy }}>
+				<SeriesSlotsContext.Provider value={book}>
+					<WidgetBuilder backLabel="Team overview" onSave={noop} onCancel={noop} />
+				</SeriesSlotsContext.Provider>
+			</DashboardsProvider>,
+		);
+		const search = await screen.findByRole("combobox");
+		await screen.findByText("Hours logged");
+		fireEvent.change(search, { target: { value: "hou" } });
+		fireEvent.keyDown(search, { key: "Enter" });
+		await screen.findByText("drawn");
+		expect(books.at(-1)).toBe(book);
 	});
 
 	it("says it could not be drawn in its error state when its renderer throws, tells the host which, and the builder goes on", async () => {
