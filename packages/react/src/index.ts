@@ -38,6 +38,7 @@ export {
 	type RecordToolsProps,
 	type RecordValueProps,
 	type ServedTiles,
+	type TileActionsMenuProps,
 	type TileMarkProps,
 	type TileMenuProps,
 	useDashboards,

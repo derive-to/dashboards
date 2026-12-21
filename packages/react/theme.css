@@ -487,6 +487,10 @@
 		width: auto;
 		min-width: 180px;
 	}
+	/* A tile's menu is as wide as its few words, so it does not cover the tile. */
+	.dd-fb-pop.dd-tile-menu-pop {
+		min-width: 120px;
+	}
 	.dd-tab-menu-pop .dd-tab-item[aria-disabled="true"] {
 		color: var(--dd-muted);
 		background: none;
@@ -942,8 +946,12 @@
 		justify-content: start;
 	}
 	/* Its body keeps the room of a figure and the line under it from the start: waiting, answered
-	   and answered with its change it is as tall, so nothing under its row moves as they come. A
-	   host with another figure size says its own (`--dd-number-body`). */
+	   and answered with its change it is as tall, so nothing under its row moves as they come. One
+	   whose query holds the figure alone keeps the room of that only. A host with another figure
+	   size says its own (`--dd-number-body`, and `--dd-number-alone` for a figure alone). */
+	.dd-tile[data-kind="number"][data-alone] {
+		--dd-number-body: var(--dd-number-alone, 42px);
+	}
 	.dd-cell[data-kind="number"] .dd-tile-body {
 		flex: 0 0 auto;
 		min-block-size: var(--dd-number-body, 62px);
@@ -1131,16 +1139,21 @@
 		container-type: inline-size;
 	}
 	/* As large as its tile's width and its own length allow: a long amount is set smaller, down
-	   to a size still read (14px, 8.4px a figure). Past that it is written in its compact form:
+	   to a size still read (`--dd-number-least`, 14px). Past that it is written in its compact form:
 	   a number is never cut, since a cut number reads as another number. `--dd-fits` is 1px
 	   where the whole number fits and 0 where it does not. */
 	.dd-number-value {
-		--dd-fits: clamp(0px, (100cqi - var(--dd-chars, 8) * 8.4px) * 999, 1px);
+		--dd-fits: clamp(
+			0px,
+			(100cqi - var(--dd-chars, 8) * 0.6 * var(--dd-number-least, 14px)) *
+			999,
+			1px
+		);
 		white-space: nowrap;
 		color: var(--dd-number-ink, inherit);
 		font-family: var(--dd-font-display, var(--dd-font));
 		font-size: clamp(
-			14px,
+			var(--dd-number-least, 14px),
 			min(16cqi, calc(100cqi / (var(--dd-chars, 8) * 0.6))),
 			var(--dd-number-size, 38px)
 		);
@@ -2252,12 +2265,13 @@
 	.dd-unreachable {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
 		gap: 12px;
 		position: sticky;
 		bottom: var(--dd-gap);
 		z-index: 5;
-		margin: 0;
+		inline-size: fit-content;
+		max-inline-size: 100%;
+		margin: 0 auto;
 		padding: 8px 12px;
 		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-radius);
@@ -5687,8 +5701,9 @@
 		background: var(--dd-surface);
 		border-inline-end: 1px solid var(--dd-line-soft);
 	}
-	.dd-drill .dd-records-scroll thead th:first-child {
+	.dd-drill .dd-records-scroll thead tr > th:first-child {
 		z-index: 2;
+		background: var(--dd-table-head, var(--dd-surface));
 	}
 	.dd-drill .dd-records-scroll table thead th {
 		position: sticky;

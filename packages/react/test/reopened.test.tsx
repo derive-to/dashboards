@@ -25,6 +25,11 @@ function client(net: { held: boolean; away: boolean }) {
 			withContext(context: unknown) {
 				return { ...this, contextKey: JSON.stringify(context) };
 			},
+			getDashboard(id: string) {
+				return id === "refused"
+					? Promise.reject(new DashboardsError(403, { code: "FORBIDDEN", message: "Not yours." }))
+					: real.getDashboard(id);
+			},
 			async *tiles(request: TilesRequest, signal?: AbortSignal) {
 				if (net.away)
 					throw new DashboardsError(401, { code: "NO_HANDLER", message: "Signed out." });
@@ -38,6 +43,7 @@ function client(net: { held: boolean; away: boolean }) {
 const page = (a: {
 	client: ReturnType<typeof client>["client"];
 	open: boolean;
+	id?: string;
 	viewer?: string | null;
 	context?: unknown;
 	view?: ViewState;
@@ -48,7 +54,11 @@ const page = (a: {
 		context={a.context}
 		{...(a.viewer === null ? {} : { viewerKey: a.viewer ?? "ada" })}
 	>
-		{a.open ? <Dashboard id="default:acme" view={a.view ?? { picks: {} }} /> : <p>Elsewhere</p>}
+		{a.open ? (
+			<Dashboard id={a.id ?? "default:acme"} view={a.view ?? { picks: {} }} />
+		) : (
+			<p>Elsewhere</p>
+		)}
 	</DashboardsProvider>
 );
 
@@ -104,6 +114,16 @@ describe("a dashboard opened again", () => {
 		expect(screen.queryByText("1,234")).toBeNull();
 	});
 
+	it("shows nothing of it once another dashboard was refused: what this viewer may see has changed", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const { served, shown } = await readThenLeft();
+		shown.rerender(page({ client: served.client, open: true, id: "refused" }));
+		await screen.findByRole("alert");
+		shown.rerender(page({ client: served.client, open: true }));
+		await screen.findByText("Open tasks");
+		expect(screen.queryByText("1,234")).toBeNull();
+	});
+
 	it("shows nothing of it once a request was turned away: the session may have ended", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		const { net, served, shown } = await readThenLeft();
@@ -137,7 +157,16 @@ describe("the memory of answers", () => {
 		memory.put("d", answer(9));
 		expect(held(memory, ["a", "b", "c", "d"])).toEqual(["b", "d"]);
 		memory.put("e", answer(11));
-		expect(held(memory, ["a", "b", "c", "d", "e"])).toEqual([]);
+		expect(held(memory, ["a", "b", "c", "d", "e"])).toEqual(["b", "d"]);
+	});
+
+	it("lets go of the one longest unread first", () => {
+		const memory = createAnswerMemory({ answers: 2, rows: 10 });
+		memory.put("a", answer(1));
+		memory.put("b", answer(1));
+		memory.get("a");
+		memory.put("c", answer(1));
+		expect(held(memory, ["a", "b", "c"])).toEqual(["a", "c"]);
 	});
 
 	it("drops a key's answer once its newest may not be shown again", () => {

@@ -57,13 +57,16 @@ function failureOf(loaded: { data?: unknown; error?: unknown }): DashboardsError
 		: undefined;
 }
 
+/** Whether a read failed because the handler, or what stands before it, said no. */
+const refusal = (error: unknown) => error instanceof DashboardsError && error.status < 500;
+
 /**
  * The read under the context now was refused (`CONTEXT_FORBIDDEN`, `FORBIDDEN`, a context too
  * large): the last context's dashboard is not shown in its place, as if the server were only out
  * of reach. A failure of the server itself (5xx) keeps it.
  */
 const refusedNow = (loaded: { error?: unknown }, current: boolean) =>
-	!current && loaded.error instanceof DashboardsError && loaded.error.status < 500;
+	!current && refusal(loaded.error);
 
 /**
  * Whether the dashboard shown was read under this context, not the last one kept on screen
@@ -88,7 +91,7 @@ export function useDashboard(
 	editable: boolean,
 	onClosed?: (closed: DraftClosed) => void,
 ) {
-	const { client, contextKey } = useDashboards();
+	const { client, contextKey, memory } = useDashboards();
 	const { mutate, cache, fallback } = useSWRConfig();
 	// A viewer who is signed out stays so until they sign in again, so the read is not asked
 	// again on a timer; coming back to the page or online still asks. Under a new context the
@@ -98,6 +101,11 @@ export function useDashboard(
 		shouldRetryOnError: (error) => !signedOut(error),
 		keepPreviousData: true,
 	});
+	// A viewer turned away from the dashboard is not shown its tiles' answers by coming back to it.
+	const refused = refusal(loaded.error);
+	useEffect(() => {
+		if (refused) memory?.clear();
+	}, [refused, memory]);
 	const current = readUnder(loaded, unstable_serialize(key), { cache, fallback });
 	const refresh = () => {
 		void loaded.mutate();

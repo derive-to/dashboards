@@ -5,6 +5,7 @@ import {
 	Dashboard,
 	DashboardsProvider,
 	ENGLISH,
+	type TileActionsMenuProps,
 	type TileMenuProps,
 } from "../src/index";
 import { fakeClient } from "./fake";
@@ -40,6 +41,19 @@ describe("a narrow tile's actions", () => {
 		expect(await screen.findByRole("dialog")).toBeTruthy();
 	});
 
+	it("open with the arrow down, and Tab leaves them for what follows the button", async () => {
+		render(board());
+		await drawn();
+		const name = ENGLISH.tileOptions("Open tasks");
+		const more = within(tile("open")).getByRole("button", { name });
+		more.focus();
+		fireEvent.keyDown(more, { key: "ArrowDown" });
+		const menu = await screen.findByRole("menu", { name });
+		fireEvent.keyDown(within(menu).getByText(ENGLISH.csv), { key: "Tab" });
+		expect(screen.queryByRole("menu")).toBeNull();
+		expect(document.activeElement).toBe(more);
+	});
+
 	it("take the buttons' place in the theme only there", () => {
 		expect(rule(".dd-tile-more")).toContain("display: none");
 		const narrow = theme.slice(theme.indexOf("@container dd-tile-head (max-width: 260px)"));
@@ -50,12 +64,12 @@ describe("a narrow tile's actions", () => {
 
 describe("a host's tile menu", () => {
 	it("is handed the tile's actions and the rows its CSV holds, and is the tile's one menu", async () => {
-		const given = new Map<string, TileMenuProps>();
-		const TileMenu = (props: TileMenuProps) => {
+		const given = new Map<string, TileActionsMenuProps>();
+		const TileActionsMenu = (props: TileActionsMenuProps) => {
 			given.set(props.widgetId, props);
 			return null;
 		};
-		render(board({ TileMenu }));
+		render(board({ TileActionsMenu }));
 		await drawn();
 		expect(given.get("open")?.actions.map((action) => action.id)).toEqual(["rows", "csv"]);
 		expect(given.get("byStatus")?.exportRows?.()).toEqual([
@@ -67,5 +81,13 @@ describe("a host's tile menu", () => {
 		expect(given.get("revenue")?.actions).toEqual([]);
 		expect(given.get("revenue")?.exportRows).toBeUndefined();
 		expect(document.querySelectorAll(".dd-tile-more")).toHaveLength(0);
+	});
+
+	it("that does not list the tile's actions leaves them their own menu on a narrow tile", async () => {
+		const TileMenu = (props: TileMenuProps) => <span>own {props.widgetId}</span>;
+		render(board({ TileMenu }));
+		await drawn();
+		expect(within(tile("open")).getByText("own open")).toBeTruthy();
+		expect(tile("open").querySelectorAll(".dd-tile-more")).toHaveLength(1);
 	});
 });

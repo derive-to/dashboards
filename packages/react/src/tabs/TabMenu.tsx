@@ -68,6 +68,7 @@ function MenuBody(props: {
 	tab: Tab;
 	busy: boolean;
 	label: string;
+	leave: () => void;
 	pick: (step: (() => void) | undefined) => () => void;
 	actions: TabActions;
 }) {
@@ -77,7 +78,14 @@ function MenuBody(props: {
 	const ask: Ask = { on: asking, set: setAsking, id: useId() };
 	return (
 		<>
-			<div role="menu" aria-label={props.label} className="dd-fb-menu" onKeyDown={moveInMenu}>
+			<div
+				role="menu"
+				aria-label={props.label}
+				className="dd-fb-menu"
+				onKeyDown={(event) => {
+					moveInMenu(event, props.leave);
+				}}
+			>
 				<MenuItem label={messages.renameTab} off={busy} onPick={pick(actions.rename)} />
 				<MenuItem
 					label={messages.moveTabLeft}
@@ -155,7 +163,17 @@ export function TabMenu(props: { tab: Tab; busy: boolean; stop: boolean; actions
 				role="none"
 				className="dd-tab-menu-pop"
 			>
-				<MenuBody tab={tab} busy={busy} label={label} pick={pick} actions={actions} />
+				<MenuBody
+					tab={tab}
+					busy={busy}
+					label={label}
+					pick={pick}
+					actions={actions}
+					leave={() => {
+						anchor.current?.focus({ preventScroll: true });
+						setOpen(false);
+					}}
+				/>
 			</Popover>
 		</>
 	);

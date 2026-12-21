@@ -2,8 +2,15 @@ import type { KeyboardEvent } from "react";
 
 // What every menu of steps shares (a tab's, a tile's): its items, and the keys between them.
 
-/** Arrow keys, Home and End move between the menu's items, as the ARIA menu pattern asks. */
-export function moveInMenu(event: KeyboardEvent<HTMLDivElement>) {
+/**
+ * Arrow keys, Home and End move between the menu's items, as the ARIA menu pattern asks. Tab
+ * leaves the menu: `leave` closes it and puts focus on what opened it, which Tab moves on from.
+ */
+export function moveInMenu(event: KeyboardEvent<HTMLDivElement>, leave: () => void) {
+	if (event.key === "Tab") {
+		leave();
+		return;
+	}
 	const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]")];
 	const at = items.findIndex((item) => item === document.activeElement);
 	const last = items.length - 1;

@@ -293,7 +293,7 @@ function rowsAndCsv(a: {
 	widget: Widget;
 	answer: Extract<TileResult, { rows: unknown }>;
 	drill: TileDrill | undefined;
-	/** Its next answer is being read (a new view): the one shown is not saved as a file meanwhile. */
+	/** The answer to these picks is not in yet: the earlier one shown is not saved as a file. */
 	reading: boolean;
 	csv: boolean;
 	messages: Messages;
@@ -340,7 +340,12 @@ function TileHeader(
 	},
 ) {
 	const { components, messages } = useDashboards();
-	const { TileMenu, TileMark } = components;
+	const { TileMenu, TileActionsMenu, TileMark } = components;
+	const menu = {
+		widgetId: props.widgetId,
+		widget: props.widget,
+		...(props.exportRows === undefined ? {} : { exportRows: props.exportRows }),
+	};
 	const { widget } = props;
 	// Under the board's own title a tile's is the third level; under the host's page title, the second.
 	const Title = useContext(BoardHeadedContext) ? "h3" : "h2";
@@ -368,15 +373,16 @@ function TileHeader(
 				) : null}
 				{TileMark ? <TileMark widgetId={props.widgetId} widget={widget} /> : null}
 				<span className="dd-tile-actions" data-roving-actions="">
-					<TileActions widget={widget} actions={props.actionList} hosted={TileMenu !== undefined} />
+					<TileActions
+						widget={widget}
+						actions={props.actionList}
+						hosted={TileActionsMenu !== undefined}
+					/>
 					{props.actions}
-					{TileMenu ? (
-						<TileMenu
-							widgetId={props.widgetId}
-							widget={widget}
-							actions={props.actionList}
-							{...(props.exportRows === undefined ? {} : { exportRows: props.exportRows })}
-						/>
+					{TileActionsMenu ? (
+						<TileActionsMenu {...menu} actions={props.actionList} />
+					) : TileMenu ? (
+						<TileMenu {...menu} />
 					) : null}
 				</span>
 			</header>
@@ -414,6 +420,8 @@ function useTileActions(
 ) {
 	const { messages, csv } = useDashboards();
 	const explore = useTileExplore(props.widgetId, props.widget);
+	// An answer to the picks before is not saved as if it were to these.
+	const earlier = useContext(NotUpdatedContext).has(props.widgetId);
 	const own =
 		opened === undefined
 			? []
@@ -421,7 +429,7 @@ function useTileActions(
 					widget: props.widget,
 					answer: opened,
 					drill,
-					reading: props.loading,
+					reading: props.loading || earlier,
 					csv,
 					messages,
 				});
@@ -430,6 +438,12 @@ function useTileActions(
 		actions: explore === undefined ? own : [...own, explore],
 		saved: saves && opened !== undefined ? () => exportRows(opened, messages) : undefined,
 	};
+}
+
+/** Whether a widget asks for one value and nothing beside it: no second entry, no period before. */
+function asksOne({ queries: { main } }: Widget) {
+	if (main === undefined || main.time?.compare !== undefined) return false;
+	return main.measures.length + (main.calc?.length ?? 0) === 1;
 }
 
 function FramedTile(props: Props) {
@@ -462,6 +476,7 @@ function FramedTile(props: Props) {
 			{...busyMarks(props.loading, props.asking, waiting)}
 			data-kind={props.widget.kind}
 			data-widget={props.widgetId}
+			{...(asksOne(props.widget) ? { "data-alone": "" } : {})}
 			{...(notUpdated ? { "data-not-updated": "" } : {})}
 		>
 			<TileHeader {...props} actionList={actions} exportRows={saved} />

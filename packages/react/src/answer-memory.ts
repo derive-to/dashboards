@@ -25,6 +25,9 @@ export type AnswerMemory = {
 	clear: () => void;
 };
 
+/** The memory of a provider that names no viewer: it holds nothing. */
+export const NO_MEMORY: AnswerMemory = { get: () => {}, put: () => {}, clear: () => {} };
+
 export function createAnswerMemory(most = MOST): AnswerMemory {
 	const held = new Map<string, TileResult>();
 	let rows = 0;
@@ -35,7 +38,15 @@ export function createAnswerMemory(most = MOST): AnswerMemory {
 		held.delete(key);
 	};
 	return {
-		get: (key) => held.get(key),
+		get: (key) => {
+			const result = held.get(key);
+			// Read again, it is the latest used.
+			if (result !== undefined) {
+				held.delete(key);
+				held.set(key, result);
+			}
+			return result;
+		},
 		put: (key, result) => {
 			// Taken out first, so a key put again is the newest.
 			drop(key);
@@ -43,6 +54,8 @@ export function createAnswerMemory(most = MOST): AnswerMemory {
 				for (const [other, { widgetId }] of held) if (widgetId === result.widgetId) drop(other);
 				return;
 			}
+			// One answer past the whole room is not held, rather than every other one let go for it.
+			if (rowsOf(result) > most.rows) return;
 			held.set(key, result);
 			rows += rowsOf(result);
 			for (const oldest of held.keys()) {

@@ -178,7 +178,7 @@ const STACK_PART = closed({ label: TEXT }, { key: TEXT, ...TINT, slot: SLOT });
 /** A swarm's point: where it lies, the row of its group, and the size its dot shows. */
 const SWARM_POINT = closed(
 	{ label: TEXT },
-	{ key: TEXT, ...VALUE, group: TEXT, size: ANY, slot: NUMBER },
+	{ key: TEXT, ...VALUE, group: TEXT, size: ANY, slot: SLOT },
 );
 /** How wide a text is drawn, which a chart lays out by. */
 const MEASURER = is(

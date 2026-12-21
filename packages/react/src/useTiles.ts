@@ -7,7 +7,8 @@ import {
 } from "@derive-to/dashboards-core";
 import { createContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { type DashboardRead, useDashboards } from "./context";
-import { createLocalTiles, type LocalOptions } from "./local-tiles";
+import { modeOf } from "./local-mode";
+import { createLocalTiles } from "./local-tiles";
 import { type TileSource, tileKeys } from "./tile-keys";
 import type { TilePriority } from "./tile-priority";
 import { createTileQueue } from "./tile-queue";
@@ -157,6 +158,10 @@ function useRetry(store: ReturnType<typeof createTileStore>, again: () => void) 
 	}, [store]);
 }
 
+/** Whether tiles show earlier answers and none is up to date: a tile that never answered has none to be. */
+const noneOf = (results: ReadonlyMap<string, TileResult>, stale: ReadonlyMap<string, Stale>) =>
+	stale.size > 0 && [...results].every(([id, result]) => stale.has(id) || "error" in result);
+
 /** Once per set of wanted answers: a version conflict means the document shown is behind. */
 function useStaleCheck(
 	results: ReadonlyMap<string, TileResult>,
@@ -173,12 +178,6 @@ function useStaleCheck(
 		onStale?.();
 	}, [stale, signature, onStale]);
 }
-
-/** Local answers off, drawn, or only checked against the server's (`onMismatch` or `onCheck`). */
-export const modeOf = (local?: LocalOptions) => {
-	if (local === undefined) return "off";
-	return local.onMismatch === undefined && local.onCheck === undefined ? "on" : "check";
-};
 
 /**
  * The answers for one tab's tiles under the current picks, filled in as each tile finishes and
@@ -320,7 +319,7 @@ export function useTiles(
 		waiting,
 		updating: refreshing,
 		notUpdated: sameNotUpdated,
-		noneUpdated: sameNotUpdated.size > 0 && sameNotUpdated.size === results.size,
+		noneUpdated: noneOf(results, sameNotUpdated),
 		signedOut: store.signedOut(),
 		denial: store.denial(),
 		drillRevision: `${sourceText}:${String(store.drillRevision())}`,

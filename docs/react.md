@@ -1235,12 +1235,13 @@ calc is never taken for one, whatever its id. A favorite this person may not cha
 shows a plain star. Under `places`, a change too small for them still says which way it went and a
 value that is not zero never reads as zero.
 
-The provider's `components` take parts a host draws. `TileMenu` (`{ widgetId, widget, actions,
-exportRows? }`) is drawn after a framed tile's own actions: `actions` are the tile's own (Rows, CSV
-and Explore, each `{ id, label, name, disabled, run }`), for a host that lists them in its one menu,
-and `exportRows()` gives the rows the CSV file holds, the header first, where the tile offers one.
-Where a tile's head is too narrow for its buttons they fold into one menu of the kit's
-(`messages.tileOptions(title)`), unless the host draws a `TileMenu`. `TileMark` (the same first two
+The provider's `components` take parts a host draws. `TileMenu` (`{ widgetId, widget,
+exportRows? }`) is drawn after a framed tile's own actions: `exportRows()` gives the rows the CSV
+file holds, the header first, where the tile offers one. Where a tile's head is too narrow for its
+buttons they fold into one menu of the kit's (`messages.tileOptions(title)`). To have one menu
+there, give `TileActionsMenu` in place of `TileMenu`: it takes the tile's own `actions` too (Rows,
+CSV and Explore, each `{ id, label, name, disabled, run }`), and must list them, since the buttons
+of a narrow tile then fold into it. `TileMark` (the same first two
 props) is drawn beside the tile's title, and `ValueIcon` (`{ dimension, value }`) before a
 dimension's value in a table's rows and a drill's records (a logo, an avatar); either draws nothing
 where it returns null. `RecordValue` (`{ member, value, text }`) draws one field of a listed record
@@ -3028,7 +3029,7 @@ a `dd-*` class.
 | `--dd-table-font` | A table's text size (14px): a host whose own tables are smaller sets it. |
 | `--dd-table-head`, `--dd-table-head-ink`, `--dd-empty-ink` | The ground and text of a table's header row (the tile's own and `--dd-muted` when unset), in a tile and in the drill, and the ink of a cell with nothing to say. |
 | `--dd-tile-pad-x` | The room at a tile's start and end (22px), so every title starts on one edge. |
-| `--dd-number-ink`, `--dd-number-size`, `--dd-number-body` | A number tile's figure: its colour (the tile's ink when unset), the most it grows to (38px), and the height kept for it and the line under it (62px), so its row does not move as answers arrive. |
+| `--dd-number-ink`, `--dd-number-size`, `--dd-number-least`, `--dd-number-body`, `--dd-number-alone` | A number tile's figure: its colour (the tile's ink when unset), the most it grows to (38px), the least it shrinks to before it is written short (14px), and the height kept for it and the line under it (62px), or for a figure alone (42px), so its row does not move as answers arrive. |
 | `--dd-table-compact-pad-x`, `--dd-table-compact-pad-y` | A compact table's cell padding (8px, 4px): the closer rows a tile with `display.compact` asks for. |
 
 For the previous light theme, set `--dd-radius: 4px`, `--dd-accent: #1d5fd3` and `--dd-accent-soft: #e2ebff` on your dashboard container. The previous dark accent and tint were `#79a2fd` and `#1b2a4f`.

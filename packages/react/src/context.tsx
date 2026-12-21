@@ -19,6 +19,7 @@ import { SWRConfig, unstable_serialize } from "swr";
 import { type AnswerMemory, createAnswerMemory } from "./answer-memory";
 import { contextKeyFor, type DashboardsClient } from "./client";
 import { FilterBar, type FilterBarOptions, type FilterBarProps } from "./FilterBar";
+import { modeOf } from "./local-mode";
 import type { LocalOptions } from "./local-tiles";
 import { ENGLISH, type Messages } from "./messages";
 import { type DashboardMotion, MotionContext, useMotionSettings } from "./motion";
@@ -205,12 +206,16 @@ function useBoundClient(client: DashboardsClient, context: unknown): DashboardsC
 /** What a host's tile mark is drawn for: the tile's widget and its id on the dashboard. */
 export type TileMarkProps = { widgetId: string; widget: Widget };
 
-/** What a host's tile menu is drawn for: the tile, and what a reader can do with it. */
+/** What a host's tile menu is drawn for: the tile, and its rows to save another way. */
 export type TileMenuProps = TileMarkProps & {
+	/** The headings and rows its CSV holds; absent where it has none to save. */
+	exportRows?: () => string[][];
+};
+
+/** What a host's `TileActionsMenu` is given: a tile menu's props and the tile's own actions. */
+export type TileActionsMenuProps = TileMenuProps & {
 	/** The tile's own actions as they stand (Rows, CSV, Explore), for the menu to list. */
 	actions: readonly TileAction[];
-	/** The headings and rows its CSV holds, to save another way; absent where it has none to save. */
-	exportRows?: () => string[][];
 };
 
 /** What a host's value icon is drawn for: a dimension's model member and one of its values. */
@@ -245,6 +250,11 @@ export type RecordToolsProps = {
 export type Components = {
 	FilterBar: ComponentType<FilterBarProps & FilterBarOptions>;
 	TileMenu?: ComponentType<TileMenuProps>;
+	/**
+	 * Drawn in place of `TileMenu`, for a menu that also lists the tile's own `actions`: a narrow
+	 * tile then folds its buttons into this one menu.
+	 */
+	TileActionsMenu?: ComponentType<TileActionsMenuProps>;
 	/** Drawn beside a framed tile's title, always shown: what scopes the tile (its own filter). */
 	TileMark?: ComponentType<TileMarkProps>;
 	ValueIcon?: ComponentType<ValueIconProps>;
@@ -278,6 +288,13 @@ function withDefaultMessages(messages: Partial<Messages> | undefined) {
 	};
 }
 
+/** The answers lately drawn, for one named viewer; another scope starts an empty memory. */
+function useMemory(viewerKey: string | undefined, scope: string) {
+	const named = viewerKey !== undefined && viewerKey !== "";
+	// biome-ignore lint/correctness/useExhaustiveDependencies: another viewer, client or way of answering (`local`) is another scope.
+	return useMemo(() => (named ? createAnswerMemory() : undefined), [named, scope]);
+}
+
 export function DashboardsProvider(props: DashboardsProviderProps) {
 	const { client, renderers, locale, messages, viewerKey, authorName, link, components } = props;
 	const { onError } = props;
@@ -287,9 +304,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 	const local = props.local === true ? {} : props.local === false ? undefined : props.local;
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
 	// Without a viewer's key nobody can say who comes back to a dashboard: it remembers nothing.
-	const named = viewerKey !== undefined;
-	// biome-ignore lint/correctness/useExhaustiveDependencies: another viewer or client starts an empty memory.
-	const memory = useMemo(() => (named ? createAnswerMemory() : undefined), [named, cacheScope]);
+	const memory = useMemory(viewerKey, `${cacheScope}:${modeOf(local)}`);
 	const bound = useBoundClient(client, props.context);
 	const contextKey = bound.contextKey ?? "absent";
 	// Preloaded props belong to the viewer, client and context that hydrated this provider.

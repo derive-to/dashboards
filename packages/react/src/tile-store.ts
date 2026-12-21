@@ -1,5 +1,5 @@
 import type { TileResult } from "@derive-to/dashboards-core";
-import { type AnswerMemory, createAnswerMemory } from "./answer-memory";
+import { type AnswerMemory, NO_MEMORY } from "./answer-memory";
 
 /** The tile error of a request a sign-in layer turned away. */
 export const SIGNED_OUT = "TILES_SIGNED_OUT";
@@ -59,7 +59,7 @@ function nextFrame(run: () => void): () => void {
  * draws it also leaves in `memory`, which outlives it: a key with no answer yet shows the one
  * remembered for it, and is asked for all the same.
  */
-export function createTileStore(onDraw: () => void, memory: AnswerMemory = createAnswerMemory()) {
+export function createTileStore(onDraw: () => void, memory: AnswerMemory = NO_MEMORY) {
 	const answers = new Map<string, TileResult>();
 	const last = new Map<string, TileResult>();
 	// A request that never reached the server (offline) is not an answer: it is kept apart, the

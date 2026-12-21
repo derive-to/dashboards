@@ -29,10 +29,12 @@ const LINE = `tr, ${ACTIONS}`;
 const isAction = (item: HTMLElement) => item.closest(ACTIONS) !== null;
 
 /**
- * Whether a mark is on screen to be reached: a button a narrow tile folds away is not, and one
- * only faded until a pointer comes is. A browser that cannot say (Safari before 17.4) has them all.
+ * Whether a mark is there to be reached: a button a narrow tile folds away or that is off is not,
+ * and one only faded until a pointer comes is. A browser that cannot say what it shows (Safari
+ * before 17.4) has them all.
  */
-const isShown = (item: HTMLElement) => ("checkVisibility" in item ? item.checkVisibility() : true);
+const isShown = (item: HTMLElement) =>
+	!item.matches(":disabled") && ("checkVisibility" in item ? item.checkVisibility() : true);
 
 /** The marks of a group in reading order, then its own buttons: not those hidden, nor those of a group inside it. */
 function itemsOf(root: HTMLElement): HTMLElement[] {
@@ -128,7 +130,7 @@ export function useRoving<T extends HTMLElement>() {
 		const group = root.current;
 		if (group === null) return;
 		const watch = new MutationObserver(settle);
-		watch.observe(group, { childList: true, subtree: true });
+		watch.observe(group, { childList: true, subtree: true, attributeFilter: ["disabled"] });
 		const resized = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(settle);
 		resized?.observe(group);
 		return () => {

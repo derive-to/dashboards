@@ -244,13 +244,19 @@ export function pickKind(meta: Meta, state: BuilderState, kind: string): Builder
 
 /**
  * A query with its new time. A lone group that a new grain makes the chart's series, still at a
- * group's first cut, takes a split's.
+ * group's first cut, takes a split's, and a group's again once the grain is gone.
  */
 function withTime(query: StoredQuery, time: Time): StoredQuery {
 	const [only, ...more] = query.dimensions ?? [];
-	const splits = query.time?.grain === undefined && time.grain !== undefined;
-	return splits && more.length === 0 && only?.limit === GROUP_LIMIT
-		? { ...query, time, dimensions: [{ ...only, limit: SPLIT_LIMIT }] }
+	const [was, now] = [query.time?.grain, time.grain].map((grain) =>
+		grain === undefined ? GROUP_LIMIT : SPLIT_LIMIT,
+	);
+	return only !== undefined &&
+		now !== undefined &&
+		was !== now &&
+		more.length === 0 &&
+		only.limit === was
+		? { ...query, time, dimensions: [{ ...only, limit: now }] }
 		: { ...query, time };
 }
 

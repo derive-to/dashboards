@@ -6,7 +6,7 @@ import { MenuItem, moveInMenu } from "./menu-items";
 
 /**
  * What a reader can do with a framed tile, one owner for every place it is offered: the tile's
- * own buttons, the one menu a narrow tile folds them into, and a host's `TileMenu`.
+ * own buttons, the one menu a narrow tile folds them into, and a host's `TileActionsMenu`.
  */
 export type TileAction = {
 	/** Opens the rows behind the tile, saves its answer as a file, or opens it in Explore. */
@@ -48,6 +48,11 @@ function More({ widget, actions }: { widget: Widget; actions: readonly TileActio
 					event.currentTarget.focus({ preventScroll: true });
 					setOpen(!open);
 				}}
+				onKeyDown={(event) => {
+					if (event.key !== "ArrowDown") return;
+					event.preventDefault();
+					setOpen(true);
+				}}
 			>
 				<span aria-hidden>⋯</span>
 			</button>
@@ -60,9 +65,19 @@ function More({ widget, actions }: { widget: Widget; actions: readonly TileActio
 				label={label}
 				role="none"
 				align="end"
-				className="dd-tab-menu-pop"
+				className="dd-tab-menu-pop dd-tile-menu-pop"
 			>
-				<div role="menu" aria-label={label} className="dd-fb-menu" onKeyDown={moveInMenu}>
+				<div
+					role="menu"
+					aria-label={label}
+					className="dd-fb-menu"
+					onKeyDown={(event) => {
+						moveInMenu(event, () => {
+							anchor.current?.focus({ preventScroll: true });
+							setOpen(false);
+						});
+					}}
+				>
 					{actions.map((action) => (
 						<MenuItem
 							key={action.id}
@@ -83,7 +98,7 @@ function More({ widget, actions }: { widget: Widget; actions: readonly TileActio
 /**
  * A tile's actions as its buttons, each one of the tile's roving stops. Two or more have a menu
  * beside them, which takes their place where the tile is narrow; one alone stays. Where a host
- * draws a menu of its own (`hosted`), handed the same actions, that one takes their place.
+ * draws a menu that lists them (`hosted`, its `TileActionsMenu`), that one takes their place.
  */
 export function TileActions(props: {
 	widget: Widget;
