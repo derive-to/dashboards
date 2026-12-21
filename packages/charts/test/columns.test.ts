@@ -144,6 +144,19 @@ describe("one order for a stack and its names", () => {
 });
 
 describe("names", () => {
+	it("mark a repeated colour on the series that wears it, whatever order the legend reads in", () => {
+		// Eight series on six colours: the seventh and eighth repeat the first two. Read from the
+		// top down, the legend meets the repeats first; one too narrow names the largest first.
+		const eight = Array.from({ length: 8 }, (_v, i) => Array.from({ length: 6 }, () => i + 1));
+		for (const width of [900, 260]) {
+			const scene = columnChart(table(eight), { naming: "legend" }, { ...env, width });
+			const named = of(scene, "legend", "rect");
+			const bars = named.flatMap((swatch) => barsOf(scene, String(swatch.key), 1).slice(0, 1));
+			expect(named.length).toBeGreaterThan(1);
+			expect(named.map((swatch) => swatch.dash)).toEqual(bars.map((bar) => bar.dash));
+		}
+	});
+
 	it("go in a legend when a stacked series has no value at the last column", () => {
 		const scene = columnChart(
 			table([

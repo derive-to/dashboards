@@ -52,7 +52,7 @@ describe("a headline in a small tile", () => {
 		// The room a figure needs to fit is that of a figure at the least size the value is set
 		// at: the clamp's floor times the width a figure takes for its size. Any retune keeps it.
 		const size =
-			/font-size: clamp\((\d+(?:\.\d+)?)px,[^;]*var\(--dd-chars, \d+\) \* (\d*\.?\d+)\)/u.exec(
+			/font-size: clamp\(\s*(\d+(?:\.\d+)?)px,[^;]*var\(--dd-chars, \d+\) \* (\d*\.?\d+)\)/u.exec(
 				value,
 			);
 		const room = /--dd-fits: [^;]*var\(--dd-chars, \d+\) \* (\d*\.?\d+)px/u.exec(value);

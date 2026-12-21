@@ -18,6 +18,11 @@ export type LegendItem = {
 	color: Paint;
 	/** The mark the entry stands for; a square when left out. */
 	shape?: "square" | "line" | "dot" | "ring";
+	/**
+	 * Whether its mark wears the second cue for a colour an earlier series has. Said by a chart
+	 * whose legend is not in its series' order; else the first entry of a colour is the plain one.
+	 */
+	repeats?: boolean;
 };
 
 /**
@@ -175,7 +180,7 @@ function cutEntriesOf(
 		const mid = at.y + row * LEGEND_LINE + LEGEND_LINE / 2;
 		left += width + BETWEEN;
 		return {
-			swatch: swatch(item, x, mid, repeats[i] === true),
+			swatch: swatch(item, x, mid, item.repeats ?? repeats[i] === true),
 			name: {
 				kind: "text",
 				part: "legend",

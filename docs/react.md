@@ -3016,6 +3016,9 @@ a `dd-*` class.
 | `--dd-font`, `--dd-font-display` | Every word and number; and, when you set the second, the face of the dashboard's name, a tile's title and a number tile's large value. |
 | `--dd-table-pad-x`, `--dd-table-pad-y` | A table cell's padding: how dense a table is. |
 | `--dd-table-font` | A table's text size (14px): a host whose own tables are smaller sets it. |
+| `--dd-table-head`, `--dd-table-head-ink`, `--dd-empty-ink` | The ground and text of a table's header row (the tile's own and `--dd-muted` when unset), in a tile and in the drill, and the ink of a cell with nothing to say. |
+| `--dd-tile-pad-x` | The room at a tile's start and end (22px), so every title starts on one edge. |
+| `--dd-number-ink`, `--dd-number-size`, `--dd-number-body` | A number tile's figure: its colour (the tile's ink when unset), the most it grows to (38px), and the height kept for it and the line under it (62px), so its row does not move as answers arrive. |
 | `--dd-table-compact-pad-x`, `--dd-table-compact-pad-y` | A compact table's cell padding (8px, 4px): the closer rows a tile with `display.compact` asks for. |
 
 For the previous light theme, set `--dd-radius: 4px`, `--dd-accent: #1d5fd3` and `--dd-accent-soft: #e2ebff` on your dashboard container. The previous dark accent and tint were `#79a2fd` and `#1b2a4f`.
