@@ -10,7 +10,7 @@ import { MARK, THEMES } from "../src/theme";
 import { WORD_PAINTS } from "./flow-ground";
 
 const root = new URL("../../../", import.meta.url);
-const audit = fileURLToPath(new URL(".agents/skills/ux-audit/references/contrast.py", root));
+const audit = fileURLToPath(new URL(".agents/skills/ux-benchmark/references/contrast.py", root));
 const css = readFileSync(new URL("packages/react/theme.css", root), "utf8");
 const chartCss = readFileSync(new URL("packages/charts-react/chart.css", root), "utf8");
 
