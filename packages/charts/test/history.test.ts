@@ -60,7 +60,7 @@ describe("column treatment", () => {
 		expect(of(columnChart(data, {}, env), "value", "text")).toHaveLength(0);
 	});
 	it("drops all labels together when they no longer fit", () => {
-		const data = table([[1, 2, 3, 4, 5, 6, 7]]);
+		const data = table([[10123, 20123, 30123, 40123, 50123, 60123, 70123]]);
 		expect(
 			of(columnChart(data, { valueLabels: "auto" }, sized(240, 175)), "value", "text"),
 		).toHaveLength(0);
@@ -129,4 +129,28 @@ it("reuses the calendar on resize and invalidates after a zone change", () => {
 	expect(partsOf(x)).toBe(before);
 	x.zone = "UTC";
 	expect(partsOf(x)[0]?.hour).toEqual(5);
+});
+
+it("measures short labels on a phone", () => {
+	const scene = columnChart(
+		table([[1, 2, 3, 4, 5, 6, 7, 8]]),
+		{ valueLabels: "auto" },
+		sized(375, 240),
+	);
+	expect(of(scene, "value", "text")).toHaveLength(8);
+	expect(overlappingTexts(scene, env.measure)).toEqual([]);
+});
+it("matches the tooltip swatch to an incomplete column", () => {
+	const data = table([[1, 2, 3]], { running: true });
+	const scene = columnChart(data, { partial: "striped", partialColor: "--dd-series-2" }, env);
+	const stops = stopsOf(scene);
+	expect(stops[0]?.items[0]?.color).toBe("--dd-series-1");
+	expect(stops[2]?.items[0]?.color).toBe("--dd-series-2");
+});
+it("keeps minute precision across midnight in a small tile", () => {
+	const x = timeBuckets("2026-12-22T23:59:00Z", { grain: "minute", count: 3 });
+	const scene = columnChart({ ...table([[1, 2, 3]]), x }, {}, sized(220, 240));
+	const ticks = of(scene, "tick", "text").map((t) => t.text);
+	expect(ticks).toContain("11:59 PM");
+	expect(ticks).toContain("12:01 AM");
 });

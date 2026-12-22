@@ -6,6 +6,7 @@ import { TEXT } from "../theme";
 import type { ColumnOptions } from "./columns";
 import type { ColumnAt } from "./columns-marks";
 
+const GAP = 8;
 const ROOM = TEXT.value.size + 9;
 const annotated = (options: ColumnOptions) =>
 	options.shade === true ||
@@ -18,7 +19,8 @@ export function labelRoom(series: readonly Series[], options: ColumnOptions, env
 	if (options.valueLabels !== "auto" || series.length !== 1 || env.height < 120) return 0;
 	if (annotated(options)) return 0;
 	const count = series[0]?.values.length ?? 0;
-	return count <= env.width / 48 ? ROOM : 0;
+	// Reject only the impossible case up front. The final bands are measured below.
+	return count * GAP < env.width ? ROOM : 0;
 }
 
 export function columnLabels(at: ColumnAt, room: number, env: Env): TextNode[] {
@@ -32,7 +34,7 @@ export function columnLabels(at: ColumnAt, room: number, env: Env): TextNode[] {
 		if (typeof value !== "number" || text === undefined) continue;
 		const width = env.measure(text, TEXT.value);
 		// Every label must fit its own time band, even at the very edges.
-		if (width + 8 > time.band) return [];
+		if (width + GAP > time.band) return [];
 		// At the lower limit place the label just inside the negative bar with its halo.
 		const end = place(value);
 		const outside = value < 0 && end + room <= plot.y + plot.height;

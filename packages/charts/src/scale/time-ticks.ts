@@ -127,10 +127,14 @@ function levelsOf(grain: Grain, parts: readonly Parts[]): readonly Level[] {
 function endKind(grain: Grain, parts: readonly Parts[]): TickKind {
 	const first = parts[0];
 	const last = parts.at(-1);
-	const days = first !== undefined && last !== undefined && dayNumber(first) !== dayNumber(last);
-	return (grain === "hour" || grain === "minute") && days
-		? "day"
-		: (LEVELS[grain][0]?.kind ?? "day");
+	const fine = LEVELS[grain][0]?.kind ?? "day";
+	if (first === undefined || last === undefined || dayNumber(first) === dayNumber(last))
+		return fine;
+	if (grain === "minute") {
+		const hours = (dayNumber(last) - dayNumber(first)) * 24 + last.hour - first.hour;
+		return hours < 24 ? "minute" : "day";
+	}
+	return grain === "hour" ? "day" : fine;
 }
 
 /** How ticks are named: how fine their labels are, the room they have, and what writes them. */

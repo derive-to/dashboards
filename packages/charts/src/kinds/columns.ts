@@ -162,6 +162,7 @@ export function columnChart(given: TimeTable<ValueIn>, options: ColumnOptions, e
 		made.set(merge, known);
 		return known;
 	};
+	const partial = options.partialColor;
 	const shadingIn = (merge: Merge) => (shaded ? shadingOf(drawnOf(merge), merge, env) : undefined);
 	/**
 	 * The plan with its buckets drawn in some columns: the axis reaches the columns' heights.
@@ -170,6 +171,16 @@ export function columnChart(given: TimeTable<ValueIn>, options: ColumnOptions, e
 	const planOf = (merge: Merge, gutter: number, keyed: boolean): TimePlan => ({
 		...base,
 		...mergedWords(merge, table.x, env),
+		...(partial === undefined
+			? {}
+			: {
+					itemAt: (_series: Series, i: number) => {
+						const slot = merge.slotOf[i];
+						return slot !== undefined && merge.slots[slot]?.partial === true
+							? { color: partial }
+							: undefined;
+					},
+				}),
 		values: heightsOf(drawnOf(merge)),
 		gutter,
 		above: keyed && shadingIn(merge)?.words !== undefined ? KEY_ROOM : labels,
