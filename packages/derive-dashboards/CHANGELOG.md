@@ -1,5 +1,11 @@
 # derive-dashboards
 
+## 0.49.0
+
+### Minor Changes
+
+- a05ca25: React widgets can use `withQueries` to read additional saved queries alongside the main answer. Each group uses the same dashboard filters and version and renders only when its required answers are available.
+
 ## 0.48.0
 
 ### Minor Changes
