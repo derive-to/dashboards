@@ -53,6 +53,8 @@ function recordsRead(
 		order: layout.order,
 		limit: page.limit,
 		...(page.after === undefined ? {} : { after: page.after }),
+		...(page.shape?.search === undefined ? {} : { search: page.shape.search }),
+		...(page.shape?.measure === undefined ? {} : { measure: page.shape.measure }),
 	};
 }
 
@@ -67,6 +69,14 @@ function checkedRows(answered: ProviderRecords, source: string, width: number): 
 		);
 	return answered.rows;
 }
+
+/** What a page says beside its rows: their keys, where it goes on, what the list can be asked. */
+const beside = ({ keys, next, can, truncated }: ProviderRecords, limit: number) => ({
+	...(keys === undefined ? {} : { keys: keys.slice(0, limit).map((k) => [...k]) }),
+	...(next === undefined ? {} : { next }),
+	...(can === undefined ? {} : { can }),
+	...(truncated === true ? { truncated: true as const } : {}),
+});
 
 /**
  * A page of the rows behind `input.query`, read through the host's provider: one call, the
@@ -100,11 +110,5 @@ export async function provideRecords(
 	const rows = checkedRows(answered, query.source, ids.length)
 		.slice(0, page.limit)
 		.map((row) => row.map((cell, i) => cellOf(ids[i] ?? "", timed[i] === true, cell)));
-	const keys = answered.keys?.slice(0, page.limit).map((k) => [...k]);
-	return {
-		columns: ids,
-		rows,
-		...(keys === undefined ? {} : { keys }),
-		...(answered.next === undefined ? {} : { next: answered.next }),
-	};
+	return { columns: ids, rows, ...beside(answered, page.limit) };
 }

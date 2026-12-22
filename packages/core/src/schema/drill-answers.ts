@@ -112,6 +112,14 @@ const items = z.looseObject({
 	fixed: z.array(z.string()).exactOptional(),
 	percentile: z.number().exactOptional(),
 	truncated: z.literal(true).exactOptional(),
+	can: z
+		.looseObject({
+			search: z.literal(true).exactOptional(),
+			sort: z
+				.array(z.looseObject({ member: z.string(), dirs: z.array(z.enum(["asc", "desc"])) }))
+				.exactOptional(),
+		})
+		.exactOptional(),
 	title: z.string().exactOptional(),
 	badge: z
 		.looseObject({

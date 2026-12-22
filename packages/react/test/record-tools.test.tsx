@@ -1,5 +1,5 @@
-import type { DrillState } from "@derive-to/dashboards-core";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { DrillBody, DrillState } from "@derive-to/dashboards-core";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -92,6 +92,113 @@ describe("a host's tools over a drill's records", () => {
 		expect(screen.getByRole("button", { name: "Columns" }).getAttribute("aria-pressed")).toBe(
 			"true",
 		);
+	});
+});
+
+describe("a search and an order of the whole list", () => {
+	const seen: { rows: number; file?: string[] } = { rows: 0 };
+	function Finder({ view, find, readAll, children }: RecordToolsProps) {
+		seen.rows = view.items.length;
+		const save = async () => {
+			const ids: string[] = [];
+			for await (const page of readAll({ limit: 500 })) ids.push(...page.items.map((i) => i.id));
+			seen.file = ids;
+		};
+		return (
+			<>
+				<input
+					aria-label="Find"
+					onChange={(event) => {
+						find.set({ ...find, search: event.target.value });
+					}}
+				/>
+				<button type="button" onClick={() => void save()}>
+					Save
+				</button>
+				{children(view, false)}
+			</>
+		);
+	}
+	const open = (drills: DrillBody[]) =>
+		render(
+			<DashboardsProvider
+				client={fakeClient([], drills)}
+				locale="en-US"
+				components={{ RecordTools: Finder }}
+			>
+				<Host />
+			</DashboardsProvider>,
+		);
+
+	it("asks the server, keeps the box when nothing is found, and counts only what was found", async () => {
+		open([]);
+		await screen.findByText("Fix login");
+		fireEvent.change(screen.getByLabelText("Find"), { target: { value: " nothing " } });
+		await waitFor(() => {
+			expect(seen.rows).toBe(0);
+		});
+		expect(screen.getByLabelText("Find")).toBeTruthy();
+		fireEvent.change(screen.getByLabelText("Find"), { target: { value: "Fix" } });
+		await screen.findByText("Fix login");
+		// The step counts 3 rows: not what a search of them found.
+		expect(screen.queryByText(ENGLISH.drillShowing(1, "3"))).toBeNull();
+	});
+
+	it("reads every page for a file, as searched, and leaves the list as it was", async () => {
+		const drills: DrillBody[] = [];
+		open(drills);
+		await screen.findByText("Fix login");
+		fireEvent.change(screen.getByLabelText("Find"), { target: { value: "Fix" } });
+		await waitFor(() => {
+			expect(drills.at(-1)?.state.view).toEqual({ by: "items", search: "Fix" });
+		});
+		await screen.findByText("Fix login");
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() => {
+			expect(seen.file).toEqual(["t1", "t2"]);
+		});
+		expect(drills.slice(-2).map((d) => [d.page, d.state.view])).toEqual([
+			[{ limit: 500 }, { by: "items", search: "Fix" }],
+			[
+				{ limit: 500, after: "page-2" },
+				{ by: "items", search: "Fix" },
+			],
+		]);
+		expect(seen.rows).toBe(1);
+	});
+
+	it("knows a list its last page says was cut is not the whole", async () => {
+		const Tools = ({ view, complete, find, children }: RecordToolsProps) => (
+			<>
+				<button
+					type="button"
+					onClick={() => {
+						find.set({ search: "cut" });
+					}}
+				>
+					Cut
+				</button>
+				<output>{`${String(complete)} ${String(view.truncated)}`}</output>
+				{children(view, false)}
+			</>
+		);
+		render(
+			<DashboardsProvider
+				client={fakeClient([])}
+				locale="en-US"
+				components={{ RecordTools: Tools }}
+			>
+				<Host />
+			</DashboardsProvider>,
+		);
+		await screen.findByText("Fix login");
+		fireEvent.click(screen.getByRole("button", { name: "Cut" }));
+		await waitFor(() => {
+			expect(screen.getByRole("status").textContent).toBe("false undefined");
+		});
+		fireEvent.click(await screen.findByRole("button", { name: ENGLISH.showMore }));
+		await screen.findByText("Ship export");
+		expect(screen.getByRole("status").textContent).toBe("false true");
 	});
 });
 

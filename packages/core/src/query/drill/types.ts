@@ -78,13 +78,19 @@ export type DrillOrigin =
 	  }
 	| { kind: "query"; query: WireQuery };
 
+/** The field a reader sorts a list by, one of its columns, and which way. */
+export type ChosenOrder = { member: string; dir: "asc" | "desc" };
+
 /** What a drill shows. */
 export type DrillView =
 	| { by: "breakdown"; member?: string; search?: string }
 	| { by: "comparison"; member: string; thenBy?: string }
 	| { by: "trend"; grain?: Grain }
-	/** `numerator`: a ratio's Items, only the rows its numerator counts. */
-	| { by: "items"; numerator?: true; fields?: true }
+	/**
+	 * `numerator`: a ratio's Items, only the rows its numerator counts. `search` and `order` are
+	 * of the whole list, read by whoever serves the rows, where the answer's `can` offers them.
+	 */
+	| { by: "items"; numerator?: true; fields?: true; search?: string; order?: ChosenOrder }
 	| { by: "explanation" };
 
 /**

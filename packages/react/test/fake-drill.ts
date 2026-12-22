@@ -14,6 +14,8 @@ const ON = { ok: true } as const;
 /** Items of a page: the first, with a cursor to a second. */
 function items(body: DrillBody): DrillAnswer["view"] {
 	const page = body.page?.after === undefined ? 1 : 2;
+	const { view } = body.state;
+	const search = view.by === "items" ? view.search : undefined;
 	return {
 		by: "items",
 		source: "task",
@@ -22,19 +24,24 @@ function items(body: DrillBody): DrillAnswer["view"] {
 			{ member: "task.priority", label: "Priority", type: "string" },
 			{ member: "task.createdAt", label: "Created at", type: "time" },
 		],
-		items: [
-			{
-				source: "task",
-				id: `t${page}`,
-				key: { id: `t${page}` },
-				values: {
-					"task.title": page === 1 ? "Fix login" : "Ship export",
-					"task.priority": "high",
-					"task.createdAt": "2026-11-03T10:00:00.000000Z",
-				},
-			},
-		],
-		...(page === 1 ? { next: "page-2" } : {}),
+		items:
+			search === "nothing"
+				? []
+				: [
+						{
+							source: "task",
+							id: `t${page}`,
+							key: { id: `t${page}` },
+							values: {
+								"task.title": page === 1 ? "Fix login" : "Ship export",
+								"task.priority": "high",
+								"task.createdAt": "2026-11-03T10:00:00.000000Z",
+							},
+						},
+					],
+		...(page === 1 && search !== "nothing" ? { next: "page-2" } : {}),
+		// A search for "cut" finds a list its last page says goes on past what it pages through.
+		...(page === 2 && search === "cut" ? { truncated: true as const } : {}),
 		sort: "records",
 		title: "task.title",
 		badge: { member: "task.priority" },

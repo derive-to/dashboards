@@ -3,7 +3,7 @@ import { spanOf } from "./checks";
 import { readable, startBase } from "./context";
 import { decodeCursor, encodeCursor } from "./cursor";
 import type { Reader } from "./reader";
-import { type RecordPage, type RecordShape, recordLayout } from "./record-layout";
+import { type ListCan, type RecordPage, type RecordShape, recordLayout } from "./record-layout";
 import type { EngineInput } from "./types";
 
 /**
@@ -42,8 +42,10 @@ export async function readRecords(
 		columns: columns.map((c) => c.id),
 		rows: read.rows.slice(0, limit),
 		keys: read.at.slice(0, limit).map((at) => at.slice(order.length)),
+		// The keyset order takes any column, either way, its empty values last.
+		can: { sort: columns.map((c) => ({ member: c.id, dirs: ["asc", "desc"] as const })) },
 		...(read.rows.length > limit && last !== undefined ? { next: encodeCursor(last) } : {}),
 	};
 }
 
-export type { RecordPage, RecordShape };
+export type { ListCan, RecordPage, RecordShape };

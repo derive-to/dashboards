@@ -23,6 +23,8 @@ export const drillViewSchema = z.discriminatedUnion("by", [
 		by: z.literal("items"),
 		fields: z.literal(true).exactOptional(),
 		numerator: z.literal(true).exactOptional(),
+		search: z.string().min(1).max(200).exactOptional(),
+		order: strict({ member: name, dir: z.enum(["asc", "desc"]) }).exactOptional(),
 	}),
 	strict({ by: z.literal("explanation") }),
 ]) satisfies z.ZodType<DrillView>;

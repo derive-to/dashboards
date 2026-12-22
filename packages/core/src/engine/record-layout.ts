@@ -6,6 +6,15 @@ import type { Primitive } from "../types/primitives";
 import { sourceDef } from "./access";
 
 /**
+ * What a list can do over all its rows, not only the ones read: find a text, and sort by a field
+ * the ways named. Said with each page, since it may depend on the query.
+ */
+export type ListCan = {
+	search?: true;
+	sort?: readonly { member: string; dirs: readonly ("asc" | "desc")[] }[];
+};
+
+/**
  * One page of a source's rows: the member ids of the columns, the rows, and when more follow,
  * the cursor of the page after it (`encodeCursor`).
  */
@@ -15,17 +24,24 @@ export type RecordPage = {
 	/** Each row's values of the source's key columns, in key order. */
 	keys?: Primitive[][];
 	next?: string;
+	/** What this read can be asked beside its query: a search, or an order of the reader's own. */
+	can?: ListCan;
+	/** More rows match than this list pages through. */
+	truncated?: true;
 };
 
 export type Column = { id: string; dim: DimensionDef };
 
 /**
  * Which columns a page shows and how it is ordered, when a caller decides (a drill's items):
- * dimension names of the source. Each is checked to be one a records view may show.
+ * dimension names of the source. Each is checked to be one a records view may show. `search` is
+ * a text the rows must hold, and `measure` the query's measure the rows are listed for (`m1`).
  */
 export type RecordShape = {
 	columns?: readonly string[];
 	order?: readonly (readonly [string, "asc" | "desc"])[];
+	search?: string;
+	measure?: string;
 };
 
 /** The columns a records view shows, from the model's one rule (`recordDimensions`), or the caller's. */

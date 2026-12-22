@@ -1,3 +1,4 @@
+import type { ListCan } from "../engine/record-layout";
 import type { DrillReason } from "../error/codes";
 import type { Noun, NumberFormat, Tone } from "../model/hints";
 import type { ItemsOrder } from "../query/drill/items";
@@ -227,6 +228,8 @@ export type DrillItemsView = {
 	percentile?: number;
 	/** A list cut at the row cap: more values exist than it can page through. */
 	truncated?: true;
+	/** What the whole list can be asked: a search, and a sort by a listed field. */
+	can?: ListCan;
 };
 
 /** One part of a formula, in its own scope: its value, and its own drill when it has one. */

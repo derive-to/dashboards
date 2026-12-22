@@ -1245,10 +1245,14 @@ of a narrow tile then fold into it. `TileMark` (the same first two
 props) is drawn beside the tile's title, and `ValueIcon` (`{ dimension, value }`) before a
 dimension's value in a table's rows and a drill's records (a logo, an avatar); either draws nothing
 where it returns null. `RecordValue` (`{ member, value, text }`) draws one field of a listed record
-in place of the kit's words for it. `RecordTools` (`{ view, complete, fields, showFields, children }`)
+in place of the kit's words for it. `RecordTools` (`{ view, complete, fields, showFields, find, readAll, children }`)
 is drawn wherever the kit lists records, over a drill's and in a tile that lists its own, for a host's own search, sort, columns or file: `view.items` are the
 records read so far, `complete` says they are all there are, and `children(view, changed)` draws what
-the tools leave of them, with `changed` true where some are left out. Draw `children` always and in
+the tools leave of them, with `changed` true where some are left out. To search or sort the
+whole list, read or not, call `find.set({ search?, order? })` with what `view.can` says the list
+offers; `find.updating` is true while the rows shown are still the last ask's. `readAll({ signal?,
+limit? })` gives every page from the first, as searched and sorted, for a file: a page marked
+`truncated` says more rows match than the list can page through. Draw `children` always and in
 one place, so the list keeps its page and focus as more is read. `FilterBar` replaces the whole filter bar (see [Filters](filters.md)).
 
 The kit's own controls can be a host's too, so the builder, the drill, notes and the filter bar

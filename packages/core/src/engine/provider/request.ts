@@ -9,6 +9,7 @@ import type { Calendar, WireQuery } from "../../query/types";
 import type { IsoInstant, Primitive, SourceName } from "../../types/primitives";
 import type { Principal } from "../../types/viewer";
 import type { HostRows, ReadContext } from "../custom/request";
+import type { ListCan } from "../record-layout";
 
 /** A resolved range: at or after `from`, before `to`. */
 export type ProviderRange = { from: IsoInstant; to: IsoInstant };
@@ -86,23 +87,33 @@ export type ProviderAnswer = ProviderLevels & {
  * A page of the rows behind `query`: one row per record matching its filters, range, locks,
  * required filters and the viewer's row rules, with one cell per `columns` entry (model
  * dimension ids), in `order`. `after` is the `next` an earlier page of the same read gave.
+ *
+ * `search` is a text the rows must hold, as the host searches them. `measure` is the measure of
+ * `query` the rows are listed for (`m1`), where one was asked for: a host whose rows depend on
+ * the measure lists that one's. A reader's own order arrives in `order`, as the model's does.
  */
 export type ProviderRecordsRead = Omit<ProviderRead, "wants" | "compare" | "maxRows"> & {
 	columns: readonly string[];
 	order: readonly { member: string; dir: "asc" | "desc" }[];
 	limit: number;
 	after?: string;
+	search?: string;
+	measure?: string;
 };
 
 /**
  * A records page: up to `limit` rows, a cell per column (a time as text time with its offset),
  * each row's key values when the source has a key the drill opens items by, and `next` when
- * more rows follow.
+ * more rows follow. `can` says what this read can be asked: a search or a reader's own order it
+ * does not name is refused, so a host that ignores one is never taken to have applied it.
+ * `truncated` says more rows match than the host pages through.
  */
 export type ProviderRecords = {
 	rows: HostRows;
 	keys?: readonly (readonly Primitive[])[];
 	next?: string;
+	can?: ListCan;
+	truncated?: true;
 };
 
 /** A host's own query engine for the sources on one connection. */

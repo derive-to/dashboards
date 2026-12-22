@@ -1,5 +1,6 @@
 import type { DrillAnswer, DrillItemsView, DrillState } from "@derive-to/dashboards-core";
 import { useRef, useState } from "react";
+import type { DashboardsClient } from "../client";
 
 export type PageRead = { after: string; stop: AbortController };
 
@@ -11,11 +12,35 @@ const cursorKey = (chain: string, next: string | undefined) => JSON.stringify([c
 
 function visiblePages(pages: Pages | undefined, first: DrillItemsView | undefined, chain: string) {
 	const held = pages?.key === chain ? pages : undefined;
+	const views = [first, ...(held?.views ?? [])];
 	return {
-		items: [first, ...(held?.views ?? [])].flatMap((v) => v?.items ?? []),
+		items: views.flatMap((v) => v?.items ?? []),
+		// Any page may be the one that says the list was cut: the last one often is.
+		truncated: views.some((v) => v?.truncated === true),
 		next: (held?.views.at(-1) ?? first)?.next,
 		failed: held?.failed,
 	};
+}
+
+/**
+ * Every page of a drill's Items from the first, one read at a time, for a file of the whole
+ * list: the same search, order and Only as `state`. The pages on screen are left as they are.
+ */
+export async function* everyPage(
+	client: DashboardsClient,
+	state: DrillState,
+	{ signal, limit }: { signal?: AbortSignal; limit?: number } = {},
+): AsyncGenerator<DrillItemsView> {
+	const size = limit === undefined ? {} : { limit };
+	let page: { after?: string; limit?: number } = size;
+	for (;;) {
+		// oxlint-disable-next-line no-await-in-loop -- each page starts where the last one ended
+		const { view } = await client.drill({ state, page, summary: false }, signal);
+		if (view.by !== "items") return;
+		yield view;
+		if (view.next === undefined) return;
+		page = { ...size, after: view.next };
+	}
 }
 
 const pageError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)));
@@ -33,7 +58,7 @@ export function useMorePages(
 	// Later pages belong to the first page they continued: a refresh reads a new first page (its
 	// cursor is sealed anew), so the pages read after the old one are dropped, not shown with it.
 	const chain = `${key}|${first?.next ?? ""}`;
-	const { items, next, failed } = visiblePages(pages, first, chain);
+	const { items, next, failed, truncated } = visiblePages(pages, first, chain);
 	const cursor = cursorKey(chain, next);
 	const current = useRef<string | undefined>(cursor);
 	current.current = cursor;
@@ -71,6 +96,7 @@ export function useMorePages(
 	};
 	return {
 		items,
+		truncated,
 		more,
 		hasMore: next !== undefined,
 		loadingMore: loading,

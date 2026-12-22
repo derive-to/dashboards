@@ -245,7 +245,9 @@ export function OnlyToggle({ d }: { d: DrillController }) {
 				className="dd-drill-only"
 				aria-pressed={only}
 				onClick={() => {
-					d.setView(only ? { by: "items" } : { by: "items", numerator: true });
+					const { numerator: _only, ...view } =
+						d.view?.by === "items" ? d.view : { by: "items" as const, numerator: undefined };
+					d.setView(only ? view : { ...view, numerator: true });
 				}}
 			>
 				{format.messages.drillOnly(numerator.label, count)}

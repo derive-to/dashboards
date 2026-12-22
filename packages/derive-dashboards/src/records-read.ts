@@ -92,6 +92,6 @@ export async function readPage(x: Execution, page: Page & { by?: string }) {
 
 /** A page of the rows behind a query, under the same access, filters and range as its answer. */
 export async function executeRecords(x: Execution, page: Page): Promise<RecordsResponse> {
-	const { keys: _keys, ...records } = await readPage(x, page);
+	const { keys: _keys, can: _can, truncated: _truncated, ...records } = await readPage(x, page);
 	return records;
 }

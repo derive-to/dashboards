@@ -1,5 +1,6 @@
 import type {
 	DrillAnswer,
+	DrillItemsView,
 	DrillState,
 	DrillSummary,
 	DrillView,
@@ -9,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import type { DashboardsClient } from "../client";
 import { useDashboards } from "../context";
-import { type PageRead, useMorePages } from "./pages";
+import { everyPage, type PageRead, useMorePages } from "./pages";
 import {
 	type DrillChange,
 	type DrillHistory,
@@ -343,6 +344,31 @@ function useLiveUnderContext(
 	return stale ? undefined : state;
 }
 
+/** The Items of the drill as shown: the pages read so far, and every page for a file. */
+function useItems(a: {
+	client: DashboardsClient;
+	chain: string;
+	state: DrillState | undefined;
+	/** The rows shown are still another search's or order's: no page follows them. */
+	updating: boolean;
+	shown: DrillAnswer["view"] | undefined;
+	ask: ReturnType<typeof useAsk>;
+}) {
+	const { client, chain, ask } = a;
+	const read = a.updating ? undefined : a.state;
+	const view: DrillItemsView | undefined = a.shown?.by === "items" ? a.shown : undefined;
+	const pages = useMorePages(chain, read, view, ask);
+	return {
+		...pages,
+		view,
+		/** Every page of the list as it stands, read from the first (`everyPage`). */
+		readAll: (options?: { signal?: AbortSignal; limit?: number }) => {
+			if (read === undefined) throw new Error("The list is still being read.");
+			return everyPage(client, read, options);
+		},
+	};
+}
+
 export function useDrill({ state: given, onStateChange, trendGlance }: DrillOptions) {
 	const { client, cacheScope: viewerScope, contextKey } = useDashboards();
 	// A drill's answers, pages and glances are kept per host context: one under another view is another drill.
@@ -360,9 +386,14 @@ export function useDrill({ state: given, onStateChange, trendGlance }: DrillOpti
 		glanced: glanced.current,
 	});
 	const { answer, updating } = useSteady(state, asked.data);
-	const shown = answer?.view;
-	const itemsView = shown?.by === "items" ? shown : undefined;
-	const pages = useMorePages(`${cacheScope}|${key?.[2] ?? ""}`, read, itemsView, ask);
+	const items = useItems({
+		client,
+		chain: `${cacheScope}|${key?.[2] ?? ""}`,
+		state: read,
+		updating,
+		shown: answer?.view,
+		ask,
+	});
 	const picked = useGlanceGrain(answer?.state);
 	const glance = useGlance({
 		client,
@@ -385,7 +416,7 @@ export function useDrill({ state: given, onStateChange, trendGlance }: DrillOpti
 		setGlanceGrain: picked.setGrain,
 		...answered(answer),
 		view: state?.view,
-		items: { ...pages, view: itemsView },
+		items,
 		/**
 		 * The summary of the step `steps` deep, where it is known: the reader came through it, or
 		 * it is this one. A link opened deeper knows only its own.

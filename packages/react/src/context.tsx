@@ -2,6 +2,7 @@ import {
 	type Author,
 	admitJson,
 	type Cell,
+	type ChosenOrder,
 	type DrillItemsView,
 	type TileResult,
 	type Widget,
@@ -225,11 +226,24 @@ export type ValueIconProps = { dimension: string; value: string };
 export type RecordValueProps = { member: string; value: Cell; text: string };
 
 /**
+ * A search and an order of the whole list, read by whoever serves the rows: what is asked now,
+ * whether the rows shown are still an earlier ask's (`updating`), and `set` to ask for others
+ * (a part left out is asked no more). The view's `can` says what the list offers.
+ */
+export type RecordFind = {
+	search?: string;
+	order?: ChosenOrder;
+	updating: boolean;
+	set: (next: { search?: string; order?: ChosenOrder }) => void;
+};
+
+/**
  * What a host's tools beside a drill's records are given. `view` holds every record read so far,
  * and `complete` whether those are all there are: a search or a sort is of the whole list only
  * then. `children` draws the records the tools leave, given the view to draw (fewer `items`,
  * another order, fewer `columns`) and whether that is fewer than were read; always draw it, in
- * one place, so the list keeps its page and focus as more is read.
+ * one place, so the list keeps its page and focus as more is read. `find` searches and sorts the
+ * whole list, read or not, and `readAll` gives its every page from the first, for a file.
  */
 export type RecordToolsProps = {
 	view: DrillItemsView;
@@ -237,6 +251,8 @@ export type RecordToolsProps = {
 	/** Whether the records are drawn as the full table, and how to draw them so. */
 	fields: boolean;
 	showFields: () => void;
+	find: RecordFind;
+	readAll: (options?: { signal?: AbortSignal; limit?: number }) => AsyncGenerator<DrillItemsView>;
 	children: (view: DrillItemsView, changed: boolean) => ReactNode;
 };
 
