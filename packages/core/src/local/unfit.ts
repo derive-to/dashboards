@@ -7,7 +7,7 @@ export type Unfit =
 	| "params"
 	/** No time dimension: a slice is read by day. */
 	| "no-time"
-	/** By the hour: a slice holds whole days. */
+	/** By the hour or minute: a slice holds whole days. */
 	| "grain"
 	/** A measure whose groups do not combine: a percentile, a distinct count, an average. */
 	| "measure"

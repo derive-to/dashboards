@@ -63,10 +63,10 @@ describe("Postgres buckets time as the oracle does", () => {
 		await fc.assert(
 			fc.asyncProperty(
 				fc.constantFrom(...ZONES),
-				fc.constantFrom<Grain>("hour", "day", "week", "month", "quarter"),
+				fc.constantFrom<Grain>("minute", "hour", "day", "week", "month", "quarter"),
 				fc.constantFrom(...changes),
 				async (zone, grain, change) => {
-					const width = grain === "hour" ? 12n * HOUR : 400n * 24n * HOUR;
+					const width = grain === "minute" || grain === "hour" ? 12n * HOUR : 400n * 24n * HOUR;
 					const range = {
 						from: formatTextTime(change - width / 2n),
 						to: formatTextTime(change + width / 2n),

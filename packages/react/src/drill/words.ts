@@ -187,7 +187,7 @@ export type DrillMessages = {
 	drillRange: (from: string, to: string) => string;
 	/** Distinguishes a bounded trend from an all-time headline. */
 	drillTrendWindow?: (period: string) => string;
-	drillGrains: Record<"hour" | "day" | "week" | "month" | "quarter" | "year", string>;
+	drillGrains: Record<"minute" | "hour" | "day" | "week" | "month" | "quarter" | "year", string>;
 	/** Why a view cannot show, by its code. */
 	drillReasons: Record<DrillReason, string>;
 	/** Open the widget behind the drill in the builder (editing only). */
@@ -325,6 +325,7 @@ export const ENGLISH_DRILL: Required<DrillMessages> = {
 	drillTrendWindow: trendWindowLabel,
 	drillRange: (from, to) => `${from} to ${to}`,
 	drillGrains: {
+		minute: "Minute",
 		hour: "Hour",
 		day: "Day",
 		week: "Week",

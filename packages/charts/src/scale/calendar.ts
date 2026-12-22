@@ -7,7 +7,14 @@ import type { Bucket, Grain, TimeX } from "../data/types";
 // instant, read in the zone the chart was given.
 
 /** A bucket's start on the calendar. `weekday` is 0 for Sunday. */
-export type Parts = { year: number; month: number; day: number; hour: number; weekday: number };
+export type Parts = {
+	year: number;
+	month: number;
+	day: number;
+	hour: number;
+	minute?: number;
+	weekday: number;
+};
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
 
@@ -40,6 +47,7 @@ function zonedParts(zone: string | undefined): (ms: number) => Parts {
 		month: "numeric",
 		day: "numeric",
 		hour: "numeric",
+		minute: "numeric",
 		hourCycle: "h23",
 		weekday: "short",
 	});
@@ -54,6 +62,7 @@ function zonedParts(zone: string | undefined): (ms: number) => Parts {
 			month: number("month"),
 			day: number("day"),
 			hour: number("hour"),
+			minute: number("minute"),
 			weekday: days.indexOf(parts.get("weekday") ?? "Sun"),
 		};
 	};
@@ -63,7 +72,7 @@ function zonedParts(zone: string | undefined): (ms: number) => Parts {
 function asDate(p: Omit<Parts, "weekday">): Date {
 	const date = new Date(0);
 	date.setUTCFullYear(p.year, p.month - 1, p.day);
-	date.setUTCHours(p.hour);
+	date.setUTCHours(p.hour, p.minute ?? 0);
 	return date;
 }
 
@@ -101,12 +110,13 @@ const FORMS = {
 	monthYear: { month: "short", year: "numeric" },
 	day: { day: "numeric" },
 	monthDay: { month: "short", day: "numeric" },
+	minute: { hour: "numeric", minute: "2-digit" },
 	hour: { hour: "numeric" },
 	week: { month: "short", day: "numeric", year: "numeric" },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 /** How fine a tick's label is: an hour, a day, a month or a year. */
-export type TickKind = "hour" | "day" | "month" | "year";
+export type TickKind = "minute" | "hour" | "day" | "month" | "year";
 
 /**
  * A tick's label, as short as its neighbours allow: a day reads "4" after "Nov 3", a month
@@ -120,6 +130,7 @@ export function tickText(
 	const { parts, before } = at;
 	const newYear = before === undefined || before.year !== parts.year;
 	const newMonth = newYear || before.month !== parts.month;
+	if (kind === "minute") return write.text(parts, FORMS.minute);
 	if (kind === "year") return write.text(parts, FORMS.year);
 	if (kind === "month") return write.text(parts, newYear ? FORMS.monthYear : FORMS.month);
 	if (kind === "day") return write.text(parts, newMonth ? FORMS.monthDay : FORMS.day);
@@ -127,6 +138,7 @@ export function tickText(
 }
 
 const TITLES: Record<Exclude<Grain, "week" | "quarter">, Intl.DateTimeFormatOptions> = {
+	minute: { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" },
 	hour: { month: "short", day: "numeric", hour: "numeric" },
 	day: { weekday: "short", month: "short", day: "numeric", year: "numeric" },
 	month: { month: "long", year: "numeric" },

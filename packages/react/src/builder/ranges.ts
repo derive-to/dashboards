@@ -10,6 +10,7 @@ export const RANGES: readonly { range: RelativeRange; grain: Grain }[] = [
 
 /** A unit in days, near enough to tell a week of buckets from a year of them. */
 const DAYS: Record<Grain, number> = {
+	minute: 1 / 1440,
 	hour: 1 / 24,
 	day: 1,
 	week: 7,
@@ -28,6 +29,7 @@ function daysOf(range: DateRange): number {
 
 /** The longest range, in days, each grain is the best reading of; a year reads anything longer. */
 const UP_TO: readonly (readonly [number, Grain])[] = [
+	[1 / 24, "minute"],
 	[2, "hour"],
 	[45, "day"],
 	[200, "week"],

@@ -297,3 +297,36 @@ A chart's words are `env.words`, `ENGLISH` unless a host gives its own table. Pa
   share a column, a pointer in the plot finds a period drawn in the column under it. Over the
   axis labels or the header it is in no column's band and finds the period whose own middle is
   nearest, which near the end of a shared column can be one drawn in the column beside it.
+
+### Minute history
+
+For a time query, use `time.grain: "minute"` on a timestamp. A relative range of
+`{last: 30, unit: "minute", includeCurrent: true}` includes the minute in progress.
+Each minute has a distinct instant, even when the local clock repeats an hour.
+For your own rows, start `timeBuckets` on a whole minute and supply the display zone.
+
+```ts
+import { columnChart, measure, timeBuckets } from "derive-dashboards/charts";
+
+const history = timeBuckets("2026-12-22T19:50:00Z", {
+  grain: "minute", count: 3, timezone: "America/New_York", running: true,
+  rows: [
+    { at: "2026-12-22T19:50:00Z", starts: 150 },
+    { at: "2026-12-22T19:51:00Z", starts: 166 },
+    { at: "2026-12-22T19:52:00Z", starts: 37 },
+  ],
+  at: "at", series: { starts: measure("Starts") },
+});
+
+const draw = (env: import("derive-dashboards/charts").Env) =>
+  columnChart(history, {
+    partial: "striped", partialColor: "--dd-series-2", valueLabels: "auto",
+  }, env);
+```
+
+Incomplete buckets keep their original faint outline unless you opt in. A replacement
+colour alone gives them a solid fill. Use stripes alone with several series so each
+series keeps its own colour. Labels use the formatted values for one series. They
+drop away together in dense or combined columns, on shaded or annotated charts,
+or when there is no room. Missing measurements get no label. Saved bar widgets
+use `display: {striped: true, valueLabels: true}` with the built-in charts renderer.

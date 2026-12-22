@@ -79,6 +79,8 @@ export const DISPLAY_OPTIONS = {
 		around: "text",
 		namesInside: "boolean",
 		shade: "boolean",
+		striped: "boolean",
+		valueLabels: "boolean",
 	},
 	area: { ...CHART, share: "boolean" },
 	multiples: { ...CHART, ownScales: "boolean", columns: "boolean" },
@@ -141,6 +143,8 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 		"The query entry a bar or line tile is read around, whose value is the same in every row (a calc of a constant, or of the total): bars start at it, a lone line is shaded above and below it, and its label names the level.",
 	namesInside:
 		"Write each bar's name inside its bar, the rows packed closer; not with goal, and a bar that runs left keeps its name beside it.",
+	striped: "Stripe incomplete columns over time.",
+	valueLabels: "Show values above columns when one series leaves enough space for every label.",
 	shade:
 		"Shade each column over time by how far its value is from zero; it needs one series over time.",
 	between:

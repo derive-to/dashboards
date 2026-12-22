@@ -6,7 +6,8 @@ import type { Micros } from "./instant";
 // library's on every text of a small world.
 
 export const MICROS_PER_SECOND = 1_000_000n;
-export const MICROS_PER_HOUR = 3600n * MICROS_PER_SECOND;
+export const MICROS_PER_MINUTE = 60n * MICROS_PER_SECOND;
+export const MICROS_PER_HOUR = 60n * MICROS_PER_MINUTE;
 export const MICROS_PER_DAY = 24n * MICROS_PER_HOUR;
 
 /**

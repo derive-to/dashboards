@@ -1,0 +1,33 @@
+/** A formatted headline. The host owns the unit, supporting text and choice of metric. */
+export type MetricCardProps = {
+	label: string;
+	value: string | number | null;
+	detail?: string;
+	className?: string;
+} & ({ onSelect: () => void; selected: boolean } | { onSelect?: never; selected?: never });
+
+/** A single focus target when selectable, ordinary text when read-only. */
+export function MetricCard({
+	label,
+	value,
+	detail,
+	className,
+	selected,
+	onSelect,
+}: MetricCardProps) {
+	const style = className === undefined ? "dd-metric-card" : `dd-metric-card ${className}`;
+	const content = (
+		<>
+			<span className="dd-metric-label">{label}</span>
+			<strong className="dd-metric-value">{value ?? "—"}</strong>
+			{detail === undefined ? null : <small className="dd-metric-detail">{detail}</small>}
+		</>
+	);
+	return onSelect === undefined ? (
+		<div className={style}>{content}</div>
+	) : (
+		<button type="button" className={style} aria-pressed={selected} onClick={onSelect}>
+			{content}
+		</button>
+	);
+}

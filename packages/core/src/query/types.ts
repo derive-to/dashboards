@@ -10,7 +10,7 @@ import type {
 } from "../types/primitives";
 import type { Leaf, NodeId, Op, StoredFilter, WireFilter } from "./filter";
 
-export type Grain = "hour" | "day" | "week" | "month" | "quarter" | "year";
+export type Grain = "minute" | "hour" | "day" | "week" | "month" | "quarter" | "year";
 
 export type RelativeRange = {
 	last: number;
@@ -64,7 +64,7 @@ export const COMPARE_BACK_MOST = 3660;
 export type Compare =
 	| "previous_period"
 	| "previous_year"
-	| { back: number; unit: Exclude<Grain, "hour"> };
+	| { back: number; unit: Exclude<Grain, "minute" | "hour"> };
 
 /** The unit a duration is written in, where a person picks one. */
 export type DurationUnit = "day" | "hour" | "minute" | "second";

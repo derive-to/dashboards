@@ -21,4 +21,5 @@ export { NumberTile } from "./kinds/number";
 export { PartsTile } from "./kinds/parts";
 export { ScatterTile } from "./kinds/scatter";
 export { SlopeTile } from "./kinds/slope";
+export { MetricCard, type MetricCardProps } from "./MetricCard";
 export { CHARTS_RENDERERS } from "./renderers";

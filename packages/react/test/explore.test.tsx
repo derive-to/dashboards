@@ -1338,6 +1338,8 @@ describe("Explore's menus, by keyboard", () => {
 			within(menu).getByRole("menuitemradio", { name: "In total" }).getAttribute("aria-checked"),
 		).toBe("true");
 		fireEvent.keyDown(menu, { key: "ArrowDown" });
+		expect(document.activeElement?.textContent).toBe("By minute");
+		fireEvent.keyDown(menu, { key: "ArrowDown" });
 		expect(document.activeElement?.textContent).toBe("By hour");
 		await escaped(pick, menu);
 		const again = await opened("Time: in total");

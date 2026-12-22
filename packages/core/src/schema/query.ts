@@ -77,7 +77,7 @@ export const params = map(z.union([z.string().max(10_000), z.number(), z.boolean
 	.refine((p) => Object.keys(p).length <= 20, { error: "A query gives at most 20 parameters." })
 	.readonly();
 
-export const grain = z.enum(["hour", "day", "week", "month", "quarter", "year"]);
+export const grain = z.enum(["minute", "hour", "day", "week", "month", "quarter", "year"]);
 const rangeEnd = z
 	.string()
 	.refine((text) => parseDate(text) !== undefined || parseTextTime(text) !== undefined, {

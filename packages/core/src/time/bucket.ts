@@ -3,6 +3,7 @@ import {
 	formatTextTime,
 	latest,
 	MICROS_PER_HOUR,
+	MICROS_PER_MINUTE,
 	type Micros,
 	parseDate,
 	parseTextTime,
@@ -10,7 +11,7 @@ import {
 import { Temporal, zonedAt } from "./temporal";
 import { lastChange, nextChange, startOfDate } from "./zone";
 
-type DateGrain = Exclude<Grain, "hour">;
+type DateGrain = Exclude<Grain, "minute" | "hour">;
 
 const UNIT: Record<DateGrain, Temporal.DurationLike> = {
 	day: { days: 1 },
@@ -81,6 +82,9 @@ function nextHour(start: Micros, zone: string): Micros {
  */
 export function bucketStart(instant: Micros, grain: Grain, calendar: Calendar): Micros {
 	const zone = calendar.timezone;
+	// Minutes are fixed elapsed intervals, identified by instant even across a clock change.
+	if (grain === "minute")
+		return instant - (((instant % MICROS_PER_MINUTE) + MICROS_PER_MINUTE) % MICROS_PER_MINUTE);
 	if (grain === "hour") return hourStart(instant, zone);
 	const date = zonedAt(instant, zone).toPlainDate();
 	const start = startOfDate(startDate(date, grain, calendar), zone);
@@ -101,6 +105,8 @@ export function nextBucketStart(start: Micros, grain: Grain, calendar: Calendar)
 /** The start of the bucket `n` buckets away from the one starting at `start`. */
 export function shiftBucket(start: Micros, grain: Grain, n: number, calendar: Calendar): Micros {
 	const zone = calendar.timezone;
+	if (grain === "minute")
+		return bucketStart(start, grain, calendar) + BigInt(n) * MICROS_PER_MINUTE;
 	if (grain === "hour") {
 		let at = hourStart(start, zone);
 		for (let i = 0; i < Math.abs(n); i++)
@@ -113,18 +119,18 @@ export function shiftBucket(start: Micros, grain: Grain, n: number, calendar: Ca
 
 /**
  * The name of the bucket an instant falls in. Day and longer: the local date it starts on,
- * `2026-03-01`. Hour: the UTC instant it starts at, `2026-11-01T05:00:00.000000Z`, so the
+ * `2026-03-01`. Hour or minute: the UTC instant it starts at, `2026-11-01T05:00:00.000000Z`, so the
  * repeated hour is two names. Labels sort in time order.
  */
 export function bucketLabel(instant: Micros, grain: Grain, calendar: Calendar): string {
 	const start = bucketStart(instant, grain, calendar);
-	if (grain === "hour") return formatTextTime(start);
+	if (grain === "hour" || grain === "minute") return formatTextTime(start);
 	return zonedAt(start, calendar.timezone).toPlainDate().toString();
 }
 
-/** The instant a bucket's label starts at: a local date in the zone, or an hour's instant. */
+/** The instant a bucket's label starts at: a local date in the zone, or an instant. */
 export function labelStart(label: string, grain: Grain, calendar: Calendar): Micros | undefined {
-	if (grain === "hour") return parseTextTime(label);
+	if (grain === "hour" || grain === "minute") return parseTextTime(label);
 	const date = parseDate(label);
 	return date === undefined ? undefined : startOfDate(date, calendar.timezone);
 }
@@ -134,9 +140,13 @@ export function bucketLabels(
 	span: { from: Micros; to: Micros },
 	grain: Grain,
 	calendar: Calendar,
+	maximum = Infinity,
 ): string[] {
 	const labels: string[] = [];
-	for (let at = bucketStart(span.from, grain, calendar); at < span.to; ) {
+	for (
+		let at = bucketStart(span.from, grain, calendar);
+		at < span.to && labels.length < maximum;
+	) {
 		labels.push(bucketLabel(latest(at, span.from), grain, calendar));
 		at = nextBucketStart(at, grain, calendar);
 	}

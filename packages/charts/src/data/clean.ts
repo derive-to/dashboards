@@ -228,7 +228,7 @@ const TWO_AXES: Check = (value, field) => {
 	shape({}, { x: LEVELS, y: LEVELS })(value, field);
 };
 const TIME = shape({
-	grain: oneOf("hour", "day", "week", "month", "quarter", "year"),
+	grain: oneOf("minute", "hour", "day", "week", "month", "quarter", "year"),
 	buckets: listOf(shape({ label: TEXT, from: NUMBER, to: NUMBER })),
 });
 
@@ -345,6 +345,9 @@ const OPTIONS: Record<string, Check> = {
 	focus: listOf(TEXT),
 	sort: oneOf("value", "given", "change"),
 	branches: FLAG,
+	partial: oneOf("faint", "striped"),
+	partialColor: TEXT,
+	valueLabels: oneOf("auto", "none"),
 	arrange: oneOf("stacked", "grouped", "share"),
 	curve: oneOf("straight", "smooth", "step"),
 	naming: oneOf("end", "legend", "none"),

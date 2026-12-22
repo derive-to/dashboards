@@ -18,6 +18,7 @@ import type {
 	RectNode,
 	Scene,
 	SceneNode,
+	Stripe,
 	TextNode,
 } from "./types";
 
@@ -67,7 +68,7 @@ type Context = {
 };
 
 /** A fill written as a gradient the mark refers to by id: a fade or a blend. */
-const isGradient = (fill: Fill | undefined): fill is Fade | Blend =>
+const isDefinedFill = (fill: Fill | undefined): fill is Fade | Blend | Stripe =>
 	typeof fill === "object" && !isTint(fill);
 
 /** Every node of a scene, groups and their children alike. */
@@ -81,7 +82,7 @@ const flat = (nodes: readonly SceneNode[]): SceneNode[] =>
 export function renderNodes(nodes: readonly SceneNode[], options: SvgOptions = {}): string {
 	knownKeys(options, SVG);
 	const all = flat(nodes);
-	const fillDefs = all.flatMap((n) => ("fill" in n && isGradient(n.fill) ? [n.fill] : []));
+	const fillDefs = all.flatMap((n) => ("fill" in n && isDefinedFill(n.fill) ? [n.fill] : []));
 	const clipDefs = all.flatMap((n) => (n.kind === "group" && n.clip !== undefined ? [n.clip] : []));
 	const id =
 		options.id ??
@@ -95,7 +96,7 @@ export function renderNodes(nodes: readonly SceneNode[], options: SvgOptions = {
 		id,
 		paint,
 		fill: (fill) => {
-			if (isGradient(fill)) return `url(#${fades.get(JSON.stringify(fill)) ?? ""})`;
+			if (isDefinedFill(fill)) return `url(#${fades.get(JSON.stringify(fill)) ?? ""})`;
 			if (isTint(fill)) return tintPaint(fill, paint, options.theme).fill;
 			return fill === undefined ? undefined : paint(fill);
 		},

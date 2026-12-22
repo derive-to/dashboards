@@ -100,7 +100,7 @@ export type Series<V extends ValueIn = Value> = Toned & {
 	previous?: readonly V[];
 };
 
-export type Grain = "hour" | "day" | "week" | "month" | "quarter" | "year";
+export type Grain = "minute" | "hour" | "day" | "week" | "month" | "quarter" | "year";
 
 /**
  * A time bucket: its name (a local date, or an hour's instant), its first instant and the first

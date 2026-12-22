@@ -27,6 +27,8 @@ type Stand = { center: number; width: number; label: string; faint: boolean };
 /** What columns are drawn with: where they stand, each series' colour, and which column each bucket is drawn in. */
 export type ColumnAt = {
 	frame: TimePlot;
+	partial?: "faint" | "striped" | undefined;
+	partialColor?: Paint | undefined;
 	paints: readonly Paint[];
 	stands: readonly Stand[];
 	/** The series as given, a value a bucket, in the order their columns are drawn in. */
@@ -146,10 +148,17 @@ const cued = (repeats: boolean, color: Paint) =>
 	repeats ? { fill: SURFACE, stroke: color, strokeWidth: MARK.hair, dash: MARK.repeat } : {};
 
 /** A column the data covers only part of, at either end, is drawn faint. */
-const faint = (stand: Stand, color: Paint) =>
-	stand.faint
-		? { opacity: MARK.partialFill, stroke: color, strokeWidth: MARK.hair, dash: MARK.moment }
-		: {};
+function partialStyle(
+	stand: Stand,
+	color: Paint,
+	style: Pick<ColumnAt, "partial" | "partialColor">,
+) {
+	if (!stand.faint) return {};
+	const ink = style.partialColor ?? color;
+	if (style.partial === "striped") return { fill: { stripe: ink } };
+	if (style.partialColor !== undefined) return { fill: ink };
+	return { opacity: MARK.partialFill, stroke: color, strokeWidth: MARK.hair, dash: MARK.moment };
+}
 
 /** The column a series' value at a bucket is drawn in, and the series' place among those drawn. */
 function drawnAt(at: ColumnAt, one: Series, bucket: number) {
@@ -165,6 +174,7 @@ function drawnAt(at: ColumnAt, one: Series, bucket: number) {
 function segment(
 	span: Span,
 	at: {
+		style: Pick<ColumnAt, "partial" | "partialColor">;
 		frame: TimePlot;
 		fill: Paint;
 		series: Series;
@@ -193,7 +203,7 @@ function segment(
 		height,
 		fill: at.tint ?? at.fill,
 		...(at.outer ? { radius: roundedEnd(up ? "up" : "down") } : {}),
-		...faint(stand, at.fill),
+		...partialStyle(stand, at.fill, at.style),
 		...cued(at.repeats, at.fill),
 	};
 }
@@ -238,7 +248,7 @@ export function stackedBars(
 			const fill = paintAt(at.paints, s);
 			const look = { fill, series: one, stand, outer: end, repeats: repeats[s] === true };
 			const tint = shadedBy(at, one.values[i] ?? null, stand, fill);
-			return [segment(span, { frame: at.frame, ...look, tint })];
+			return [segment(span, { style: at, frame: at.frame, ...look, tint })];
 		}),
 	);
 	const middle = (s: number, i: number) => {
@@ -305,7 +315,7 @@ export function groupedBars(series: readonly Series[], at: ColumnAt): Painted {
 					height,
 					fill: shadedBy(at, value, stand, paintAt(at.paints, n)) ?? paintAt(at.paints, n),
 					radius: roundedEnd(value >= 0 ? "up" : "down"),
-					...faint(stand, paintAt(at.paints, n)),
+					...partialStyle(stand, paintAt(at.paints, n), at),
 					...cued(repeats[n] === true, paintAt(at.paints, n)),
 				},
 			];

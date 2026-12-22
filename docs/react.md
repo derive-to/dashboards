@@ -1394,7 +1394,7 @@ replaces "No data" when its answer has no rows, and a line, bar or parts chart's
 
 The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
 every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area`, `multiples`, `parts` and
-`number` take `colors`; `bar` takes `against`, `goal`, `around`, `namesInside` and `shade`, `line` takes
+`number` take `colors`; `bar` takes `against`, `goal`, `around`, `namesInside`, `shade`, `striped` and `valueLabels`, `line` takes
 `around` and `between`, `area` takes `share`, `multiples` takes `ownScales` and `columns`,
 `parts` takes `namesUnder`, `scatter` takes `fit`, `corners`, `panels`, `image`, `across` and
 `up`, `interval` takes `low`, `high`, `reference` and `intervalLabel`, and `loom` takes

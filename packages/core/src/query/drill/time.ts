@@ -54,6 +54,7 @@ export function drilledTime(
 
 /** A grain that draws a range in a readable number of points. */
 function fitGrain(days: number, dateOnly: boolean): Grain {
+	if (days <= 1 / 24 && !dateOnly) return "minute";
 	if (days <= 2 && !dateOnly) return "hour";
 	if (days <= 62) return "day";
 	if (days <= 210) return "week";

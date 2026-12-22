@@ -42,7 +42,7 @@ export type Decoded = {
 
 function bucketLabel(raw: unknown, grain: Grain | undefined): Primitive {
 	if (raw === null || raw === undefined || grain === undefined) return null;
-	return grain === "hour"
+	return grain === "hour" || grain === "minute"
 		? formatTextTime(wholeMicros(raw, "bucket"))
 		: epochDayLabel(Number(primitive(raw, "bucket")));
 }
@@ -97,6 +97,7 @@ export function sortSplit<G extends Group<Cell[]>>(query: WireQuery, groups: rea
 }
 
 export type FillCtx = {
+	maxRows?: number | undefined;
 	model: Model;
 	query: WireQuery;
 	span: Span | undefined;
@@ -114,7 +115,11 @@ export function fill(
 		return [...groups];
 	const byId = new Map(groups.map((g) => [canonical(g.key), g]));
 	const zero = zeroValues(ctx.model, ctx.query);
-	return bucketLabels(ctx.span, grain, ctx.calendar).flatMap((label) =>
+	// Only materialize through the first row past the cap. A long minute
+	// range may otherwise allocate years of empty buckets before truncation.
+	if (ranked.length === 0) return [];
+	const limit = Math.floor((ctx.maxRows ?? Infinity) / ranked.length) + 1;
+	return bucketLabels(ctx.span, grain, ctx.calendar, limit).flatMap((label) =>
 		ranked.map((dims) => {
 			const key: Key = [label, ...dims];
 			return byId.get(canonical(key)) ?? { key, value: zero };

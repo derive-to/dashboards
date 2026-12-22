@@ -6,7 +6,7 @@ import { addDays, fromIsoDay, isoDay } from "../filters/days";
 import { Checkbox, Input } from "../primitives";
 import type { RangeUnit } from "./words";
 
-const UNITS: readonly RangeUnit[] = ["day", "week", "month", "quarter", "year"];
+const UNITS: readonly RangeUnit[] = ["minute", "hour", "day", "week", "month", "quarter", "year"];
 type Days = { from: string; last: string };
 
 /** A rolling range as it stands, or a starting one: the last 6 months so far. */
@@ -36,7 +36,7 @@ function UnitSelect(props: { unit: RangeUnit; onPick: (u: RangeUnit) => void }) 
 function Rolling(props: { range: RelativeRange; onChange: (r: DateRange) => void }) {
 	const { messages } = useDashboards();
 	const r = props.range;
-	const unit: RangeUnit = r.unit === "hour" ? "day" : r.unit;
+	const unit: RangeUnit = r.unit;
 	const set = (change: Partial<RelativeRange>) => {
 		props.onChange({ ...r, unit, ...change });
 	};

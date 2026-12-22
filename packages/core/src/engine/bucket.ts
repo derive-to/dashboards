@@ -1,7 +1,7 @@
 import { EngineError } from "../error/refusal";
 import type { Grain } from "../query/types";
 import { hourStart } from "../time/bucket";
-import { MICROS_PER_DAY, MICROS_PER_HOUR, type Micros } from "../time/instant";
+import { MICROS_PER_DAY, MICROS_PER_HOUR, MICROS_PER_MINUTE, type Micros } from "../time/instant";
 import type { Span } from "../time/range";
 import { lastChange, type OffsetSegment, offsetSegments } from "../time/zone";
 import type { Build } from "./build";
@@ -61,11 +61,24 @@ export type BucketOf = { grain: Grain; span: Span; at: Fragment | undefined };
 export function bucketSql(b: Build, dim: TimeDim, { grain, span, at }: BucketOf): Fragment {
 	const alias = "f";
 	if (dim.storage === "date") {
-		if (grain === "hour")
-			throw new EngineError("GRAIN_INVALID", "A date has no hours; use day or longer.");
+		if (grain === "hour" || grain === "minute")
+			throw new EngineError("GRAIN_INVALID", "A date has no hours or minutes; use day or longer.");
 		return b.dialect.bucketDay(b.dialect.dateEpochDay(ident(alias, dim.column)), grain, b.calendar);
 	}
 	const instant = sql`CAST(${at ?? instantSql(b, alias, dim)} AS bigint)`;
+	if (grain === "minute") {
+		const minutes = floorDiv(instant, MICROS_PER_MINUTE, b.dialect.integerDivision ?? "/");
+		return sql`(${minutes} * ${keyword(String(MICROS_PER_MINUTE))})`;
+	}
+	return calendarSql(b, instant, span, grain);
+}
+
+function calendarSql(
+	b: Build,
+	instant: Fragment,
+	span: Span,
+	grain: Exclude<Grain, "minute">,
+): Fragment {
 	const segments = offsetSegments(span, b.calendar.timezone);
 	const arms = segments.map(
 		(s) =>
