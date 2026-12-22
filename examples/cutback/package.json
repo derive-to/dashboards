@@ -1,0 +1,23 @@
+{
+	"name": "example-cutback",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"start": "node server.ts",
+		"typecheck": "tsc --project tsconfig.json"
+	},
+	"dependencies": {
+		"@electric-sql/pglite": "catalog:",
+		"@hono/node-server": "catalog:",
+		"derive-dashboards": "workspace:*",
+		"esbuild": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:"
+	},
+	"devDependencies": {
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"@types/node": "catalog:",
+		"typescript": "catalog:"
+	}
+}

@@ -11,6 +11,7 @@ import { useDashboards } from "./context";
 import { EVERY_DATE, spanKey, wasRead } from "./dates-shown";
 import { DrillWaiting, useTileDrill } from "./drill/host";
 import { describedBy, isLine, type TileDrill } from "./drill/props";
+import { ENGLISH } from "./english";
 import { useTileExplore } from "./explore-action";
 import { csvOf, exportRows } from "./export/csv";
 import { downloadCsv } from "./export/download";
@@ -26,6 +27,7 @@ import { seriesSlots } from "./series-slots";
 import { rendererOf, TileState, Unrendered } from "./TileState";
 import { type TileAction, TileActions } from "./tile-actions";
 import { TileBoundary } from "./tile-boundary";
+import { answersOf } from "./tile-queries";
 import {
 	BoardHeadedContext,
 	BoardZoneContext,
@@ -61,17 +63,25 @@ type Props = {
 function Notes({ result, controlLabels, stale }: Props & { stale: boolean }) {
 	const { messages } = useDashboards();
 	if (result === undefined || "error" in result) return null;
+	const group = { main: result, ...answersOf(result) };
 	const dropped = stale
 		? []
-		: result.receipt.coverage.dropped.map((id) => controlLabels?.get(id) ?? id);
+		: [...new Set(Object.values(group).flatMap((a) => a.receipt.coverage.dropped))].map(
+				(id) => controlLabels?.get(id) ?? id,
+			);
 	return (
 		<>
 			{dropped.length === 0 ? null : (
 				<p className="dd-tile-note">{messages.notFilteredBy(dropped)}</p>
 			)}
-			{result.status === "truncated" ? (
-				<p className="dd-tile-note">{messages.firstRows(result.rows.length)}</p>
-			) : null}
+			{Object.entries(group).map(([name, a]) =>
+				a.status === "truncated" ? (
+					<p key={name} className="dd-tile-note">
+						{name === "main" ? null : `${(messages.extraRows ?? ENGLISH.extraRows)(name)} · `}
+						{messages.firstRows(a.rows.length)}
+					</p>
+				) : null,
+			)}
 			{result.drill?.reason === undefined ? null : (
 				<p className="dd-tile-note">{messages.drillCut}</p>
 			)}
@@ -315,12 +325,14 @@ function rowsAndCsv(a: {
 					},
 				];
 	if (!a.csv) return rows;
+	const grouped = answersOf(answer) !== undefined;
+	const label = grouped ? (messages.mainCsv ?? ENGLISH.mainCsv) : messages.csv;
 	return [
 		...rows,
 		{
 			id: "csv",
-			label: messages.csv,
-			name: messages.csvLabel(widget.title),
+			label,
+			name: grouped ? `${widget.title} · ${label}` : messages.csvLabel(widget.title),
 			disabled: a.reading,
 			run: () => {
 				downloadCsv(widget.title, csvOf(answer, messages));

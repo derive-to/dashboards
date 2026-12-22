@@ -11,6 +11,7 @@ import { modeOf } from "./local-mode";
 import { createLocalTiles } from "./local-tiles";
 import { type TileSource, tileKeys } from "./tile-keys";
 import type { TilePriority } from "./tile-priority";
+import { companionsFor } from "./tile-queries";
 import { createTileQueue } from "./tile-queue";
 import { createTileStore, RETRY, type Stale } from "./tile-store";
 
@@ -202,7 +203,8 @@ export function useTiles(
 	const { client, contextKey, memory, served, servedDashboards, renderers, local } =
 		useDashboards();
 	const { dashboardId, doc, tab, picks } = a;
-	const sourceText = canonical([dashboardId, a.source ?? null]);
+	const sourceText = canonical([dashboardId, a.source ?? null, contextKey]);
+	const companions = useMemo(() => companionsFor(doc, tab, renderers), [doc, tab, renderers]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the source is read by its text, so an equal one made again is the same.
 	const keys = useMemo(
 		() =>
@@ -216,9 +218,10 @@ export function useTiles(
 						source: a.source,
 						refreshKey: a.refreshKey,
 						contextKey,
+						companions,
 						drawsItself: (kind) => renderers[kind]?.drawsItself === true,
 					}),
-		[dashboardId, doc, tab, picks, sourceText, renderers, a.refreshKey, contextKey],
+		[dashboardId, doc, tab, picks, sourceText, renderers, companions, a.refreshKey, contextKey],
 	);
 	const [revision, redraw] = useReducer((n: number) => n + 1, 0);
 	// The provider's memory as it is now: another way of answering (`local`) starts a new one.
@@ -236,13 +239,18 @@ export function useTiles(
 	if (doc !== undefined && tab !== undefined)
 		store.seed(
 			() =>
-				servedFor(keys, served?.[dashboardId], servedDashboards?.[dashboardId], {
-					source: a.source,
-					picks,
-					tab,
-					first: doc.tabs[0],
-					dashboardId,
-				}),
+				servedFor(
+					keys,
+					served?.[dashboardId]?.filter((result) => !companions.has(result.widgetId)),
+					servedDashboards?.[dashboardId],
+					{
+						source: a.source,
+						picks,
+						tab,
+						first: doc.tabs[0],
+						dashboardId,
+					},
+				),
 			sourceText,
 		);
 	// The queue asks through the provider's client as it is now, so a new context is asked under.
@@ -268,20 +276,20 @@ export function useTiles(
 	const signature = useMemo(() => [...keys.values()].toSorted().join("\u0000"), [keys]);
 	const again = () => {
 		const shown =
-			doc === undefined || local === undefined
+			doc === undefined || local === undefined || keys.size === companions.size
 				? {}
 				: {
 						local: {
 							dashboardId,
 							doc,
-							widgets: [...keys.keys()],
+							widgets: [...keys.keys()].filter((id) => !companions.has(id)),
 							picks,
 							source: a.source,
 							refreshKey: a.refreshKey,
 						},
 					};
 		const body = { dashboardId, picks, ...a.source };
-		queue.update({ keys, body, priority, source: sourceText, ...shown });
+		queue.update({ keys, companions, body, priority, source: sourceText, ...shown });
 	};
 	const hold = a.hold === true;
 	// Local answers turned on, off, or told to check: the tiles are asked for again under it.

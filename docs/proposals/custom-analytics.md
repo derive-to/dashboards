@@ -1,5 +1,7 @@
 # Custom analytics with Derive Dashboards
 
+> **Implementation update.** The [React helper](../react.md#several-saved-answers-in-one-react-widget) and [local example](../../examples/cutback/README.md) implement the required-query case. This proposal describes the earlier baseline. Optional detail still uses a separate tile.
+
 **Proposal for maintainers.** Baseline 0.46.0 at `5b259bf1`. No new API, document format
 or dependency is required to start. [Cutback acceptance plan](cutback.md) ·
 [Runnable example](cutback-reads.md) · [Current React API](../react.md).

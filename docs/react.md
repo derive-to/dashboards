@@ -2947,6 +2947,51 @@ schema's input types `client.withContext`, `dashboards.api.*({ context })` and
   `dashboards.handler(request, { viewer })` for a route that signed the viewer in already. An
   agent's tools take it per call: `addDashboardTools(server, dashboards, { viewer, context })`.
 
+## Several saved answers in one React widget
+
+Use `withQueries` when one drawing needs more than one saved answer. For example,
+the [Cutback sample](../examples/cutback/README.md) asks how many people played Daily,
+how many played Free Play and how many tried both. Grouping by mode answers the first
+two questions. A second count across both modes lets the component work out the overlap.
+
+Give the widget two stored queries under `queries.main` and `queries.audience`.
+Include its kind in `widgetKinds` when defining the dashboard and configuring the server.
+Register a renderer on the provider as usual. Here `Comparison` is your component.
+
+```tsx
+import { withQueries } from "derive-dashboards/react";
+
+const renderers = {
+  "mode-comparison": withQueries(["audience"], ({ answer, answers, widget }) => (
+    <Comparison byMode={answer} overall={answers.audience} widget={widget} />
+  )),
+};
+```
+
+The helper adds one prop. TypeScript infers the keys of `answers` from your list.
+`answer` remains the main result. Both are full tile answers with columns, exact values,
+status and receipts. The host decides what to draw and checks that each result has the
+expected shape. See [the complete renderer](../examples/cutback/comparison.tsx).
+
+- **Scope.** Both `Dashboard` and `DashboardTile` ask for the group together, under the
+  same viewer, document, picks and refresh. Each query still has its own access rules,
+  filters and date range. Check coverage and ranges before combining numbers. One HTTP
+  request does not guarantee a database snapshot across connections.
+- **Loading and failures.** The renderer receives a complete group. A previous group
+  can remain visible during refresh. A refusal or unreadable answer blocks the widget.
+  An empty main answer shows the normal empty state. A readable companion with zero
+  rows reaches the renderer. Check for truncated rows before calculating totals.
+- **Cost.** List only required extra names, once each. Main is automatic. A group fits
+  in one request, currently up to 49 additional names. Other stored queries stay idle.
+  Grouped widgets use the server because local slices and preloaded tiles carry only
+  main. Other widgets keep their existing behavior.
+- **Editing and export.** Define the extra queries in code. The query editor edits
+  main and identifies its preview as partial. Open the saved or draft dashboard to see
+  all answers together. CSV, drill actions and the frame's date label describe main.
+  Don't attach a main-row drill to a number calculated across several answers.
+- **Optional detail.** Mount a separate `DashboardTile` on expansion when a detail
+  view can load, retry and fail independently. See [the example page](../examples/cutback/screen.tsx).
+
 ## Your own view
 
 For a custom component, first decide whether the app or a saved dashboard supplies the

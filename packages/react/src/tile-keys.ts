@@ -6,6 +6,7 @@ import {
 	type Tab,
 	tileInputs,
 } from "@derive-to/dashboards-core";
+import type { Companions } from "./tile-queries";
 
 /**
  * Which document the tiles run against: the viewer's draft, what publishing it would make, or
@@ -39,6 +40,7 @@ export function tileKeys(a: {
 	refreshKey?: string | number | undefined;
 	/** The host's context the answers are read under (its key). */
 	contextKey?: string;
+	companions?: Companions;
 	/** Widget kinds whose renderer draws itself (`drawsItself`): never asked for. */
 	drawsItself?: (kind: string) => boolean;
 }): ReadonlyMap<string, string> {
@@ -57,7 +59,10 @@ export function tileKeys(a: {
 				return kind === undefined || a.drawsItself?.(kind) !== true;
 			})
 			.map((item) => {
-				const inputs = canonical(tileInputs(a.doc, item.widget));
+				const inputs = canonical([
+					tileInputs(a.doc, item.widget),
+					a.companions?.get(item.widget) ?? [],
+				]);
 				return [item.widget, `${item.widget}\n${inputs}\n${shared}`];
 			}),
 	);
