@@ -164,7 +164,8 @@ async function pageShape(o: Opened, { set, line, view }: Omit<Ask, "column">) {
 			...(measure === undefined ? {} : { measure }),
 		},
 		hints: { title, badge, sorted: chosen ?? sorted, fixed },
-		ranked: line.ranked === true && chosen === undefined,
+		/** Whether the rows stand by the line's value: a reader's own order replaces that. */
+		byValue: line.ranked === true && chosen === undefined,
 	};
 }
 
@@ -220,7 +221,7 @@ export async function drillItems(
 		checkCan(view);
 		return distinctItems(o, rows, line.value, page);
 	}
-	const { shape, hints, ranked } = await pageShape(o, ask);
+	const { shape, hints, byValue } = await pageShape(o, ask);
 	const after = page.after === undefined ? {} : { after: page.after };
 	const read = { limit: page.limit ?? ITEMS_LIMIT, shape, ...after };
 	const first = page.after === undefined;
@@ -230,7 +231,8 @@ export async function drillItems(
 		first ? numeratorOf(o, { set, line, only }) : Promise.resolve({}),
 	]);
 	checkCan(view, listed.can);
-	return { ...itemsView(listed, hints, { ...line, ranked }), ...numerator };
+	const sort = byValue ? ("value" as const) : ("records" as const);
+	return { ...itemsView(listed, hints, line), sort, ...numerator };
 }
 
 type Shape = ReturnType<typeof itemsShape>;
@@ -240,7 +242,7 @@ function itemsView(
 	listed: Awaited<ReturnType<typeof itemsOf>>,
 	hints: { [K in "title" | "badge" | "sorted"]: Shape[K] | undefined } & Pick<Shape, "fixed">,
 	line: LineSemantics,
-): DrillItemsView {
+): Omit<DrillItemsView, "sort"> {
 	const { title, badge, sorted, fixed } = hints;
 	const shown = (member: string | undefined) =>
 		member !== undefined && listed.columns.some((c) => c.member === member);
@@ -253,6 +255,5 @@ function itemsView(
 		...(sorted === undefined ? {} : { sorted }),
 		...(fixed.length === 0 ? {} : { fixed }),
 		...(line.percentile === undefined ? {} : { percentile: line.percentile }),
-		sort: line.ranked === true ? "value" : "records",
 	};
 }
