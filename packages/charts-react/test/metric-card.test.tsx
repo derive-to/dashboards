@@ -34,3 +34,7 @@ it("keeps missing data distinct from zero without adding a focus target", () => 
 	expect(screen.getByText("—")).toBeTruthy();
 	expect(screen.queryByRole("button")).toBeNull();
 });
+it.each([NaN, Infinity, -Infinity])("does not present %s as a measurement", (value) => {
+	render(<MetricCard label="Rate" value={value} />);
+	expect(screen.getByText("—")).toBeTruthy();
+});

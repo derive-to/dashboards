@@ -33,8 +33,10 @@ export function columnLabels(at: ColumnAt, room: number, env: Env): TextNode[] {
 		const width = env.measure(text, TEXT.value);
 		// Every label must fit its own time band, even at the very edges.
 		if (width + 8 > time.band) return [];
-		const y = place(value) + (value < 0 ? 1 : -1) * (room - 8);
-		if (y + TEXT.value.size / 2 > plot.y + plot.height) return [];
+		// At the lower limit place the label just inside the negative bar with its halo.
+		const end = place(value);
+		const outside = value < 0 && end + room <= plot.y + plot.height;
+		const y = end + (outside ? 1 : -1) * (room - 8);
 		labels.push({
 			kind: "text",
 			part: "value",

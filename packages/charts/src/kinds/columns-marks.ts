@@ -144,8 +144,10 @@ function barKey(series: Series, stand: Stand | undefined): { key?: string } {
 }
 
 /** A series whose colour an earlier one wears: its bars hollow, ringed in a dash of its colour. */
-const cued = (repeats: boolean, color: Paint) =>
-	repeats ? { fill: SURFACE, stroke: color, strokeWidth: MARK.hair, dash: MARK.repeat } : {};
+function cued(repeats: boolean, color: Paint, partial: ReturnType<typeof partialStyle>) {
+	if (!repeats) return partial;
+	return { fill: SURFACE, ...partial, stroke: color, strokeWidth: MARK.hair, dash: MARK.repeat };
+}
 
 /** A column the data covers only part of, at either end, is drawn faint. */
 function partialStyle(
@@ -203,8 +205,7 @@ function segment(
 		height,
 		fill: at.tint ?? at.fill,
 		...(at.outer ? { radius: roundedEnd(up ? "up" : "down") } : {}),
-		...partialStyle(stand, at.fill, at.style),
-		...cued(at.repeats, at.fill),
+		...cued(at.repeats, at.fill, partialStyle(stand, at.fill, at.style)),
 	};
 }
 
@@ -315,8 +316,11 @@ export function groupedBars(series: readonly Series[], at: ColumnAt): Painted {
 					height,
 					fill: shadedBy(at, value, stand, paintAt(at.paints, n)) ?? paintAt(at.paints, n),
 					radius: roundedEnd(value >= 0 ? "up" : "down"),
-					...partialStyle(stand, paintAt(at.paints, n), at),
-					...cued(repeats[n] === true, paintAt(at.paints, n)),
+					...cued(
+						repeats[n] === true,
+						paintAt(at.paints, n),
+						partialStyle(stand, paintAt(at.paints, n), at),
+					),
 				},
 			];
 		}),

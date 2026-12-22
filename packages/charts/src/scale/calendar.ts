@@ -13,6 +13,7 @@ export type Parts = {
 	day: number;
 	hour: number;
 	minute?: number;
+	offsetName?: string;
 	weekday: number;
 };
 
@@ -20,14 +21,43 @@ const DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
 
 const DAY = 86_400_000;
 
-/** The calendar parts of each bucket, in the buckets' order. */
+const CALENDARS: KeptGiven<TimeX, Parts[]> = new WeakMap();
+
+/** Share zoned calendar work across ticks, stop names and resizes. */
 export function partsOf(x: TimeX): Parts[] {
+	return onceGiven(CALENDARS, x, [], () => readCalendar(x));
+}
+
+function readCalendar(x: TimeX): Parts[] {
 	let zoned: ReturnType<typeof zonedParts> | undefined;
-	return x.buckets.map((bucket) => {
+	const parts = x.buckets.map((bucket) => {
 		const date = dateParts(bucket.label);
 		if (date !== undefined) return date;
 		zoned ??= zonedParts(x.zone);
 		return zoned(bucket.from);
+	});
+	return x.grain === "minute" && x.zone !== undefined && x.zone !== "UTC"
+		? distinguishMinutes(parts, x)
+		: parts;
+}
+
+// A clock can name two different instants 1:30. Only those minutes need the UTC
+// offset in their tick and default tooltip. Keep the candidate labels measurable.
+function distinguishMinutes(parts: Parts[], x: TimeX): Parts[] {
+	const seen = new Set<number>();
+	const repeated = new Set<number>();
+	const wall = parts.map((p) => asDate(p).getTime());
+	for (const time of wall) {
+		if (seen.has(time)) repeated.add(time);
+		seen.add(time);
+	}
+	if (repeated.size === 0) return parts;
+	const fmt = new Intl.DateTimeFormat("en-US", { timeZone: x.zone, timeZoneName: "shortOffset" });
+	return parts.map((p, i) => {
+		const bucket = x.buckets[i];
+		if (bucket === undefined || !repeated.has(asDate(p).getTime())) return p;
+		const name = fmt.formatToParts(bucket.from).find((t) => t.type === "timeZoneName");
+		return name === undefined ? p : { ...p, offsetName: name.value };
 	});
 }
 
@@ -98,7 +128,12 @@ export function dateWriter(locale?: string): DateWriter {
 		return format;
 	};
 	return {
-		text: (parts, options) => formatOf(options).format(asDate(parts)),
+		text: (parts, options) => {
+			const text = formatOf(options).format(asDate(parts));
+			return parts.offsetName !== undefined && options.hour !== undefined
+				? `${text} ${parts.offsetName}`
+				: text;
+		},
 		range: (from, to, options) => formatOf(options).formatRange(asDate(from), to),
 	};
 }

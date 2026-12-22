@@ -176,7 +176,9 @@ function zoneOf(timezone: string): InZone {
 function minutes(from: string, how: Steps, inZone: InZone): TimeX {
 	const start = instantOf(from, "from", inZone);
 	const size = 60_000;
-	if (start % size !== 0) throw new ChartInputError("from", "Expected the start of a minute.");
+	// instantOf has millisecond precision. Reject a smaller nonzero fraction too.
+	if (start % size !== 0 || /\.\d*[1-9]/u.test(from))
+		throw new ChartInputError("from", "Expected the start of a minute.");
 	const buckets = Array.from({ length: how.count }, (_, i) => {
 		const at = start + i * size;
 		return {

@@ -16,10 +16,11 @@ export function MetricCard({
 	onSelect,
 }: MetricCardProps) {
 	const style = className === undefined ? "dd-metric-card" : `dd-metric-card ${className}`;
+	const shown = typeof value === "number" && !Number.isFinite(value) ? null : value;
 	const content = (
 		<>
 			<span className="dd-metric-label">{label}</span>
-			<strong className="dd-metric-value">{value ?? "—"}</strong>
+			<strong className="dd-metric-value">{shown ?? "—"}</strong>
 			{detail === undefined ? null : <small className="dd-metric-detail">{detail}</small>}
 		</>
 	);

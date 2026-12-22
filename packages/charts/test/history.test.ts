@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { columnChart, renderSvg, timeBuckets } from "../src/index";
+import { partsOf } from "../src/scale/calendar";
 import { env, of, overlappingTexts, sized, stopsOf, table } from "./helpers";
 
 describe("selectable minute history", () => {
@@ -64,4 +65,68 @@ describe("column treatment", () => {
 			of(columnChart(data, { valueLabels: "auto" }, sized(240, 175)), "value", "text"),
 		).toHaveLength(0);
 	});
+});
+
+it("distinguishes both occurrences of 1:30 on the axis and in stop names", () => {
+	const x = timeBuckets("2026-11-01T05:30:00Z", {
+		grain: "minute",
+		count: 61,
+		timezone: "America/New_York",
+	});
+	const scene = columnChart(
+		{ ...table([Array.from({ length: 61 }, () => 1)]), x },
+		{},
+		sized(640, 320),
+	);
+	const stops = stopsOf(scene);
+	expect(stops[0]?.title).not.toBe(stops.at(-1)?.title);
+	const ticks = of(scene, "tick", "text")
+		.map((t) => t.text)
+		.filter((t) => t.includes(":"));
+	expect(ticks.length).toBeGreaterThan(1);
+	expect(new Set(ticks).size).toBe(ticks.length);
+});
+it("rejects a nonzero fraction even below millisecond precision", () => {
+	expect(() => timeBuckets("2026-11-01T05:30:00.000001Z", { grain: "minute", count: 1 })).toThrow(
+		/minute/u,
+	);
+});
+it.each(["grouped", "stacked"] as const)(
+	"preserves stripes alongside the repeated series cue for %s",
+	(arrange) => {
+		const data = table(
+			[
+				[1, 2, 3],
+				[2, 3, 4],
+			],
+			{ running: true },
+		);
+		const series = data.series.map((s) => ({ ...s, color: "teal", slot: 0 }));
+		const scene = columnChart({ ...data, series }, { arrange, partial: "striped" }, env);
+		const striped = of(scene, "bar", "rect").filter((b) => typeof b.fill === "object");
+		expect(striped).toHaveLength(2);
+		expect(striped.some((b) => b.dash !== undefined)).toBe(true);
+	},
+);
+it.each([{ v: [1, -2, 3] }, { v: [-10, -20, -30] }])(
+	"keeps labels clear of ticks for $v",
+	({ v }) => {
+		const scene = columnChart(table([v]), { valueLabels: "auto" }, sized(640, 320));
+		expect(of(scene, "value", "text")).toHaveLength(3);
+		expect(overlappingTexts(scene, env.measure)).toEqual([]);
+	},
+);
+
+it("reuses the calendar on resize and invalidates after a zone change", () => {
+	const x = {
+		...timeBuckets("2026-11-01T05:30:00Z", {
+			grain: "minute",
+			count: 300,
+			timezone: "America/New_York",
+		}),
+	};
+	const before = partsOf(x);
+	expect(partsOf(x)).toBe(before);
+	x.zone = "UTC";
+	expect(partsOf(x)[0]?.hour).toEqual(5);
 });
