@@ -11,7 +11,7 @@ import { modeOf } from "./local-mode";
 import { createLocalTiles } from "./local-tiles";
 import { type TileSource, tileKeys } from "./tile-keys";
 import type { TilePriority } from "./tile-priority";
-import { companionsFor } from "./tile-queries";
+import { type Companions, companionsFor } from "./tile-queries";
 import { createTileQueue } from "./tile-queue";
 import { createTileStore, RETRY, type Stale } from "./tile-store";
 
@@ -105,7 +105,7 @@ function servedFor(
  * meanwhile (`waiting`), and which are not updated.
  */
 function collect(
-	keys: ReadonlyMap<string, string>,
+	{ keys, companions }: { keys: ReadonlyMap<string, string>; companions: Companions },
 	store: ReturnType<typeof createTileStore>,
 	source: string,
 	asking: (key: string) => boolean,
@@ -117,7 +117,8 @@ function collect(
 	const notUpdated = new Map<string, Stale>();
 	let updating = false;
 	for (const [widgetId, key] of keys) {
-		const shown = store.shown(widgetId, key, source);
+		const names = companions.get(widgetId);
+		const shown = store.shown(widgetId, key, source, names);
 		if (shown !== undefined) results.set(widgetId, shown);
 		if (!store.answered(key)) {
 			pending.add(widgetId);
@@ -125,7 +126,7 @@ function collect(
 			if (asking(key)) asked.add(widgetId);
 			if (shown !== undefined && !("error" in shown)) updating = true;
 		}
-		const stale = store.stale(widgetId, key);
+		const stale = store.stale(widgetId, key, names);
 		if (stale !== undefined) notUpdated.set(widgetId, stale);
 	}
 	return { results, pending, asked, waiting, notUpdated, updating };
@@ -316,8 +317,8 @@ export function useTiles(
 	});
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a frame commit advances the store revision.
 	const { results, pending, asked, waiting, notUpdated, updating } = useMemo(
-		() => collect(keys, store, sourceText, queue.asking),
-		[keys, store, revision, sourceText, queue],
+		() => collect({ keys, companions }, store, sourceText, queue.asking),
+		[keys, store, revision, sourceText, queue, companions],
 	);
 	const refresh = useRef({ key: a.refreshKey, signature: "" });
 	const changed = !Object.is(a.refreshKey, refresh.current.key);

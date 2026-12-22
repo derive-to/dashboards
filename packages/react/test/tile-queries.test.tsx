@@ -18,6 +18,7 @@ import {
 } from "../src/index";
 import { tileBatch } from "../src/tile-batch";
 import { answersOf, withAnswers } from "../src/tile-queries";
+import { createTileStore } from "../src/tile-store";
 import { type TileSource, useTiles } from "../src/useTiles";
 import { client as builderClient } from "./builder-client";
 import { doc, fakeClient, receipt } from "./fake";
@@ -340,4 +341,54 @@ it("keeps the server's transient code when the widget disappears", () => {
 it("uses the stored query key rules", () => {
 	expect(() => withQueries(["toString", "valueOf"], () => null)).not.toThrow();
 	expect(() => withQueries(["prototype"], () => null)).toThrow(/query/u);
+});
+
+function rendererChange(ready: Promise<void>) {
+	return setup(async function* (request) {
+		yield ok(0, 5);
+		if (request.tiles.length > 1) {
+			await ready;
+			yield ok(1, 3);
+		}
+		yield { done: true };
+	});
+}
+
+it("waits for a new renderer's group without drawing the previous shape or offering its CSV", async () => {
+	const held = Promise.withResolvers<void>();
+	const { client, calls } = rendererChange(held.promise);
+	const view = (active: typeof renderers) => (
+		<DashboardsProvider client={client} renderers={active} csv>
+			<DashboardTile dashboardId="board" widgetId="open" />
+		</DashboardsProvider>
+	);
+	const mounted = render(view({ compare: () => <p>Plain</p> }));
+	await screen.findByText("Plain");
+	mounted.rerender(view(renderers));
+	await waitFor(() => {
+		expect(calls.at(-1)?.tiles).toEqual(pair);
+	});
+	expect(screen.queryByText(ENGLISH.tileFailed)).toBeNull();
+	expect(screen.queryByText(ENGLISH.csv)).toBeNull();
+	expect(screen.queryByText(ENGLISH.mainCsv)).toBeNull();
+	expect(document.querySelector('[data-widget="open"][aria-busy="true"]')).toBeTruthy();
+	held.resolve();
+	await screen.findByText("5 vs 3");
+	expect(screen.getByText(ENGLISH.mainCsv)).toBeTruthy();
+});
+
+it("reuses only matching groups during a failed refresh", async () => {
+	const draw = vi.fn<() => void>();
+	const store = createTileStore(draw);
+	const previous = withAnswers(answer(4), { other: answer(6) });
+	store.seed(() => [["open", "first", previous]], "source");
+	const failed = { widgetId: "open", error: { code: "TILES_FAILED", message: "Offline" } } as const;
+	store.put("open", "refresh", failed);
+	await expect.poll(() => draw.mock.calls.length).toBe(1);
+	expect(store.shown("open", "refresh", "source", ["other"])).toBe(previous);
+	expect(store.stale("open", "refresh", ["other"])).toBe("failed");
+	for (const names of [undefined, ["new"], ["other", "extra"]]) {
+		expect(store.shown("open", "refresh", "source", names)).toBe(failed);
+		expect(store.stale("open", "refresh", names)).toBeUndefined();
+	}
 });

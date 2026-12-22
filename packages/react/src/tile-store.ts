@@ -1,5 +1,6 @@
 import type { TileResult } from "@derive-to/dashboards-core";
 import { type AnswerMemory, NO_MEMORY } from "./answer-memory";
+import { answersOf } from "./tile-queries";
 
 /** The tile error of a request a sign-in layer turned away. */
 export const SIGNED_OUT = "TILES_SIGNED_OUT";
@@ -62,6 +63,16 @@ function nextFrame(run: () => void): () => void {
 export function createTileStore(onDraw: () => void, memory: AnswerMemory = NO_MEMORY) {
 	const answers = new Map<string, TileResult>();
 	const last = new Map<string, TileResult>();
+	// A renderer can change while its widget stays mounted. Only keep an earlier
+	// answer on screen when it has exactly the queries the renderer expects.
+	const previous = (widgetId: string, names?: readonly string[]) => {
+		const result = last.get(widgetId);
+		if (result === undefined || "error" in result) return result;
+		const group = answersOf(result);
+		if (names === undefined) return group === undefined ? result : undefined;
+		if (group === undefined || Object.keys(group).length !== names.length) return;
+		return names.every((name) => Object.hasOwn(group, name)) ? result : undefined;
+	};
 	// A request that never reached the server (offline) is not an answer: it is kept apart, the
 	// tile keeps its last answer meanwhile, and `retry` asks again.
 	const failed = new Map<string, TileResult>();
@@ -97,10 +108,10 @@ export function createTileStore(onDraw: () => void, memory: AnswerMemory = NO_ME
 	};
 	return {
 		/** The answer for a key, else the one remembered for it, else the widget's last, while its new one loads. */
-		shown: (widgetId: string, key: string, requestedSource = source) =>
+		shown: (widgetId: string, key: string, requestedSource = source, names?: readonly string[]) =>
 			answers.get(key) ??
 			memory.get(key) ??
-			(requestedSource === source ? last.get(widgetId) : undefined) ??
+			(requestedSource === source ? previous(widgetId, names) : undefined) ??
 			failed.get(key),
 		answered: (key: string) => answers.has(key) || failed.has(key),
 		/** Whether what a key shows is an answer to it, this time's or a remembered one. */
@@ -138,8 +149,8 @@ export function createTileStore(onDraw: () => void, memory: AnswerMemory = NO_ME
 		 * which the next try may mend. It holds until an answer for the key is in, through every
 		 * try: a try that has answered other tiles has not answered this one.
 		 */
-		stale: (widgetId: string, key: string): Stale | undefined =>
-			answers.has(key) || !(last.has(widgetId) || memory.get(key) !== undefined)
+		stale: (widgetId: string, key: string, names?: readonly string[]): Stale | undefined =>
+			answers.has(key) || (previous(widgetId, names) === undefined && memory.get(key) === undefined)
 				? undefined
 				: unanswered.get(key),
 		/**

@@ -2978,7 +2978,9 @@ expected shape. See [the complete renderer](../examples/cutback/comparison.tsx).
   filters and date range. Check coverage and ranges before combining numbers. One HTTP
   request does not guarantee a database snapshot across connections.
 - **Loading and failures.** The renderer receives a complete group. A previous group
-  can remain visible during refresh. A refusal or unreadable answer blocks the widget.
+  can remain visible during refresh when the same query names are required. If a host
+  switches to a renderer that requests different names, the tile waits for those answers.
+  A refusal or unreadable answer blocks the widget.
   An empty main answer shows the normal empty state. A readable companion with zero
   rows reaches the renderer. Check for truncated rows before calculating totals.
 - **Cost.** List only required extra names, once each. Main is automatic. A group fits
