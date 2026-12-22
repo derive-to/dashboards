@@ -27,7 +27,7 @@ function integer(cell: ResultCell | undefined) {
 		/^\d+$/u.test(cell.v)
 	)
 		return BigInt(cell.v);
-	return undefined;
+	return;
 }
 // Look up each measure in the query that produced this answer. Editor order and
 // translated labels are not reliable identifiers.
