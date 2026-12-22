@@ -3,6 +3,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"test": "node --test counts.test.ts",
 		"start": "node server.ts",
 		"typecheck": "tsc --project tsconfig.json"
 	},

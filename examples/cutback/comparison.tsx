@@ -1,11 +1,11 @@
 import {
 	entryAliases,
 	nearestQuotient,
-	type ResultCell,
 	type StoredQuery,
 	type TileAnswer,
 } from "derive-dashboards/core";
 import { fitted, type TileRendererProps, withQueries } from "derive-dashboards/react";
+import { integer, splitOf } from "./counts.ts";
 
 const metrics = [
 	["Players", "players"],
@@ -17,16 +17,6 @@ const metrics = [
 	["Next day · either mode", "either", "eligible"],
 ] as const;
 
-function integer(cell: ResultCell | undefined) {
-	if (typeof cell === "number" && Number.isSafeInteger(cell) && cell >= 0) return BigInt(cell);
-	return typeof cell === "object" &&
-		cell !== null &&
-		"t" in cell &&
-		cell.t === "int" &&
-		/^\d+$/u.test(cell.v)
-		? BigInt(cell.v)
-		: undefined;
-}
 // Look up each measure in the query that produced this answer. Editor order and
 // translated labels are not reliable identifiers.
 function read(answer: TileAnswer, query: StoredQuery | undefined) {
@@ -77,11 +67,7 @@ function Value({ row, metric }: { row: Row; metric: (typeof metrics)[number] }) 
 	);
 }
 function Reach({ daily, free, players }: { daily: bigint; free: bigint; players: bigint }) {
-	const split = [
-		["daily", "Daily only", players - free],
-		["both", "Played both", daily + free - players],
-		["free", "Free Play only", players - daily],
-	] as const;
+	const split = splitOf(daily, free, players);
 	return (
 		<div className="cb-reach">
 			<strong>{count(players)}</strong> distinct players
