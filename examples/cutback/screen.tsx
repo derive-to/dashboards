@@ -78,6 +78,7 @@ function Cutback() {
 					))}
 				</fieldset>
 			</header>
+			<h2 className="dd-sr-only">Player activity · {device}</h2>
 			<DashboardTile dashboardId={dashboardId} widgetId="comparison" picks={picks} />
 			<Detail picks={picks} />
 		</main>
@@ -90,6 +91,7 @@ if (root !== null)
 		<DashboardsProvider client={client} viewerKey="sample" renderers={renderers}>
 			{wholeBoard ? (
 				<main className="cb">
+					<h1 className="dd-sr-only">Derive Dashboards example</h1>
 					<p className="panel-caption">Sample data · Dec 21–22 · Eastern time</p>
 					<Dashboard id={dashboardId} />
 				</main>
