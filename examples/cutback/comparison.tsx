@@ -5,7 +5,7 @@ import {
 	type TileAnswer,
 } from "derive-dashboards/core";
 import { fitted, type TileRendererProps, withQueries } from "derive-dashboards/react";
-import { integer, splitOf } from "./counts.ts";
+import { integer, population, splitOf } from "./counts.ts";
 
 const metrics = [
 	["Players", "players"],
@@ -122,26 +122,33 @@ function Summary({ daily, free }: { daily: Row; free: Row }) {
 	);
 }
 
-function validTotal(total: bigint, daily: bigint, free: bigint) {
-	return total >= daily && total >= free && total <= daily + free;
+function reachOf(daily: Row, free: Row, total: Row | undefined) {
+	const players = total?.get("players");
+	const d = daily.get("players");
+	const f = free.get("players");
+	if (players === undefined || d === undefined || f === undefined) return;
+	if (players < d || players < f || players > d + f) return;
+	return { players, daily: d, free: f };
 }
 
 export const Comparison = withQueries(["audience"], ({ answer, answers, widget, fit }) => {
+	const group = population(widget.queries.main, answer.receipt);
+	const total = population(widget.queries["audience"], answers.audience.receipt);
+	if (group === undefined || group !== total)
+		return <p>Use the same filters and dates for both player counts.</p>;
 	const rows = read(answer, widget.queries.main);
 	const audience = read(answers.audience, widget.queries["audience"]);
 	const daily = rows.find((r) => r.mode === "Daily");
 	const free = rows.find((r) => r.mode === "Free Play");
 	if (rows.length !== 2 || daily === undefined || free === undefined || audience.length !== 1)
 		return <p>Use one row per mode and one total for all players.</p>;
-	const players = audience.at(0)?.get("players");
-	const d = daily.get("players");
-	const f = free.get("players");
-	if (players === undefined || d === undefined || f === undefined || !validTotal(players, d, f))
+	const reach = reachOf(daily, free, audience.at(0));
+	if (reach === undefined)
 		return <p>Check that both queries count distinct players for the same period.</p>;
 	return (
 		<div {...fitted(fit)} className="cb-modes">
 			<div className="cb-mode-grid">
-				<Reach daily={d} free={f} players={players} />
+				<Reach {...reach} />
 				<Summary daily={daily} free={free} />
 			</div>
 			<p className="panel-caption">

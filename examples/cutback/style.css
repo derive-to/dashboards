@@ -1,3 +1,12 @@
+:root[data-theme="light"] {
+	--dd-series-1: #5944b2;
+	--dd-series-2: #006d69;
+	--dd-series-3: #995900;
+	color-scheme: light;
+	background: var(--dd-bg);
+	color: var(--dd-ink);
+	font-family: var(--dd-font);
+}
 :root[data-theme="dark"] {
 	--dd-bg: #101113;
 	--dd-surface: #17181c;
@@ -10,10 +19,8 @@
 	--dd-on-primary: #201c38;
 	--dd-good: #7aced1;
 	--dd-good-soft: #153638;
-	--series-main: #afa6fe;
-	--series-alt: #70ccc5;
-	--dd-series-1: var(--series-main);
-	--dd-series-2: var(--series-alt);
+	--dd-series-1: #afa6fe;
+	--dd-series-2: #70ccc5;
 	--dd-series-3: #e0b374;
 	--dd-series-4: #8dbdf5;
 	--dd-series-5: #db99b9;
@@ -103,10 +110,10 @@ textarea {
 	margin: 12px 0 16px;
 }
 .cb-modes [data-mode="daily"] {
-	--mode-color: var(--series-alt);
+	--mode-color: var(--dd-series-2);
 }
 .cb-modes [data-mode="free"] {
-	--mode-color: var(--series-main);
+	--mode-color: var(--dd-series-1);
 }
 .cb-modes [data-mode="both"] {
 	--mode-color: var(--dd-series-3);

@@ -27,7 +27,7 @@ In the browser's Network panel, look for `/dashboards/tiles`. Each selection sen
 ## How it works
 
 - [model.ts](model.ts) defines one distinct-player measure. The widget uses it grouped by mode in `main` and ungrouped in `audience`. Both use the same device filter.
-- [comparison.tsx](comparison.tsx) declares its required answer with `withQueries(["audience"], …)`. The component checks the results and computes the overlap. The summary and breakdown share the same denominators.
+- [comparison.tsx](comparison.tsx) declares its required answer with `withQueries(["audience"], …)`. The component checks the saved filters and the filters and dates on both answers before computing overlap. If you edit just the main query to exclude an hour, the comparison asks for matching filters. It also refuses measure-specific filters in this example. The summary and breakdown share the same denominators.
 - [screen.tsx](screen.tsx) owns the page layout and uses `DashboardTile` for each view. A full dashboard can use the same widget and renderer.
 - [server.ts](server.ts) serves the example and the standard dashboard handler. Its fixed viewer and generated values are for local testing only.
 
