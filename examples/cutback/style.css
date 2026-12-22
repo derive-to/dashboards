@@ -102,8 +102,13 @@ textarea {
 .cb th {
 	color: var(--dd-muted);
 }
+.cb-modes {
+	container-type: inline-size;
+	overflow: auto;
+}
 .cb-mode-grid {
 	display: grid;
+	min-width: 260px;
 	grid-template-columns: minmax(230px, 1fr) minmax(420px, 1.65fr);
 	gap: 5%;
 	align-items: center;
@@ -188,7 +193,7 @@ textarea {
 	width: 44%;
 	white-space: normal;
 }
-@media (max-width: 1000px) {
+@container (max-width: 908px) {
 	.cb-mode-grid {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 14px;
@@ -197,7 +202,7 @@ textarea {
 		margin-top: 6px;
 	}
 }
-@media (max-width: 500px) {
+@container (max-width: 450px) {
 	.cb .cb-modes .cb-mode-grid :is(th, td) {
 		padding-inline: 2px;
 		font-size: 11px;
