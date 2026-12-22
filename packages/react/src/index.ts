@@ -35,6 +35,7 @@ export {
 	type DashboardsProviderProps,
 	type LinkComponent,
 	type LinkProps,
+	type RecordFind,
 	type RecordToolsProps,
 	type RecordValueProps,
 	type ServedTiles,

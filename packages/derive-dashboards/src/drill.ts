@@ -95,11 +95,7 @@ async function shownView(r: Ready, view: MetricView & { first?: true }, page: Dr
 		const column =
 			r.summed?.summary.column ??
 			resultColumns(o.x.rt.options.model, o.x.query).find((c) => c.id === entry);
-		const shown = await drillItems(
-			o,
-			{ set, line, column, only: view.numerator === true },
-			page ?? {},
-		);
+		const shown = await drillItems(o, { set, line, column, view }, page ?? {});
 		return { shown, view };
 	}
 	if (view.by === "explanation") {

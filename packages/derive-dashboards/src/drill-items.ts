@@ -2,6 +2,7 @@ import {
 	type Cell,
 	type DrillItem,
 	type DrillItemsView,
+	type DrillView,
 	type ItemColumn,
 	type Model,
 	type RecordColumn,
@@ -9,8 +10,10 @@ import {
 	resolveDimension,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
+import { EngineError } from "@derive-to/dashboards-core/engine";
 import {
 	countQuery,
+	drillMeasure,
 	flagCell,
 	itemsShape,
 	type LineSemantics,
@@ -86,7 +89,83 @@ async function itemsOf(o: Opened, x: Execution, page: Page, r: Reading) {
 			return labels === undefined ? column : { ...column, labels };
 		}),
 	);
-	return { source, columns, items, ...(read.next === undefined ? {} : { next: read.next }) };
+	return {
+		source,
+		columns,
+		items,
+		...(read.next === undefined ? {} : { next: read.next }),
+		...(read.truncated === true ? { truncated: true as const } : {}),
+		...canOf(read),
+	};
+}
+
+/** What the list can be asked, of the fields listed for this viewer only. */
+function canOf({ can, columns }: Pick<Awaited<ReturnType<typeof readPage>>, "can" | "columns">) {
+	if (can === undefined) return {};
+	const sort = can.sort?.filter((s) => columns.some((c) => c.member === s.member)) ?? [];
+	return {
+		can: {
+			...(can.search === true ? { search: true as const } : {}),
+			...(sort.length === 0 ? {} : { sort }),
+		},
+	};
+}
+
+type ItemsAsk = Extract<DrillView, { by: "items" }>;
+
+/** The Items asked for: the drill's query, its line and that line's column, and the view. */
+type Ask = {
+	set: WireQuery;
+	line: LineSemantics;
+	column: ResultColumn | undefined;
+	view: ItemsAsk;
+};
+
+const cannot = (what: string): never => {
+	throw new EngineError("DRILL_UNSUPPORTED", `This list cannot ${what}.`);
+};
+
+/**
+ * Refuses a search or a sort the list did not say it can do, so one that whoever serves the
+ * rows ignored is never shown as applied. The model's own order is no one's choice: never refused.
+ */
+function checkCan({ search, order }: ItemsAsk, can?: DrillItemsView["can"]): void {
+	if (search !== undefined && can?.search !== true) cannot("be searched");
+	const by = can?.sort?.find((s) => s.member === order?.member);
+	if (order !== undefined && by?.dirs.includes(order.dir) !== true) cannot("be sorted that way");
+}
+
+/** The order a reader chose, as the page is laid out: by a column listed for them, or refused. */
+function chosenShape(model: Model, source: string, ask: { view: ItemsAsk; columns: string[] }) {
+	const { order } = ask.view;
+	if (order === undefined) return {};
+	const name = ask.columns.find((n) => `${source}.${n}` === order.member);
+	if (name === undefined) return cannot("be sorted that way");
+	const time = model.sources[source]?.dimensions[name]?.kind === "time";
+	return { order: [[name, order.dir] as const], sorted: { ...order, time } };
+}
+
+/**
+ * What a page of rows shows, is ordered by and is searched for, with the line it is listed for,
+ * and what the view says of it: the reader's own order where they chose one.
+ */
+async function pageShape(o: Opened, { set, line, view }: Omit<Ask, "column">) {
+	const { model } = o.x.rt.options;
+	const { title, badge, sorted, fixed, ...own } = itemsShape(model, set, o.drill, line);
+	const columns = await readableColumns(o, set.source, own.columns);
+	const { sorted: chosen, ...order } = chosenShape(model, set.source, { view, columns });
+	const measure = drillMeasure(set, o.drill);
+	return {
+		shape: {
+			...own,
+			...order,
+			columns,
+			...(view.search === undefined ? {} : { search: view.search }),
+			...(measure === undefined ? {} : { measure }),
+		},
+		hints: { title, badge, sorted: chosen ?? sorted, fixed },
+		ranked: line.ranked === true && chosen === undefined,
+	};
 }
 
 /** How many rows a ratio's numerator counts behind the drill, as a query: its own condition is in it. */
@@ -126,29 +205,32 @@ async function admitNumerator(o: Opened, ask: { set: WireQuery; line: LineSemant
  * population (a count's own rows, a sum's with the summed field, an average's or percentile's
  * rows with a value sorted by it, a ratio's denominator rows, each marked when its numerator
  * counts it, or only those), or a distinct count's values. Only columns the viewer may read
- * are listed.
+ * are listed. A search or an order of the reader's is of the whole list (`checkCan`).
  */
 export async function drillItems(
 	o: Opened,
-	ask: { set: WireQuery; line: LineSemantics; column: ResultColumn | undefined; only: boolean },
+	ask: Ask,
 	page: { after?: string; limit?: number },
 ): Promise<DrillItemsView> {
 	const { model } = o.x.rt.options;
-	const { set, line } = ask;
-	const rows = population(model, set, o.drill, ask.only && line.numerator !== undefined);
-	if (line.semantics === "distinct" && line.value !== undefined)
+	const { set, line, view } = ask;
+	const only = view.numerator === true;
+	const rows = population(model, set, o.drill, only && line.numerator !== undefined);
+	if (line.semantics === "distinct" && line.value !== undefined) {
+		checkCan(view);
 		return distinctItems(o, rows, line.value, page);
-	const { title, badge, sorted, fixed, ...shape } = itemsShape(model, set, o.drill, line);
-	const columns = await readableColumns(o, set.source, shape.columns);
+	}
+	const { shape, hints, ranked } = await pageShape(o, ask);
 	const after = page.after === undefined ? {} : { after: page.after };
-	const read = { limit: page.limit ?? ITEMS_LIMIT, shape: { ...shape, columns }, ...after };
+	const read = { limit: page.limit ?? ITEMS_LIMIT, shape, ...after };
 	const first = page.after === undefined;
 	if (!first) await admitNumerator(o, ask);
 	const [listed, numerator] = await Promise.all([
 		itemsOf(o, running(o.x, rows), read, { line, column: ask.column }),
-		first ? numeratorOf(o, ask) : Promise.resolve({}),
+		first ? numeratorOf(o, { set, line, only }) : Promise.resolve({}),
 	]);
-	return { ...itemsView(listed, { title, badge, sorted, fixed }, line), ...numerator };
+	checkCan(view, listed.can);
+	return { ...itemsView(listed, hints, { ...line, ranked }), ...numerator };
 }
 
 type Shape = ReturnType<typeof itemsShape>;

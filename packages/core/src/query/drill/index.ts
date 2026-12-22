@@ -9,6 +9,7 @@ export {
 	linkTemplateIssues,
 } from "./links";
 export type {
+	ChosenOrder,
 	Cuts,
 	Drill,
 	DrillCan,

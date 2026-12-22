@@ -76,7 +76,7 @@ export const bodies = {
 		state: drillStateSchema,
 		page: strict({
 			after: page.after,
-			limit: z.int().min(1).max(200).exactOptional(),
+			limit: z.int().min(1).max(500).exactOptional(),
 		}).exactOptional(),
 		summary: z.literal(false).exactOptional(),
 	}),

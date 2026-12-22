@@ -15,6 +15,12 @@ function listCount(view: DrillItemsView, summary: NonNullable<DrillController["s
 	return summary.semantics === "distinct" ? summary.value : summary.itemCount;
 }
 
+/** The search the rows shown were read with. */
+const searchOf = (d: DrillController) => {
+	const view = d.answer?.state.view;
+	return view?.by === "items" ? view.search : undefined;
+};
+
 /** Items' count and sort, then Show more while there are more, with a retry when a page fails. */
 export function RecordCount({
 	d,
@@ -27,7 +33,8 @@ export function RecordCount({
 	const { messages } = format;
 	const view = d.items.view;
 	if (view === undefined || d.summary === undefined) return null;
-	const count = listCount(view, d.summary);
+	// The step's count is of every row, not of the ones a search found.
+	const count = searchOf(d) === undefined ? listCount(view, d.summary) : undefined;
 	const total = count === undefined ? undefined : countText(count, format);
 	const sort = sortText(view, messages);
 	const number = (n: number) => formatCell(n, { type: "int" }, format);
@@ -81,9 +88,9 @@ function More({ d }: { d: DrillController }) {
 			type="button"
 			className="dd-records-more"
 			// Not disabled while loading: a disabled button drops focus to the page.
-			aria-disabled={d.items.loadingMore}
+			aria-disabled={d.items.loadingMore || d.updating}
 			onClick={() => {
-				if (!d.items.loadingMore) void d.items.more();
+				if (!d.items.loadingMore && !d.updating) void d.items.more();
 			}}
 		>
 			{label}
