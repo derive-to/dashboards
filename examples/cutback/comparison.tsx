@@ -19,15 +19,13 @@ const metrics = [
 
 function integer(cell: ResultCell | undefined) {
 	if (typeof cell === "number" && Number.isSafeInteger(cell) && cell >= 0) return BigInt(cell);
-	if (
-		typeof cell === "object" &&
+	return typeof cell === "object" &&
 		cell !== null &&
 		"t" in cell &&
 		cell.t === "int" &&
 		/^\d+$/u.test(cell.v)
-	)
-		return BigInt(cell.v);
-	return;
+		? BigInt(cell.v)
+		: undefined;
 }
 // Look up each measure in the query that produced this answer. Editor order and
 // translated labels are not reliable identifiers.
