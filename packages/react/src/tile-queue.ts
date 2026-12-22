@@ -8,11 +8,14 @@ import {
 import { type DashboardsClient, DashboardsError } from "./client";
 import { forSetup, mayPass, signedOut, tellSetup } from "./failure-words";
 import { type LocalDemand, type LocalTiles, compared as sameAs } from "./local-tiles";
+import { tileBatch } from "./tile-batch";
 import { nextFlight, type TilePriority } from "./tile-priority";
+import type { Companions } from "./tile-queries";
 import { SIGNED_OUT, type TileStore } from "./tile-store";
 
 type Entry = readonly [string, string];
 type Demand = {
+	companions?: Companions;
 	keys: ReadonlyMap<string, string>;
 	body: Omit<TilesRequest, "tiles">;
 	priority: () => TilePriority;
@@ -20,8 +23,7 @@ type Demand = {
 	/** The tab as local answers read it, where the provider answers tiles locally. */
 	local?: Omit<LocalDemand, "missing">;
 };
-type Flight = {
-	entries: readonly Entry[];
+type Flight = ReturnType<typeof tileBatch> & {
 	controller: AbortController;
 	/** It has answered a tile: its tiles are at work on the server. */
 	answered: boolean;
@@ -161,7 +163,9 @@ export function createTileQueue(
 	const checkArrived = async () => {
 		const now = demand;
 		if (now?.local === undefined || !checkingNow()) return;
-		const open = [...now.keys].filter(([, key]) => uncompared(key));
+		const open = [...now.keys].filter(
+			([id, key]) => now.companions?.has(id) !== true && uncompared(key),
+		);
 		if (open.length === 0) return;
 		const answers = await localAnswers(now.local, open);
 		// The host stopped checking meanwhile: nothing is compared, or marked compared.
@@ -215,24 +219,22 @@ export function createTileQueue(
 	};
 
 	const consume = async (flight: Flight, body: Demand["body"]) => {
-		const tiles = flight.entries.map(([widgetId]) => ({ widgetId }));
-		const seen = new Set<number>();
+		const { tiles } = flight;
 		for await (const line of clientOf().tiles({ ...body, tiles }, flight.controller.signal)) {
 			if (!flying(flight)) return;
 			if ("done" in line) break;
-			const entry = flight.entries[line.i];
-			if (entry === undefined) continue;
+
 			if (!line.ok && line.error.code === "VERSION_CONFLICT") {
 				abort();
 				rejectBoard(line.error);
 				return;
 			}
 			store.admit();
-			seen.add(line.i);
-			took(entry, line);
+			const complete = flight.accept(line);
+			if (complete !== undefined) took(complete.entry, complete.line);
 			answered(flight);
 		}
-		if (flying(flight) && seen.size < tiles.length)
+		if (flying(flight) && !flight.complete())
 			throw new Error("The tile stream ended before every tile answered.");
 	};
 
@@ -265,7 +267,11 @@ export function createTileQueue(
 		);
 		if (missing.length === 0) return;
 		const { entries } = nextFlight(missing, demand.priority(), MAX_TILES_PER_REQUEST);
-		const flight = { entries, controller: new AbortController(), answered: false };
+		const flight = {
+			...tileBatch(entries, demand.companions),
+			controller: new AbortController(),
+			answered: false,
+		};
 		flights = [...flights, flight];
 		// Its tiles are now asked for: they show they are at work, the queued ones do not.
 		onAsk();
@@ -297,7 +303,9 @@ export function createTileQueue(
 		// A tile a stream still asks for (its key kept from the last pick) is that stream's: a local
 		// answer could land after the server's and replace it, or be held to check after its line.
 		const asked = inFlight();
-		const missing = [...next.keys].filter(([, key]) => !store.has(key) && !asked.has(key));
+		const missing = [...next.keys].filter(
+			([id, key]) => next.companions?.has(id) !== true && !store.has(key) && !asked.has(key),
+		);
 		// The tiles the held slices cannot answer are asked for now, beside the local pass. While
 		// checking, none is asked for until the pass ends: each local answer is then held to compare
 		// with the server's when it comes.

@@ -152,6 +152,7 @@ export { type DashboardShell, useBoardShell } from "./shell";
 export { Tile } from "./Tile";
 export type { TileAction } from "./tile-actions";
 export type { TileError } from "./tile-boundary";
+export { withQueries } from "./tile-queries";
 export { tapOpens, useTapPreview } from "./touch";
 // The layers <Dashboard> is made of, for a view of a host's own: the dashboard and its
 // current version, its tiles as they stream in, and the whole board (view, draft, review, panels).

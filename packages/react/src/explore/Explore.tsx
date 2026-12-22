@@ -18,6 +18,7 @@ import { useDashboards } from "../context";
 import { formatPeriod } from "../format-time";
 import type { Messages } from "../messages";
 import { useDashboardMotion } from "../motion";
+import { availableKinds } from "../tile-queries";
 import { AddPanel } from "./AddPanel";
 import { Browse } from "./Browse";
 import { CopyLink } from "./CopyLink";
@@ -360,7 +361,7 @@ function usePageBuilder(
 		{
 			state: held.shown,
 			onChange: (next) => {
-				held.change(fitDrawn(meta.current, held.shown, next, Object.keys(renderers)));
+				held.change(fitDrawn(meta.current, held.shown, next, availableKinds(renderers)));
 			},
 		},
 		startRange,

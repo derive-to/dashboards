@@ -361,6 +361,10 @@ export type Messages = ReviewMessages &
 		 * developer's, and goes to the provider's `onError` and the console, never to the viewer.
 		 */
 		tileFailed: string;
+		mainOnly?: string;
+		missingQuery?: (name: string) => string;
+		extraRows?: (name: string) => string;
+		mainCsv?: string;
 		/** A list (a field's values, the history) that could not be read; with drillRetry beside it. */
 		readFailed: string;
 		/** A field with no values this viewer can see (or none matching the search). */

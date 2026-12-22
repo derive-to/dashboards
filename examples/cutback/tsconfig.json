@@ -1,0 +1,12 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"jsx": "react-jsx",
+		"skipLibCheck": false,
+		"types": ["node", "emscripten"],
+		"allowImportingTsExtensions": true,
+		"lib": ["esnext", "dom", "dom.iterable"],
+		"customConditions": []
+	},
+	"include": ["*.ts", "*.tsx"]
+}

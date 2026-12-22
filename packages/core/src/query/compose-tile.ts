@@ -227,9 +227,11 @@ export function tileOf(
 	queryName: string,
 ): { widget: Widget; stored: StoredQuery } {
 	const widget =
-		doc.widgets[widgetId] ?? refuse("TILE_UNKNOWN", `There is no widget "${widgetId}".`);
+		(Object.hasOwn(doc.widgets, widgetId) ? doc.widgets[widgetId] : undefined) ??
+		refuse("TILE_UNKNOWN", `There is no widget "${widgetId}".`);
 	const stored =
-		widget.queries[queryName] ?? refuse("TILE_UNKNOWN", `The widget has no query "${queryName}".`);
+		(Object.hasOwn(widget.queries, queryName) ? widget.queries[queryName] : undefined) ??
+		refuse("TILE_UNKNOWN", `The widget has no query "${queryName}".`);
 	return { widget, stored };
 }
 

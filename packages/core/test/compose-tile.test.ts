@@ -226,3 +226,18 @@ describe("composeTile", () => {
 		);
 	});
 });
+
+it("refuses inherited query names unless the widget saved one", () => {
+	const ask = (d: Doc) =>
+		composeTile({ model: deriveModel, doc: d, widgetId: "jobs", queryName: "toString", picks: {} });
+	expect(() => ask(doc())).toThrow(expect.objectContaining({ code: "TILE_UNKNOWN" }));
+	expect(() =>
+		ask(
+			doc({
+				widgets: {
+					jobs: { kind: "table", title: "Jobs", queries: { main: jobs, ["toString"]: jobs } },
+				},
+			}),
+		),
+	).not.toThrow();
+});

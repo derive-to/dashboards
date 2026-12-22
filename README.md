@@ -53,6 +53,8 @@ Postgres and DuckDB can both serve dashboard queries. The Acme Tasks sample (`ex
 | `derive-dashboards/page` | Data pages: `<dd-chart>` and `<dd-value>` in a plain HTML report, drawn from answers stored in the page with no request to the endpoint (`page.global.js` is the whole script in one file). `derive-dashboards/page/fill` has `checkPage` and `fillPage`, which ask your endpoint and write the answers in, and `answerPage` for a live page, which asks as it opens. `derive-dashboards/page/open-artifact` keeps such reports in your own admin with [open-artifact](https://www.npmjs.com/package/@aniraga/open-artifact-server): comments, versions, access by role. See [Data pages](docs/pages.md). |
 | `derive-dashboards/cli` | `defineConfig` for `derive-dashboards.config.ts`; the `derive-dashboards` command runs `init`, `doctor`, `check`, `generate`, `create-tables` and `page check` / `page fill`. |
 
+A [custom React widget](docs/react.md#several-saved-answers-in-one-react-widget) can use `withQueries` to draw several saved answers together. Try the [Daily vs Free Play comparison](examples/cutback/README.md) locally. The query editor, drill actions and CSV cover the main answer.
+
 Tenancy and row policy are opt-in. An app of one tenant leaves them out; once the model has
 tenant keys, every source must say how it is tied to them. A viewer who can read no row of a
 tile's source gets "no access", never zeros.

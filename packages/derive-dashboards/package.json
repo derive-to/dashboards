@@ -216,6 +216,7 @@
 	},
 	"devDependencies": {
 		"@types/big.js": "catalog:",
+		"@types/react": "catalog:",
 		"@derive-to/dashboards-core": "workspace:*",
 		"@duckdb/node-api": "2.0.1-r.1",
 		"@electric-sql/pglite": "catalog:",

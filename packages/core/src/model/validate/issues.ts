@@ -22,6 +22,9 @@ const IDENTIFIER = /^[a-z][a-z0-9_]*$/iu;
 /** Names JavaScript objects reserve: as a key they would set or shadow an object's prototype. */
 export const RESERVED_KEY = /^(?:__proto__|constructor|prototype)$/u;
 
+/** Whether the stored map schema reserves this name. */
+export const isReservedKey = (name: string) => RESERVED_KEY.test(name);
+
 /** A model name: an identifier, and never a name objects reserve (input map keys share the list). */
 export function nameIssues(name: string, path: Path): Issue[] {
 	if (RESERVED_KEY.test(name))

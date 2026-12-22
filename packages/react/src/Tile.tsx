@@ -11,6 +11,7 @@ import { useDashboards } from "./context";
 import { EVERY_DATE, spanKey, wasRead } from "./dates-shown";
 import { DrillWaiting, useTileDrill } from "./drill/host";
 import { describedBy, isLine, type TileDrill } from "./drill/props";
+import { ENGLISH } from "./english";
 import { useTileExplore } from "./explore-action";
 import { csvOf, exportRows } from "./export/csv";
 import { downloadCsv } from "./export/download";
@@ -23,9 +24,10 @@ import { figuresOf } from "./renderers";
 import { useRoving } from "./roving";
 import { ScopeContext, SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
-import { rendererOf, TileState, Unrendered } from "./TileState";
+import { queryProblem, Refused, rendererOf, TileState, Unrendered } from "./TileState";
 import { type TileAction, TileActions } from "./tile-actions";
 import { TileBoundary } from "./tile-boundary";
+import { answersOf } from "./tile-queries";
 import {
 	BoardHeadedContext,
 	BoardZoneContext,
@@ -61,17 +63,25 @@ type Props = {
 function Notes({ result, controlLabels, stale }: Props & { stale: boolean }) {
 	const { messages } = useDashboards();
 	if (result === undefined || "error" in result) return null;
+	const group = { main: result, ...answersOf(result) };
 	const dropped = stale
 		? []
-		: result.receipt.coverage.dropped.map((id) => controlLabels?.get(id) ?? id);
+		: [...new Set(Object.values(group).flatMap((a) => a.receipt.coverage.dropped))].map(
+				(id) => controlLabels?.get(id) ?? id,
+			);
 	return (
 		<>
 			{dropped.length === 0 ? null : (
 				<p className="dd-tile-note">{messages.notFilteredBy(dropped)}</p>
 			)}
-			{result.status === "truncated" ? (
-				<p className="dd-tile-note">{messages.firstRows(result.rows.length)}</p>
-			) : null}
+			{Object.entries(group).map(([name, a]) =>
+				a.status === "truncated" ? (
+					<p key={name} className="dd-tile-note">
+						{name === "main" ? null : `${(messages.extraRows ?? ENGLISH.extraRows)(name)} · `}
+						{messages.firstRows(a.rows.length)}
+					</p>
+				) : null,
+			)}
 			{result.drill?.reason === undefined ? null : (
 				<p className="dd-tile-note">{messages.drillCut}</p>
 			)}
@@ -133,6 +143,9 @@ function rowsEntry(widget: Widget, answer: TileResult | undefined) {
 	return answer.columns[index]?.id;
 }
 
+const emptyText = (widget: Widget, fallback: string) =>
+	sharedDisplay(widget.display).empty ?? fallback;
+
 /** The answer drawn: a memo of its own, so a change to the tile's buttons or badge never draws the chart again. */
 const Body = memo(function Body({ widgetId, widget, result, loading, drill, fit }: BodyProps) {
 	const { renderers, locale, messages, link } = useDashboards();
@@ -142,9 +155,11 @@ const Body = memo(function Body({ widgetId, widget, result, loading, drill, fit 
 	const shared = useContext(SeriesSlotsContext);
 	const [own] = useState(seriesSlots);
 	const slots = shared ?? own;
+	const problem = queryProblem(renderers[widget.kind], widget, messages);
+	if (problem !== undefined) return <Refused message={problem} />;
 	if (!drawable(result)) {
-		const { empty } = sharedDisplay(widget.display);
-		return <TileState result={result} loading={loading} empty={empty ?? messages.noData} />;
+		const empty = emptyText(widget, messages.noData);
+		return <TileState result={result} loading={loading} empty={empty} />;
 	}
 	const Renderer = rendererOf(renderers, widget.kind);
 	return Renderer === undefined ? (
@@ -315,12 +330,14 @@ function rowsAndCsv(a: {
 					},
 				];
 	if (!a.csv) return rows;
+	const grouped = answersOf(answer) !== undefined;
+	const label = grouped ? (messages.mainCsv ?? ENGLISH.mainCsv) : messages.csv;
 	return [
 		...rows,
 		{
 			id: "csv",
-			label: messages.csv,
-			name: messages.csvLabel(widget.title),
+			label,
+			name: grouped ? `${widget.title} · ${label}` : messages.csvLabel(widget.title),
 			disabled: a.reading,
 			run: () => {
 				downloadCsv(widget.title, csvOf(answer, messages));

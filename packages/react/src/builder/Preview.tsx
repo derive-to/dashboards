@@ -1,12 +1,14 @@
 import type { TileAnswer, Widget } from "@derive-to/dashboards-core";
 import { type ReactNode, useContext } from "react";
 import { useDashboards } from "../context";
+import { ENGLISH } from "../english";
 import { isTotal } from "../format";
 import { useDashboardMotion } from "../motion";
 import { TableTile } from "../renderers/index";
 import { SeriesSlotsContext } from "../scope";
-import { Loading, Refused, rendererOf, Unrendered } from "../TileState";
+import { Loading, queryProblem, Refused, rendererOf, Unrendered } from "../TileState";
 import { TileBoundary } from "../tile-boundary";
+import { queryNames } from "../tile-queries";
 import { KindSketch } from "./KindSketch";
 import { type Builder, useBuilder } from "./useBuilder";
 import { kindLine } from "./words";
@@ -24,13 +26,21 @@ export function Body({
 	const { renderers, locale, messages } = useDashboards();
 	// The dashboard's book, so a value wears here the colour it wears on the board's tiles.
 	const slots = useContext(SeriesSlotsContext);
-	const { error } = b.preview;
+	const error = queryProblem(renderers[widget.kind], widget, messages, b.preview.error);
 	if (error !== undefined) return <Refused message={error} />;
 	if (tile === undefined) return <Loading />;
 	if (tile.unreadable === true) return <div className="dd-tile-state">{messages.noAccess}</div>;
 	if (tile.rows.length === 0) return <div className="dd-tile-state">{messages.noData}</div>;
 	const Renderer = rendererOf(renderers, widget.kind);
 	if (Renderer === undefined) return <Unrendered kind={widget.kind} />;
+	// This editor runs one free query. A saved dashboard may have different picks and access.
+	if (queryNames(Renderer) !== undefined)
+		return (
+			<>
+				<p className="dd-tile-note">{messages.mainOnly ?? ENGLISH.mainOnly}</p>
+				<Data tile={tile} widget={widget} />
+			</>
+		);
 	return (
 		<Renderer
 			answer={tile}
@@ -101,6 +111,8 @@ export function Preview({ b, data = false }: { b: Builder; data?: boolean }) {
 	const { mode } = useDashboardMotion();
 	const widget = b.widget;
 	if (widget === undefined) return <Empty b={b} />;
+	const showRows =
+		data && b.state.kind !== "table" && queryNames(renderers[widget.kind]) === undefined;
 	const answer = b.preview.answer;
 	const tile = answer === undefined ? undefined : { ...answer, widgetId: "preview" };
 	return (
@@ -127,7 +139,7 @@ export function Preview({ b, data = false }: { b: Builder; data?: boolean }) {
 					</TileBoundary>
 				</div>
 			</div>
-			{data && b.state.kind !== "table" && tile !== undefined && tile.rows.length > 0 ? (
+			{showRows && tile !== undefined && tile.rows.length > 0 ? (
 				<Data tile={tile} widget={widget} />
 			) : null}
 		</>

@@ -14,6 +14,7 @@
 				"conformance/**/*.ts"
 			]
 		},
+		"examples/cutback": { "entry": ["screen.tsx"] },
 		"examples/acme": {
 			"entry": ["derive-dashboards.config.ts", "test/**/*.test-d.ts"],
 			"project": [

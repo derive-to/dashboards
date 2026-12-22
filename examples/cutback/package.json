@@ -1,0 +1,25 @@
+{
+	"name": "example-cutback",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"test": "node --test counts.test.ts",
+		"start": "node server.ts",
+		"typecheck": "tsc --project tsconfig.json"
+	},
+	"dependencies": {
+		"@electric-sql/pglite": "catalog:",
+		"@hono/node-server": "catalog:",
+		"derive-dashboards": "workspace:*",
+		"esbuild": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:"
+	},
+	"devDependencies": {
+		"@types/emscripten": "catalog:",
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"@types/node": "catalog:",
+		"typescript": "catalog:"
+	}
+}
