@@ -1,4 +1,5 @@
 import type { TileResult } from "@derive-to/dashboards-core";
+import { answersOf } from "./tile-queries";
 
 // The answers a provider has lately drawn, so a dashboard opened again shows what it showed
 // while its tiles ask again. It outlives the board, and is of one viewer and one client: the
@@ -8,7 +9,14 @@ import type { TileResult } from "@derive-to/dashboards-core";
 /** The most answers held, and the most rows among them: the longest unused go first. */
 const MOST = { answers: 200, rows: 50_000 };
 
-const rowsOf = (result: TileResult) => ("error" in result ? 0 : result.rows.length);
+function sizeOf(result: TileResult) {
+	if ("error" in result) return { answers: 0, rows: 0 };
+	const others = Object.values(answersOf(result) ?? {});
+	return {
+		answers: 1 + others.length,
+		rows: others.reduce((n, answer) => n + answer.rows.length, result.rows.length),
+	};
+}
 
 /** Whether an answer may be shown again: a refusal, or one the viewer may not see, never is. */
 const keeps = (result: TileResult) => !("error" in result) && result.unreadable !== true;
@@ -31,10 +39,13 @@ export const NO_MEMORY: AnswerMemory = { get: () => {}, put: () => {}, clear: ()
 export function createAnswerMemory(most = MOST): AnswerMemory {
 	const held = new Map<string, TileResult>();
 	let rows = 0;
+	let answers = 0;
 	const drop = (key: string) => {
 		const was = held.get(key);
 		if (was === undefined) return;
-		rows -= rowsOf(was);
+		const size = sizeOf(was);
+		rows -= size.rows;
+		answers -= size.answers;
 		held.delete(key);
 	};
 	return {
@@ -55,16 +66,19 @@ export function createAnswerMemory(most = MOST): AnswerMemory {
 				return;
 			}
 			// One answer past the whole room is not held, rather than every other one let go for it.
-			if (rowsOf(result) > most.rows) return;
+			const size = sizeOf(result);
+			if (size.rows > most.rows || size.answers > most.answers) return;
 			held.set(key, result);
-			rows += rowsOf(result);
+			rows += size.rows;
+			answers += size.answers;
 			for (const oldest of held.keys()) {
-				if (held.size <= most.answers && rows <= most.rows) break;
+				if (answers <= most.answers && rows <= most.rows) break;
 				drop(oldest);
 			}
 		},
 		clear: () => {
 			held.clear();
+			answers = 0;
 			rows = 0;
 		},
 	};

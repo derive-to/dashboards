@@ -12,6 +12,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
 import { useDashboardMotion } from "../motion";
 import { Input, Textarea } from "../primitives";
+import { availableKinds, missingQuery } from "../tile-queries";
 import type { BuilderState } from "./base";
 import { CalcSection } from "./Calcs";
 import { ClearedOptions, DisplayOptions } from "./DisplayOptions";
@@ -108,8 +109,7 @@ const USUAL = ["number", "line", "bar", "table"];
 // this spelling to the DOM and server HTML, and React 19 treats it as true.
 const INERT: Readonly<Record<string, string>> = { inert: "inert" };
 
-function kindsOf(renderers: Record<string, unknown>): string[] {
-	const known = Object.keys(renderers);
+function kindsOf(known: string[]): string[] {
 	return [...USUAL.filter((k) => known.includes(k)), ...known.filter((k) => !USUAL.includes(k))];
 }
 
@@ -120,8 +120,9 @@ type HeaderProps = { b: Builder } & Pick<
 
 /** Cancel and Save, each only where the host gave one. */
 function HeaderActions({ b, onSave, onCancel, saveLabel, saving, retrySave }: HeaderProps) {
-	const { messages } = useDashboards();
+	const { messages, renderers } = useDashboards();
 	const widget = b.widget;
+	const missing = missingQuery(renderers[b.state.kind], widget);
 	return (
 		<>
 			{onCancel === undefined ? null : (
@@ -140,6 +141,7 @@ function HeaderActions({ b, onSave, onCancel, saveLabel, saving, retrySave }: He
 					className="dd-button dd-primary"
 					disabled={
 						saving === true ||
+						missing !== undefined ||
 						(retrySave === undefined && (widget === undefined || b.preview.error !== undefined))
 					}
 					onClick={() => {
@@ -211,7 +213,7 @@ function Kinds({ b }: { b: Builder }) {
 	const { messages, renderers } = useDashboards();
 	return (
 		<fieldset className="dd-chips dd-kinds" aria-label={messages.chartKinds}>
-			{kindsOf(renderers).map((k) => (
+			{kindsOf(availableKinds(renderers, b.state.base)).map((k) => (
 				<Chip
 					key={k}
 					on={b.state.kind === k}

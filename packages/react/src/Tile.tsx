@@ -24,7 +24,7 @@ import { figuresOf } from "./renderers";
 import { useRoving } from "./roving";
 import { ScopeContext, SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
-import { rendererOf, TileState, Unrendered } from "./TileState";
+import { queryProblem, Refused, rendererOf, TileState, Unrendered } from "./TileState";
 import { type TileAction, TileActions } from "./tile-actions";
 import { TileBoundary } from "./tile-boundary";
 import { answersOf } from "./tile-queries";
@@ -143,6 +143,9 @@ function rowsEntry(widget: Widget, answer: TileResult | undefined) {
 	return answer.columns[index]?.id;
 }
 
+const emptyText = (widget: Widget, fallback: string) =>
+	sharedDisplay(widget.display).empty ?? fallback;
+
 /** The answer drawn: a memo of its own, so a change to the tile's buttons or badge never draws the chart again. */
 const Body = memo(function Body({ widgetId, widget, result, loading, drill, fit }: BodyProps) {
 	const { renderers, locale, messages, link } = useDashboards();
@@ -152,9 +155,11 @@ const Body = memo(function Body({ widgetId, widget, result, loading, drill, fit 
 	const shared = useContext(SeriesSlotsContext);
 	const [own] = useState(seriesSlots);
 	const slots = shared ?? own;
+	const problem = queryProblem(renderers[widget.kind], widget, messages);
+	if (problem !== undefined) return <Refused message={problem} />;
 	if (!drawable(result)) {
-		const { empty } = sharedDisplay(widget.display);
-		return <TileState result={result} loading={loading} empty={empty ?? messages.noData} />;
+		const empty = emptyText(widget, messages.noData);
+		return <TileState result={result} loading={loading} empty={empty} />;
 	}
 	const Renderer = rendererOf(renderers, widget.kind);
 	return Renderer === undefined ? (

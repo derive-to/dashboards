@@ -1,8 +1,10 @@
-import type { TileResult } from "@derive-to/dashboards-core";
+import type { TileResult, Widget } from "@derive-to/dashboards-core";
 import { useDashboards } from "./context";
+import { ENGLISH } from "./english";
 import type { Messages } from "./messages";
 import { useDashboardMotion } from "./motion";
 import type { TileRenderer } from "./renderers/props";
+import { missingQuery } from "./tile-queries";
 import { FAILED, RETRY } from "./tile-store";
 
 // What a tile, the builder's preview or a whole dashboard shows before its answer, or instead
@@ -139,4 +141,15 @@ export function DashboardLoading() {
 			</div>
 		</div>
 	);
+}
+
+export function queryProblem(
+	renderer: TileRenderer | undefined,
+	widget: Widget,
+	messages: Messages,
+	error?: string,
+) {
+	const missing = missingQuery(renderer, widget);
+	if (missing === undefined) return error;
+	return (messages.missingQuery ?? ENGLISH.missingQuery)(missing);
 }

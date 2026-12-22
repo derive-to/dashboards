@@ -362,6 +362,7 @@ export type Messages = ReviewMessages &
 		 */
 		tileFailed: string;
 		mainOnly?: string;
+		missingQuery?: (name: string) => string;
 		extraRows?: (name: string) => string;
 		mainCsv?: string;
 		/** A list (a field's values, the history) that could not be read; with drillRetry beside it. */

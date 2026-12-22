@@ -31,6 +31,7 @@ export const ENGLISH: Messages & {
 	addStarterLayout: string;
 	starterPreview: string;
 	mainOnly: string;
+	missingQuery: (name: string) => string;
 	extraRows: (name: string) => string;
 	mainCsv: string;
 } = {
@@ -270,6 +271,7 @@ export const ENGLISH: Messages & {
 	tileUnreachable: "Couldn't load this tile: the server can't be reached.",
 	tileServerFailed: "The server couldn't load this tile.",
 	tileFailed: "This tile could not be drawn.",
+	missingQuery: (name) => `Missing query: ${name}`,
 	mainOnly: "Preview shows the main query. Open the dashboard to see all queries together.",
 	extraRows: (name) => `Query “${name}”`,
 	mainCsv: "CSV · main query",

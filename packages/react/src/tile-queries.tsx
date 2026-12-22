@@ -1,8 +1,10 @@
 import {
 	type Doc,
+	isReservedKey,
 	MAX_TILES_PER_REQUEST,
 	type Tab,
 	type TileAnswer,
+	type Widget,
 } from "@derive-to/dashboards-core";
 import type { ReactNode } from "react";
 import type { TileRenderer, TileRendererProps } from "./renderers/props";
@@ -17,6 +19,19 @@ type Group = TileAnswer & { readonly [extra]?: Answers };
 
 export function queryNames(renderer: Declared | undefined) {
 	return renderer?.[names];
+}
+
+export function missingQuery(renderer: TileRenderer | undefined, widget?: Widget) {
+	return queryNames(renderer)?.find(
+		(name) => widget === undefined || !Object.hasOwn(widget.queries, name),
+	);
+}
+
+// The editor changes main only. Offer kinds that can reuse the other stored queries.
+export function availableKinds(renderers: Readonly<Record<string, TileRenderer>>, widget?: Widget) {
+	return Object.keys(renderers).filter(
+		(kind) => missingQuery(renderers[kind], widget) === undefined,
+	);
 }
 
 export function withAnswers(main: TileAnswer, answers: Answers): Group {
@@ -50,11 +65,7 @@ function validate(required: readonly string[]) {
 		throw new RangeError(`Declare between 1 and ${MAX_TILES_PER_REQUEST - 1} extra queries.`);
 	if (new Set(required).size !== required.length || required.includes("main"))
 		throw new TypeError("Give each extra query once. The tile already requests main.");
-	if (
-		required.some(
-			(name) => name.trim() === "" || name.length > 100 || Object.hasOwn(Object.prototype, name),
-		)
-	)
+	if (required.some((name) => name.trim() === "" || name.length > 100 || isReservedKey(name)))
 		throw new TypeError("Use a stored query name of 1 to 100 characters.");
 }
 

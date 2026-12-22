@@ -6,7 +6,7 @@ import { isTotal } from "../format";
 import { useDashboardMotion } from "../motion";
 import { TableTile } from "../renderers/index";
 import { SeriesSlotsContext } from "../scope";
-import { Loading, Refused, rendererOf, Unrendered } from "../TileState";
+import { Loading, queryProblem, Refused, rendererOf, Unrendered } from "../TileState";
 import { TileBoundary } from "../tile-boundary";
 import { queryNames } from "../tile-queries";
 import { KindSketch } from "./KindSketch";
@@ -26,7 +26,7 @@ export function Body({
 	const { renderers, locale, messages } = useDashboards();
 	// The dashboard's book, so a value wears here the colour it wears on the board's tiles.
 	const slots = useContext(SeriesSlotsContext);
-	const { error } = b.preview;
+	const error = queryProblem(renderers[widget.kind], widget, messages, b.preview.error);
 	if (error !== undefined) return <Refused message={error} />;
 	if (tile === undefined) return <Loading />;
 	if (tile.unreadable === true) return <div className="dd-tile-state">{messages.noAccess}</div>;

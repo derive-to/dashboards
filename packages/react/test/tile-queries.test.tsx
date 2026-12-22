@@ -7,10 +7,19 @@ import type {
 } from "@derive-to/dashboards-core";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { Dashboard, DashboardsProvider, DashboardTile, ENGLISH, withQueries } from "../src/index";
+import { createAnswerMemory } from "../src/answer-memory";
+import {
+	Dashboard,
+	DashboardsProvider,
+	DashboardTile,
+	ENGLISH,
+	WidgetBuilder,
+	withQueries,
+} from "../src/index";
 import { tileBatch } from "../src/tile-batch";
-import { answersOf } from "../src/tile-queries";
+import { answersOf, withAnswers } from "../src/tile-queries";
 import { type TileSource, useTiles } from "../src/useTiles";
+import { client as builderClient } from "./builder-client";
 import { doc, fakeClient, receipt } from "./fake";
 
 afterEach(cleanup);
@@ -154,7 +163,7 @@ it.each([{ draft: true }, { merged: true }, { at: 2 }, { version: 7 }] as const)
 
 it.each([
 	{
-		companion: { i: 1, ok: false, error: { code: "TILE_UNKNOWN", message: "Missing other" } },
+		companion: { i: 1, ok: false, error: { code: "QUERY_INVALID", message: "Missing other" } },
 		message: "Missing other",
 	},
 	{
@@ -266,4 +275,69 @@ it("retains the distinction between an empty companion and no access", async () 
 		</DashboardsProvider>,
 	);
 	expect(await screen.findByText("0 rows")).toBeTruthy();
+});
+
+it("offers only kinds with queries the editor can save", async () => {
+	render(
+		<DashboardsProvider client={builderClient([])} renderers={renderers}>
+			<WidgetBuilder onSave={vi.fn<() => void>()} />
+		</DashboardsProvider>,
+	);
+	await screen.findByRole("combobox");
+	expect(screen.queryByRole("button", { name: "compare" })).toBeNull();
+});
+it("blocks saving a broken declaration and names the missing query", async () => {
+	render(
+		<DashboardsProvider client={builderClient([])} renderers={renderers}>
+			<WidgetBuilder
+				initial={{ kind: "compare", title: "Tasks", queries: { main: query } }}
+				onSave={vi.fn<() => void>()}
+			/>
+		</DashboardsProvider>,
+	);
+	await screen.findByText(/Missing query: other/u);
+	expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
+});
+it("preserves companion queries on an edit", async () => {
+	const save = vi.fn<() => void>();
+	const initial = { kind: "compare", title: "Tasks", queries: { main: query, other: query } };
+	render(
+		<DashboardsProvider client={builderClient([])} renderers={renderers}>
+			<WidgetBuilder initial={initial} onSave={save} />
+		</DashboardsProvider>,
+	);
+	await screen.findByText(ENGLISH.mainOnly);
+	fireEvent.click(screen.getByRole("button", { name: "Save" }));
+	expect(save).toHaveBeenCalledWith(
+		expect.objectContaining({ queries: expect.objectContaining({ other: query }) }),
+	);
+});
+it("counts every companion against both cache limits and evicts whole groups", () => {
+	const group = withAnswers(answer(1), { other: { ...answer(2), rows: [[1], [2]] } });
+	for (const limits of [
+		{ answers: 2, rows: 9 },
+		{ answers: 5, rows: 3 },
+	]) {
+		const memory = createAnswerMemory(limits);
+		memory.put("a", group);
+		expect(memory.get("a")).toEqual(group);
+		memory.put("b", answer(4));
+		expect(memory.get("a")).toBeUndefined();
+		memory.put("c", group);
+		expect(memory.get("c")).toEqual(group);
+	}
+	const small = createAnswerMemory({ answers: 3, rows: 2 });
+	small.put("b", answer(4));
+	small.put("c", group);
+	expect(small.get("c")).toBeUndefined();
+	expect(small.get("b")).toEqual(answer(4));
+});
+it("keeps the server's transient code when the widget disappears", () => {
+	const batch = tileBatch([["open", "key"]], new Map([["open", ["other"]]]));
+	const line = { i: 0, ok: false, error: { code: "TILE_UNKNOWN", message: "Gone" } } as const;
+	expect(batch.accept(line)?.line).toEqual(line);
+});
+it("uses the stored query key rules", () => {
+	expect(() => withQueries(["toString", "valueOf"], () => null)).not.toThrow();
+	expect(() => withQueries(["prototype"], () => null)).toThrow(/query/u);
 });

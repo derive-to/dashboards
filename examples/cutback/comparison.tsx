@@ -1,5 +1,6 @@
 import {
 	entryAliases,
+	nearestQuotient,
 	type ResultCell,
 	type StoredQuery,
 	type TileAnswer,
@@ -17,13 +18,17 @@ const metrics = [
 ] as const;
 
 function integer(cell: ResultCell | undefined) {
-	const n =
-		typeof cell === "object" && cell !== null && "t" in cell && cell.t === "int"
-			? Number(cell.v)
-			: cell;
-	return typeof n === "number" && Number.isSafeInteger(n) && n >= 0 ? n : undefined;
+	if (typeof cell === "number" && Number.isSafeInteger(cell) && cell >= 0) return BigInt(cell);
+	if (
+		typeof cell === "object" &&
+		cell !== null &&
+		"t" in cell &&
+		cell.t === "int" &&
+		/^\d+$/u.test(cell.v)
+	)
+		return BigInt(cell.v);
+	return undefined;
 }
-
 // Look up each measure in the query that produced this answer. Editor order and
 // translated labels are not reliable identifiers.
 function read(answer: TileAnswer, query: StoredQuery | undefined) {
@@ -49,8 +54,12 @@ function read(answer: TileAnswer, query: StoredQuery | undefined) {
 	}));
 }
 type Row = ReturnType<typeof read>[number];
-const count = (n: number) => n.toLocaleString("en-US");
-const rate = (n: number, d: number) => (d === 0 ? "—" : `${((100 * n) / d).toFixed(1)}%`);
+const count = (n: bigint) => n.toLocaleString("en-US");
+function rate(n: bigint, d: bigint) {
+	if (d === 0n) return "—";
+	const tenths = (1000n * n + d / 2n) / d;
+	return `${tenths / 10n}.${tenths % 10n}%`;
+}
 
 function Value({ row, metric }: { row: Row; metric: (typeof metrics)[number] }) {
 	const [, field, base] = metric;
@@ -59,7 +68,7 @@ function Value({ row, metric }: { row: Row; metric: (typeof metrics)[number] }) 
 	if (base === undefined) return <b>{count(n)}</b>;
 	const d = row.get(base);
 	if (d === undefined || n > d) return "—";
-	if (d === 0) return base === "eligible" && (row.get("newcomers") ?? 0) > 0 ? "Pending" : "—";
+	if (d === 0n) return base === "eligible" && (row.get("newcomers") ?? 0n) > 0n ? "Pending" : "—";
 	return (
 		<>
 			<b>{rate(n, d)}</b>
@@ -69,7 +78,7 @@ function Value({ row, metric }: { row: Row; metric: (typeof metrics)[number] }) 
 		</>
 	);
 }
-function Reach({ daily, free, players }: { daily: number; free: number; players: number }) {
+function Reach({ daily, free, players }: { daily: bigint; free: bigint; players: bigint }) {
 	const split = [
 		["daily", "Daily only", players - free],
 		["both", "Played both", daily + free - players],
@@ -78,10 +87,14 @@ function Reach({ daily, free, players }: { daily: number; free: number; players:
 	return (
 		<div className="cb-reach">
 			<strong>{count(players)}</strong> distinct players
-			{players > 0 && (
+			{players > 0n && (
 				<div className="cb-split" aria-hidden="true">
 					{split.map(([key, , n]) => (
-						<i key={key} data-mode={key} style={{ width: `${(100 * n) / players}%` }} />
+						<i
+							key={key}
+							data-mode={key}
+							style={{ width: `${nearestQuotient(100n * n, players)}%` }}
+						/>
 					))}
 				</div>
 			)}
@@ -125,8 +138,8 @@ function Summary({ daily, free }: { daily: Row; free: Row }) {
 	);
 }
 
-function validTotal(total: number, daily: number, free: number) {
-	return total >= Math.max(daily, free) && total <= daily + free;
+function validTotal(total: bigint, daily: bigint, free: bigint) {
+	return total >= daily && total >= free && total <= daily + free;
 }
 
 export const Comparison = withQueries(["audience"], ({ answer, answers, widget, fit }) => {

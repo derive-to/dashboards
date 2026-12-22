@@ -126,6 +126,7 @@ export type {
 export type { LinearTerm } from "./model/validate/expr";
 export { didYouMean } from "./model/validate/fields";
 export { validateModel } from "./model/validate/index";
+export { isReservedKey } from "./model/validate/issues";
 export { viaJoins } from "./model/validate/via";
 export {
 	NOTE_MAX_LENGTH,

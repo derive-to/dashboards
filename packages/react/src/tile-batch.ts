@@ -18,9 +18,6 @@ function collector(count: number) {
 		if (settled) return;
 		if (!line.ok || line.result.unreadable === true) {
 			settled = true;
-			// A missing saved name is a permanent configuration error, not a disappearing tile.
-			if (!line.ok && line.error.code === "TILE_UNKNOWN")
-				return { ...line, error: { ...line.error, code: "MISSING_QUERY" } };
 			return line;
 		}
 		answers.set(slot.query ?? "main", line.result);

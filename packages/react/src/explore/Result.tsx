@@ -11,6 +11,7 @@ import { downloadCsv } from "../export/download";
 import { useDashboardMotion } from "../motion";
 import { Segmented } from "../segmented";
 import { TileBoundary } from "../tile-boundary";
+import { availableKinds } from "../tile-queries";
 import { type Breakdown, breakdownsFor, takeBreakdown } from "./breakdowns";
 import { isOneNumber, isSeveralNumbers, kindsFor, segmentsOf } from "./kinds";
 import { Menu } from "./Menu";
@@ -240,7 +241,7 @@ export function Result(props: {
 	const { b, widget } = props;
 	const { renderers } = useDashboards();
 	const query = b.state.query;
-	const kinds = kindsFor(query, Object.keys(renderers));
+	const kinds = kindsFor(query, availableKinds(renderers));
 	const { chart, drawn } = useLastChart(b, kinds);
 	const one = query === undefined || isOneNumber(query);
 	return (
