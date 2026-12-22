@@ -1,10 +1,7 @@
 ---
 name: security-audit
-description: "A lightweight security review of Derive Dashboards (DeepSec-style, independent model reviewers, no external scanner): context, sink scan, a bounded pass over each boundary, and a findings report. Use for \"security audit\", \"security check\", \"is this safe to ship\", or before a release."
-argument-hint: "[codebase|diff [base]|pr <n>]"
+description: "Run a standalone Security Audit for Derive Dashboards when the user requests a security review. Keep its evidence and verdict separate from benchmarks."
+argument-hint: "[codebase | diff [base] | pr <n>]"
 ---
 
-# Derive Dashboards security audit
-
-This is the Claude entrypoint for the canonical skill at
-`.agents/skills/security-audit/SKILL.md`. Read and follow that file.
+Read and follow the [canonical skill](../../../.agents/skills/security-audit/SKILL.md).

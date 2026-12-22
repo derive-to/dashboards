@@ -1,17 +1,13 @@
 ---
 name: security-audit
-description: >
-  A lightweight security review of Derive Dashboards, in the spirit of Vercel's DeepSec but run
-  with independent model reviewers and no external scanner. Includes project context, a sink scan, a bounded
-  pass over each boundary, and a findings report with severity, file:line and fix. Use for
-  "security audit", "security check", "is this safe to ship", or before a release.
+description: "Run a standalone Security Audit for Derive Dashboards when the user requests a security review. Keep its evidence and verdict separate from benchmarks."
 metadata:
   argument-hint: "[codebase | diff [base] | pr <n>]"
 ---
 
-# Security audit
+# Derive Dashboards Security Audit
 
-Use the [audit reviewer guide](../../audit-reviewers.md). Give each reviewer the same scope and
+Use the [audit reviewer guide](../../reviewers.md). Give each reviewer the same scope and
 this defensive checklist. Start with source and spend about 15 minutes per reviewer. Report
 concrete findings and fixes. Keep each pass read-only and source-based.
 
@@ -58,5 +54,5 @@ release, each with a law that fails first.
 
 ## Fields
 
-Score every field of `security` in [the bar](../full-audit/references/bar.md) (8), one row each with
+Score every field of `security` in [the bar](references/bar.md) (8), one row each with
 an evidence line; the area score is their sum. A grade with a field missing is incomplete.

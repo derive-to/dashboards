@@ -14,7 +14,7 @@ import { Chart } from "../src/index";
 afterEach(cleanup);
 
 // Tests run from the package's folder, as every test here reads its files.
-const audit = join(process.cwd(), "../../.agents/skills/ux-audit/references/contrast.py");
+const audit = join(process.cwd(), "../../.agents/skills/ux-benchmark/references/contrast.py");
 const css = readFileSync(join(process.cwd(), "chart.css"), "utf8");
 
 /** The colour the focus ring's outline falls back to last: the last token it names. */
