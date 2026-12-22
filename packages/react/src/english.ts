@@ -129,6 +129,7 @@ export const ENGLISH: Messages & {
 	noCalculations: "",
 	allTime: "Whole period",
 	grains: {
+		minute: "minute",
 		hour: "hour",
 		day: "day",
 		week: "week",

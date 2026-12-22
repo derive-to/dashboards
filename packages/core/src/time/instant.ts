@@ -10,6 +10,7 @@ export {
 	isInstant,
 	MICROS_PER_DAY,
 	MICROS_PER_HOUR,
+	MICROS_PER_MINUTE,
 	MICROS_PER_SECOND,
 	parseTextTime,
 } from "./text-time";

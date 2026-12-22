@@ -14,6 +14,7 @@ import {
 	type Shade,
 	shadeIn,
 } from "./columns-data";
+import { columnLabels, labelRoom } from "./columns-labels";
 import { columnsFor, KEY_ROOM, keyFits } from "./columns-layout";
 import { columnAt, groupedBars, keyNodes, mergedTargets, stackedBars } from "./columns-marks";
 import { mergedWords, shadeWords } from "./columns-words";
@@ -51,6 +52,12 @@ export type ColumnOptions = Header &
 		naming?: Naming;
 		/** One series only: each column as strong as its value is far from zero. */
 		shade?: boolean;
+		/** How to mark incomplete buckets. Defaults to the original faint outline. */
+		partial?: "faint" | "striped";
+		/** Optional replacement colour or theme token for incomplete buckets of one series. */
+		partialColor?: string;
+		/** Print values when a single series leaves room. Omitted by default. */
+		valueLabels?: "auto" | "none";
 	};
 
 type Arranged = { series: Series[]; stack: boolean; share?: boolean };
@@ -79,6 +86,9 @@ const KEYS = keysOf<ColumnOptions>({
 	arrange: true,
 	naming: true,
 	shade: true,
+	partial: true,
+	partialColor: true,
+	valueLabels: true,
 });
 
 /**
@@ -87,6 +97,11 @@ const KEYS = keysOf<ColumnOptions>({
  */
 function shadedOf(given: TimeTable<ValueIn>, options: ColumnOptions): boolean {
 	const count = given.series.length;
+	if (options.partialColor !== undefined && count > 1)
+		throw new ChartInputError(
+			"partialColor",
+			"A single colour would hide which series each incomplete bar belongs to. Use partial: 'striped' alone.",
+		);
 	if (options.shade === true && count > 1)
 		throw new ChartInputError(
 			"shade",
@@ -141,37 +156,62 @@ export function columnChart(given: TimeTable<ValueIn>, options: ColumnOptions, e
 	// Each way of drawing the buckets in columns is averaged and stacked once: the axis that
 	// frames it and the marks drawn in that frame read the same columns.
 	const made = new Map<Merge, DrawnColumns>();
+	const labels = labelRoom(shape.series, options, env);
 	const drawnOf = (merge: Merge) => {
 		const known = made.get(merge) ?? drawnIn(shape.series, merge, shape.stack);
 		made.set(merge, known);
 		return known;
 	};
+	const partial = options.partialColor;
 	const shadingIn = (merge: Merge) => (shaded ? shadingOf(drawnOf(merge), merge, env) : undefined);
 	/**
 	 * The plan with its buckets drawn in some columns: the axis reaches the columns' heights.
 	 * `keyed`, it keeps a line over the plot for the key of its shade, when it has one.
 	 */
-	const planOf = (merge: Merge, gutter: number, keyed: boolean): TimePlan => ({
+	const planOf = (merge: Merge, gutter: number, keyed: boolean, reserved: number): TimePlan => ({
 		...base,
 		...mergedWords(merge, table.x, env),
+		...(partial === undefined
+			? {}
+			: {
+					itemAt: (_series: Series, i: number) => {
+						const slot = merge.slotOf[i];
+						return slot !== undefined && merge.slots[slot]?.partial === true
+							? { color: partial }
+							: undefined;
+					},
+				}),
 		values: heightsOf(drawnOf(merge)),
 		gutter,
-		...(keyed && shadingIn(merge)?.words !== undefined ? { above: KEY_ROOM } : {}),
+		above: keyed && shadingIn(merge)?.words !== undefined ? KEY_ROOM : reserved,
 	});
-	const settled = (keyed: boolean) => ({
+	const settled = (keyed: boolean, reserved: number) => ({
 		keyed,
+		reserved,
 		...columnsFor(table.x, neededOf(shape), (tried, left) =>
-			framedOf(planOf(tried, left, keyed), env),
+			framedOf(planOf(tried, left, keyed, reserved), env),
 		),
 	});
-	// The key gives way before the plot does: with no room for a plot under it, the columns are
-	// drawn shaded with no key, as a chart with no room for its legend still draws its one series.
-	const first = settled(shaded);
-	const { merge, gutter, room, keyed } =
-		first.room === undefined && shaded ? settled(false) : first;
+	// Optional decoration must never cost a bar. Try the measured labels once.
+	// If the frame, bands or merged columns ruled them out, return the whole row.
+	const first = settled(shaded, labels);
+	const names =
+		labels !== 0 && first.room !== undefined
+			? columnLabels(
+					columnAt(first.room.frame, paints, { given: shape.series, merge: first.merge }),
+					labels,
+					env,
+				)
+			: [];
+	const retry = (first.room === undefined && shaded) || (labels !== 0 && names.length === 0);
+	const { merge, gutter, room, keyed, reserved } = retry ? settled(false, 0) : first;
 	const paint = (frame: TimePlot) => {
 		const shading = shadingIn(merge);
-		const at = columnAt(frame, paints, { given: shape.series, merge, shade: shading?.shade });
+		const at = {
+			...columnAt(frame, paints, { given: shape.series, merge, shade: shading?.shade }),
+			partial: options.partial,
+			partialColor: options.partialColor,
+		};
 		const drawn = drawnOf(merge);
 		const bars = mergedTargets(
 			drawn.stack === undefined
@@ -180,7 +220,7 @@ export function columnChart(given: TimeTable<ValueIn>, options: ColumnOptions, e
 			merge,
 		);
 		const key = keyed && shading?.words !== undefined ? keyNodes(shading.words, at, env) : [];
-		return { ...bars, nodes: [...key, ...bars.nodes] };
+		return { ...bars, nodes: [...key, ...bars.nodes, ...names] };
 	};
-	return framedChart(planOf(merge, gutter, keyed), env, { room, paint });
+	return framedChart(planOf(merge, gutter, keyed, reserved), env, { room, paint });
 }

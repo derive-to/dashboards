@@ -29,7 +29,9 @@ export type Blend = {
  */
 export type TintFill = { tint: Paint; strength: number };
 
-export type Fill = Paint | Fade | Blend | TintFill;
+/** An incomplete interval, striped in its own colour over the surface. */
+export type Stripe = { stripe: Paint };
+export type Fill = Paint | Fade | Blend | TintFill | Stripe;
 
 /** A box: its top-left corner and its size. */
 export type Box = { x: number; y: number; width: number; height: number };

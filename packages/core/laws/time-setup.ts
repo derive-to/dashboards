@@ -34,7 +34,15 @@ export const instant = fc.bigInt({
 });
 /** Any instant the library holds: years 1 to 9999. */
 export const anyInstant = fc.bigInt({ min: INSTANTS.from, max: INSTANTS.to - 1n });
-export const grain = fc.constantFrom<Grain>("hour", "day", "week", "month", "quarter", "year");
+export const grain = fc.constantFrom<Grain>(
+	"minute",
+	"hour",
+	"day",
+	"week",
+	"month",
+	"quarter",
+	"year",
+);
 export const calendarIn = (
 	timezone: string,
 	weekStart: 0 | 1 | 6 = 1,

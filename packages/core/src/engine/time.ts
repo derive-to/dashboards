@@ -24,8 +24,8 @@ export function queryTime(b: Pick<Build, "model">, query: WireQuery): TimeDim | 
 			`"${time.dimension}" is not a time dimension of the fact.`,
 		);
 	}
-	if (resolved.dimension.storage === "date" && time.grain === "hour") {
-		throw new EngineError("GRAIN_INVALID", "A date has no hours; use day or longer.");
+	if (resolved.dimension.storage === "date" && (time.grain === "hour" || time.grain === "minute")) {
+		throw new EngineError("GRAIN_INVALID", "A date has no hours or minutes; use day or longer.");
 	}
 	return resolved.dimension;
 }

@@ -231,3 +231,51 @@
 		rotate: -45deg;
 	}
 }
+
+@layer derive-dashboards {
+	.dd-metric-card {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		align-content: start;
+		gap: 8px;
+		padding: 14px;
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius);
+		background: var(--dd-surface);
+		color: var(--dd-muted);
+		font: inherit;
+		font-size: 13px;
+		text-align: start;
+		font-variant-numeric: tabular-nums;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.dd-metric-value {
+		font-size: clamp(22px, 1.9vw, 32px);
+		line-height: 1.15;
+		font-weight: 600;
+		letter-spacing: -0.04em;
+		color: var(--dd-ink);
+	}
+	.dd-metric-detail {
+		font-size: 12px;
+		line-height: 1.4;
+		color: var(--dd-muted);
+	}
+	button.dd-metric-card {
+		cursor: pointer;
+	}
+	button.dd-metric-card[aria-pressed="false"]:hover {
+		color: var(--dd-ink);
+		border-color: var(--dd-accent);
+	}
+	button.dd-metric-card:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: -3px;
+	}
+	@media (forced-colors: active) {
+		button.dd-metric-card[aria-pressed="true"] {
+			border-block-end: 3px solid Highlight;
+		}
+	}
+}

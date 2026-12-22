@@ -5,7 +5,12 @@ const fixture = { model: zoneModel, data: ZONE_ROWS };
 const zone = (timezone: string) => ({ timezone, weekStart: 1, fiscalYearStartMonth: 1 }) as const;
 const NEW_YORK = zone("America/New_York");
 const hour = (text: string) => `${text}:00:00.000000Z`;
-const time = (dimension: string, grain: "hour" | "day" | undefined, from: string, to: string) => ({
+const time = (
+	dimension: string,
+	grain: "minute" | "hour" | "day" | undefined,
+	from: string,
+	to: string,
+) => ({
 	dimension: `event.${dimension}`,
 	...(grain === undefined ? {} : { grain }),
 	range: { from, to },
@@ -38,6 +43,18 @@ export const ZONE_CASES: readonly ConformanceCase[] = [
 			rows: [
 				["2026-11-01", int(3)],
 				["2026-11-02", int(1)],
+			],
+		},
+	},
+	{
+		name: "repeated wall minutes are distinct instants",
+		fixture,
+		calendar: NEW_YORK,
+		query: count({ time: time("at", "minute", "2026-11-01T05:29:59Z", "2026-11-01T06:31:00Z") }),
+		expect: {
+			rows: [
+				["2026-11-01T05:30:00.000000Z", int(1)],
+				["2026-11-01T06:30:00.000000Z", int(1)],
 			],
 		},
 	},

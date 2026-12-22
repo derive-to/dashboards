@@ -84,7 +84,7 @@ const painted = all.filter((d) => CHOSEN.test(d.selector) && PAINT.test(d.proper
 // tick inside a ticked box and the quiet preset's ink, which are parts of those and not ways of
 // their own.
 const PRESSED =
-	':is(.dd-chip, .dd-seg > button, .dd-drill-chip, .dd-drill-only)[aria-pressed="true"]';
+	':is( .dd-chip, .dd-seg > button, .dd-drill-chip, .dd-drill-only, .dd-metric-card )[aria-pressed="true"]';
 const OWNERS = [
 	PRESSED,
 	".dd-fb-check[data-on]",

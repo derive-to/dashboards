@@ -290,6 +290,12 @@ describe("a bar tile read around a level", () => {
 });
 
 describe("a bar tile's columns shaded by value", () => {
+	it("passes the saved choices for partial periods and automatic labels to columns", () => {
+		expect(drawnBy(weekly, { striped: true, valueLabels: true }).columns).toMatchObject({
+			partial: "striped",
+			valueLabels: "auto",
+		});
+	});
 	it("asks its chart to shade one series over time", () => {
 		expect(drawnBy(weekly, { shade: true }).columns).toMatchObject({ shade: true });
 	});

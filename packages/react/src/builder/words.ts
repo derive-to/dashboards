@@ -5,7 +5,7 @@ import type { FormulaProblem } from "./formula-parse";
 import type { Need } from "./kind-needs";
 
 /** The units a rolling range counts in. */
-export type RangeUnit = Exclude<Grain, "hour">;
+export type RangeUnit = Grain;
 
 /** What a title that follows the widget is made of: its measures, its groups and its grain. */
 export type TitleParts = { measures: readonly string[]; groups: readonly string[]; grain?: Grain };
@@ -257,7 +257,15 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	last: "Last",
 	withCurrent: (unit) => (unit === "day" ? "Including today" : `Including this ${unit} so far`),
 	unit: "Unit",
-	units: { day: "days", week: "weeks", month: "months", quarter: "quarters", year: "years" },
+	units: {
+		minute: "minutes",
+		hour: "hours",
+		day: "days",
+		week: "weeks",
+		month: "months",
+		quarter: "quarters",
+		year: "years",
+	},
 	rangeTo: "to",
 	endBeforeStart: "The end is before the start.",
 	ops: ENGLISH_OPS,
@@ -311,6 +319,8 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		around: "Reference line",
 		namesInside: "Labels inside bars",
 		shade: "Color by value",
+		striped: "Stripe incomplete periods",
+		valueLabels: "Show values when they fit",
 		between: "Fill between",
 		columns: "Columns",
 		namesUnder: "Labels below",

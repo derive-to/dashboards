@@ -34,6 +34,7 @@ const STYLES = {
 	dated: { month: "short", day: "numeric", year: "numeric" },
 	month: { month: "short", year: "numeric" },
 	year: { year: "numeric" },
+	minute: { dateStyle: "medium", timeStyle: "short" },
 	hour: { dateStyle: "medium", timeStyle: "short" },
 	zone: { timeZoneName: "short" },
 	wall: {
@@ -190,7 +191,7 @@ export function formatBucket(
 	locale?: string,
 	at: BucketAt = {},
 ): string {
-	if (grain === "hour") return nameHour(label, locale, at.timeZone);
+	if (grain === "hour" || grain === "minute") return nameHour(label, locale, at.timeZone);
 	if (!isDateOnly(label)) return label;
 	const [year = 0, month = 1, day = 1] = label.split("-").map(Number);
 	const date = new Date(0);
@@ -220,7 +221,7 @@ export function formatInstantAt(
 	const { timeZone, withYear } = typeof zone === "string" ? { timeZone: zone } : (zone ?? {});
 	const date = instantOf(text);
 	if (date === undefined) return text;
-	if (grain === "hour") return hourText(date, locale, timeZone);
+	if (grain === "hour" || grain === "minute") return hourText(date, locale, timeZone);
 	return dateFormat(locale, styleFor(grain, withYear), timeZone).format(date);
 }
 

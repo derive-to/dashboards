@@ -201,7 +201,7 @@ export type Messages = ReviewMessages &
 		noCalculations: string;
 		/** Time-grain option that keeps the selected date range without splitting it into buckets. */
 		allTime: string;
-		grains: Record<"hour" | "day" | "week" | "month" | "quarter" | "year", string>;
+		grains: Record<"minute" | "hour" | "day" | "week" | "month" | "quarter" | "year", string>;
 		kinds: Record<string, string>;
 		topValues: (n: number) => string;
 		keepTop: string;

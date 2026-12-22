@@ -89,7 +89,13 @@ async function timeRows(
 		value: withCalcs(query, d.cells, totalRefs(refs, d.bucket)),
 	}));
 	const dims = (query.dimensions ?? []).length === 0 ? [[]] : r.kept.map((g) => g.key);
-	const ctx = { model: pass.input.model, query, span: pass.span, calendar: pass.input.calendar };
+	const ctx = {
+		maxRows: pass.input.maxRows,
+		model: pass.input.model,
+		query,
+		span: pass.span,
+		calendar: pass.input.calendar,
+	};
 	return fill(ctx, sortSplit(query, groups), dims).map((g) => [
 		g.key[0] ?? null,
 		...r.relabel(g.key.slice(1)),

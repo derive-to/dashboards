@@ -33,7 +33,11 @@ export const COLUMNS: OverTime = {
 	filled: true,
 	picture: (props, drawn, data, marks) => {
 		const { shade, notes } = shadeOf(props, data);
+		const display =
+			props.widget.kind === "bar" ? displayOf("bar", props.widget.display) : undefined;
 		const options = {
+			...(display?.striped === true ? { partial: "striped" as const } : {}),
+			...(display?.valueLabels === true ? { valueLabels: "auto" as const } : {}),
 			...(drawn.split ? {} : { arrange: "grouped" as const }),
 			...(shade ? { shade: true } : {}),
 			...(marks.length === 0 ? {} : { events: marks }),

@@ -14,7 +14,7 @@ const DAY = 86_400_000;
 const label = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 /** The wall time (held as if it were UTC) the bucket `steps` after `start` starts at. */
-function step(start: number, grain: Exclude<Grain, "hour">, steps: number): number {
+function step(start: number, grain: Exclude<Grain, "hour" | "minute">, steps: number): number {
 	if (grain === "day") return start + steps * DAY;
 	if (grain === "week") return start + steps * 7 * DAY;
 	const date = new Date(start);
@@ -145,6 +145,7 @@ const HOW = keysOf<Steps & Rows<Record<string, unknown>>>({
 });
 
 /**
+ * For minutes, start on a whole minute (e.g. 2026-11-01T05:30:00Z). Otherwise,
  * `count` buckets of a grain from a date (`2025-01-01`), each from its first day's midnight in
  * `timezone` (UTC when left out). With `running`, the last one's data stops part of the way
  * through it; with `late`, the first one's starts part of the way in.
@@ -171,21 +172,42 @@ function zoneOf(timezone: string): InZone {
 	}
 }
 
+/** Absolute minutes keep both occurrences of a repeated local time. */
+function minutes(from: string, how: Steps, inZone: InZone): TimeX {
+	const start = instantOf(from, "from", inZone);
+	const size = 60_000;
+	// instantOf has millisecond precision. Reject a smaller nonzero fraction too.
+	if (start % size !== 0 || /\.\d*[1-9]/u.test(from))
+		throw new ChartInputError("from", "Expected the start of a minute.");
+	const buckets = Array.from({ length: how.count }, (_, i) => {
+		const at = start + i * size;
+		return {
+			label: new Date(at).toISOString(),
+			from: at,
+			to: at + size,
+			...partOf(how.late === true && i === 0, how.running === true && i === how.count - 1),
+		};
+	});
+	return { grain: "minute", buckets, zone: how.timezone ?? "UTC" };
+}
+
 /** The buckets, each checked how it was asked for. */
 function bucketsOf(from: string, how: Steps, inZone: InZone): TimeX {
-	if (!["day", "week", "month", "quarter", "year"].includes(how.grain))
-		throw new ChartInputError("grain", "Expected day, week, month, quarter or year.");
 	if (!Number.isSafeInteger(how.count) || how.count < 0)
 		throw new ChartInputError("count", "Expected a nonnegative whole number of buckets.");
+	const { grain } = how;
+	if (grain === "minute") return minutes(from, how, inZone);
+	if (!["day", "week", "month", "quarter", "year"].includes(grain))
+		throw new ChartInputError("grain", "Expected minute, day, week, month, quarter or year.");
 	const start = Date.parse(`${from}T00:00:00Z`);
 	if (!Number.isFinite(start) || label(start) !== from)
 		throw new ChartInputError("from", "Expected a calendar date such as 2026-01-31.");
 	const list = Array.from({ length: how.count }, (_v, i): Bucket => {
-		const at = step(start, how.grain, i);
+		const at = step(start, grain, i);
 		return {
 			label: label(at),
 			from: inZone.dayStart(at),
-			to: inZone.dayStart(step(start, how.grain, i + 1)),
+			to: inZone.dayStart(step(start, grain, i + 1)),
 			...partOf(how.late === true && i === 0, how.running === true && i === how.count - 1),
 		};
 	});

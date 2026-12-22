@@ -88,7 +88,7 @@ describe("an option a built-in kind does not take", () => {
 			{
 				code: "DISPLAY_INVALID",
 				message:
-					'A bar has no option "agaist". Did you mean "against"? Its options are keepDateRange, keepFilters, empty, colors, against, goal, around, namesInside, shade.',
+					'A bar has no option "agaist". Did you mean "against"? Its options are keepDateRange, keepFilters, empty, colors, against, goal, around, namesInside, shade, striped, valueLabels.',
 				path: ["widgets", "w", "display", "agaist"],
 			},
 		]);
@@ -246,6 +246,8 @@ describe("the display options an agent is told", () => {
 				around: { type: "string" },
 				namesInside: { type: "boolean" },
 				shade: { type: "boolean" },
+				striped: { type: "boolean" },
+				valueLabels: { type: "boolean" },
 			},
 		});
 		expect(display["multiples"]).toMatchObject({ properties: { columns: { type: "boolean" } } });

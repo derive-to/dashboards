@@ -135,3 +135,18 @@ it.
   opens, which does not reach a `.dd-chart`. (A cell's digits are core's `cellDigits`; the cell behind a
   point and a point's raw x are read from `@derive-to/dashboards-react`: `pointCell`,
   `toSeries(answer).xAt`.)
+
+### Selectable headlines
+
+```tsx
+import { MetricCard } from "derive-dashboards/charts-react";
+import "derive-dashboards/charts-react/chart.css";
+
+<MetricCard label="Replay rate" value="90%" detail="9 of 10 players"
+  selected={metric === "replay"} onSelect={() => setMetric("replay")} />
+```
+
+Pass the value already formatted for the reader. A missing value (`null`) displays
+a dash. Leave out `selected` and `onSelect` together for a read-only card. The
+selectable version uses a single native button with its pressed state exposed to
+assistive technology. The parent controls the selection and the surrounding layout.

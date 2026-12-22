@@ -99,7 +99,7 @@ const DISPLAYS: readonly Display[] = [
 		{ subtitle: [entry] },
 	]),
 	{ bars: ["count", "hours", "share"], full: true },
-	{ goal: true, namesInside: true, shade: true },
+	{ goal: true, namesInside: true, shade: true, striped: true, valueLabels: true },
 	{ between: ["count", "hours"] },
 	{ colors: { Tasks: "#7c3aed" } },
 	...FIELDS.map((field) => ({ comparisons: { Done: [field] } })),

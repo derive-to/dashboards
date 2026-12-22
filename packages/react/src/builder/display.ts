@@ -163,6 +163,8 @@ const NEEDS: Readonly<Record<string, (query: StoredQuery) => boolean>> = {
 	trend: (query) => query.time?.grain !== undefined,
 	change: (query) => query.time?.compare !== undefined,
 	shade: (query) => query.time?.grain !== undefined,
+	striped: (query) => query.time?.grain !== undefined,
+	valueLabels: (query) => query.time?.grain !== undefined,
 	columns: (query) => query.time?.grain !== undefined,
 	goal: (query) => valueCount(query) >= 2,
 	between: (query) =>

@@ -26,7 +26,7 @@ export function titlesOf(placed: readonly PlacedBucket[], at: NameAt): string[] 
 	const bucketAt = { timeZone: at.zone, withYear: years };
 	return placed.map((point) => {
 		const date =
-			at.grain === "hour" || dated
+			at.grain === "minute" || at.grain === "hour" || dated
 				? formatBucket(point.given.label, at.grain, at.locale, bucketAt)
 				: point.name;
 		return at.grain === "week" ? (at.weekOf?.(date) ?? `Week of ${date}`) : date;

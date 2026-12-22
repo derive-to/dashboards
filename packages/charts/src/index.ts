@@ -135,6 +135,7 @@ export type {
 	RectNode,
 	Scene,
 	SceneNode,
+	Stripe,
 	TextNode,
 	TextRun,
 	TintFill,

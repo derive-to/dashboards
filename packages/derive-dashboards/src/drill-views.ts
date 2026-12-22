@@ -76,6 +76,7 @@ function grainsFor(range: { from: string; to: string } | undefined): Grain[] {
 	if (from === undefined || to === undefined) return ["month", "quarter"];
 	const days = Number(to - from) / Number(MICROS_PER_DAY);
 	const sizes: [Grain, number][] = [
+		["minute", 1 / 1440],
 		["hour", 1 / 24],
 		["day", 1],
 		["week", 7],

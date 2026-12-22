@@ -11,7 +11,15 @@ import { RANGES } from "./ranges";
 import { Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
 
-export const GRAINS: readonly Grain[] = ["hour", "day", "week", "month", "quarter", "year"];
+export const GRAINS: readonly Grain[] = [
+	"minute",
+	"hour",
+	"day",
+	"week",
+	"month",
+	"quarter",
+	"year",
+];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 type Time = NonNullable<NonNullable<Builder["state"]["query"]>["time"]>;
 

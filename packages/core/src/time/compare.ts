@@ -1,6 +1,6 @@
 import type { Calendar, Grain, WireQuery } from "../query/types";
 import { bucketStart, nextBucketStart } from "./bucket";
-import { formatTextTime, MICROS_PER_HOUR, type Micros } from "./instant";
+import { formatTextTime, MICROS_PER_HOUR, MICROS_PER_MINUTE, type Micros } from "./instant";
 import type { Span } from "./range";
 import { microsOf, zonedAt } from "./temporal";
 
@@ -11,6 +11,7 @@ const MONTHS: Partial<Record<Grain, number>> = { month: 1, quarter: 3, year: 12 
  * Months clamp to the end of a shorter month (March 31 back one month is the end of February).
  */
 export function shiftInstant(instant: Micros, unit: Grain, n: number, calendar: Calendar): Micros {
+	if (unit === "minute") return instant + BigInt(n) * MICROS_PER_MINUTE;
 	if (unit === "hour") return instant + BigInt(n) * MICROS_PER_HOUR;
 	const local = zonedAt(instant, calendar.timezone);
 	const months = MONTHS[unit];
@@ -27,6 +28,10 @@ function sameDay(a: Micros, b: Micros, calendar: Calendar): boolean {
 
 /** How many buckets of a grain a span touches, counting a partial first bucket. */
 function bucketsSpanned(span: Span, grain: Grain, calendar: Calendar): number {
+	if (grain === "minute") {
+		const width = span.to - bucketStart(span.from, grain, calendar);
+		return Number((width + MICROS_PER_MINUTE - 1n) / MICROS_PER_MINUTE);
+	}
 	let count = 0;
 	for (let start = bucketStart(span.from, grain, calendar); start < span.to; count++) {
 		start = nextBucketStart(start, grain, calendar);

@@ -27,7 +27,7 @@ const dayNumber = (p: Parts) => Date.UTC(p.year, p.month - 1, p.day) / 86_400_00
  * by hour over a month), the first hour the day has.
  */
 const dayStart: TickPick = (p, b) =>
-	p.hour === 0 || (b !== undefined && dayNumber(b) !== dayNumber(p));
+	(p.hour === 0 && (p.minute ?? 0) === 0) || (b !== undefined && dayNumber(b) !== dayNumber(p));
 const monthStart: TickPick = (p, b) =>
 	dayStart(p, b) &&
 	(p.day === 1 || (b !== undefined && (b.month !== p.month || b.year !== p.year)));
@@ -44,7 +44,7 @@ const yearIn =
 const hourIn =
 	(step: number): TickPick =>
 	(p) =>
-		p.hour % step === 0;
+		(p.minute ?? 0) === 0 && p.hour % step === 0;
 /** A day's place in its week, Monday first. */
 const inWeek = (p: Parts) => (p.weekday + 6) % 7;
 /** The first bucket of a week: its Monday, or the first day after it the buckets have. */
@@ -59,15 +59,22 @@ const YEARS: readonly Level[] = [1, 2, 5, 10, 20, 50, 100].map((step) => ({
 const MONTHS: readonly Level[] = [1, 3, 6].map((step) => ({ kind: "month", pick: monthIn(step) }));
 
 /** Each grain's levels, finest first. */
+const COARSER: readonly Level[] = [
+	...[3, 6, 12].map((step): Level => ({ kind: "hour", pick: hourIn(step) })),
+	{ kind: "day", pick: dayStart },
+	{ kind: "day", pick: monday },
+	...MONTHS,
+	...YEARS,
+];
 const LEVELS: Record<Grain, readonly Level[]> = {
-	hour: [
-		{ kind: "hour", pick: every },
-		...[3, 6, 12].map((step): Level => ({ kind: "hour", pick: hourIn(step) })),
-		{ kind: "day", pick: dayStart },
-		{ kind: "day", pick: monday },
-		...MONTHS,
-		...YEARS,
+	minute: [
+		...[1, 2, 5, 10, 15, 30].map(
+			(step): Level => ({ kind: "minute", pick: (p) => (p.minute ?? 0) % step === 0 }),
+		),
+		{ kind: "hour", pick: hourIn(1) },
+		...COARSER,
 	],
+	hour: [{ kind: "hour", pick: every }, ...COARSER],
 	day: [{ kind: "day", pick: every }, { kind: "day", pick: monday }, ...MONTHS, ...YEARS],
 	week: [{ kind: "day", pick: every }, ...MONTHS, ...YEARS],
 	month: [...MONTHS, ...YEARS],
@@ -111,7 +118,7 @@ function levelsOf(grain: Grain, parts: readonly Parts[]): readonly Level[] {
 	const first = parts[0];
 	const last = parts.at(-1);
 	const days = first === undefined || last === undefined ? 0 : dayNumber(last) - dayNumber(first);
-	return grain === "hour" && days > HOURS_FOR
+	return (grain === "hour" || grain === "minute") && days > HOURS_FOR
 		? LEVELS.hour.filter((level) => level.kind !== "hour")
 		: LEVELS[grain];
 }
@@ -120,8 +127,14 @@ function levelsOf(grain: Grain, parts: readonly Parts[]): readonly Level[] {
 function endKind(grain: Grain, parts: readonly Parts[]): TickKind {
 	const first = parts[0];
 	const last = parts.at(-1);
-	const days = first !== undefined && last !== undefined && dayNumber(first) !== dayNumber(last);
-	return grain === "hour" && days ? "day" : (LEVELS[grain][0]?.kind ?? "day");
+	const fine = LEVELS[grain][0]?.kind ?? "day";
+	if (first === undefined || last === undefined || dayNumber(first) === dayNumber(last))
+		return fine;
+	if (grain === "minute") {
+		const hours = (dayNumber(last) - dayNumber(first)) * 24 + last.hour - first.hour;
+		return hours < 24 ? "minute" : "day";
+	}
+	return grain === "hour" ? "day" : fine;
 }
 
 /** How ticks are named: how fine their labels are, the room they have, and what writes them. */

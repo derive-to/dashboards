@@ -115,7 +115,7 @@ export const postgres: Dialect = {
 	timestamptzMicros: micros,
 	dateMicros: (value, zone) => micros(sql`(CAST(${value} AS timestamp) AT TIME ZONE ${zone})`),
 	dateEpochDay: (value) => sql`(${value} - ${EPOCH_DATE})`,
-	bucketDay: (epochDay, grain: Exclude<Grain, "hour">, calendar) => {
+	bucketDay: (epochDay, grain: Exclude<Grain, "minute" | "hour">, calendar) => {
 		const date = sql`(${EPOCH_DATE} + CAST(${epochDay} AS int))`;
 		if (grain === "day") return epochDay;
 		if (grain === "week") return weekDay(epochDay, calendar.weekStart);

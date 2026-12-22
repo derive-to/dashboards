@@ -72,7 +72,11 @@ export interface Dialect {
 	/** Days since 1970-01-01 of a `date` value. */
 	dateEpochDay(value: Fragment): Fragment;
 	/** The epoch day a day-or-longer bucket starts on, from the epoch day of a local date. */
-	bucketDay(epochDay: Fragment, grain: Exclude<Grain, "hour">, calendar: Calendar): Fragment;
+	bucketDay(
+		epochDay: Fragment,
+		grain: Exclude<Grain, "minute" | "hour">,
+		calendar: Calendar,
+	): Fragment;
 	datePart(micros: Fragment, part: DatePart, zone: string): Fragment;
 	percentile(value: Fragment, p: number): Fragment;
 	/** True when an exact column holds a value that is not a finite number (Postgres NaN). */

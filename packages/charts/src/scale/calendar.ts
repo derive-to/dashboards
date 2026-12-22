@@ -7,20 +7,57 @@ import type { Bucket, Grain, TimeX } from "../data/types";
 // instant, read in the zone the chart was given.
 
 /** A bucket's start on the calendar. `weekday` is 0 for Sunday. */
-export type Parts = { year: number; month: number; day: number; hour: number; weekday: number };
+export type Parts = {
+	year: number;
+	month: number;
+	day: number;
+	hour: number;
+	minute?: number;
+	offsetName?: string;
+	weekday: number;
+};
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
 
 const DAY = 86_400_000;
 
-/** The calendar parts of each bucket, in the buckets' order. */
+const CALENDARS: KeptGiven<TimeX, Parts[]> = new WeakMap();
+
+/** Share zoned calendar work across ticks, stop names and resizes. */
 export function partsOf(x: TimeX): Parts[] {
+	return onceGiven(CALENDARS, x, [], () => readCalendar(x));
+}
+
+function readCalendar(x: TimeX): Parts[] {
 	let zoned: ReturnType<typeof zonedParts> | undefined;
-	return x.buckets.map((bucket) => {
+	const parts = x.buckets.map((bucket) => {
 		const date = dateParts(bucket.label);
 		if (date !== undefined) return date;
 		zoned ??= zonedParts(x.zone);
 		return zoned(bucket.from);
+	});
+	return x.grain === "minute" && x.zone !== undefined && x.zone !== "UTC"
+		? distinguishMinutes(parts, x)
+		: parts;
+}
+
+// A clock can name two different instants 1:30. Only those minutes need the UTC
+// offset in their tick and default tooltip. Keep the candidate labels measurable.
+function distinguishMinutes(parts: Parts[], x: TimeX): Parts[] {
+	const seen = new Set<number>();
+	const repeated = new Set<number>();
+	const wall = parts.map((p) => asDate(p).getTime());
+	for (const time of wall) {
+		if (seen.has(time)) repeated.add(time);
+		seen.add(time);
+	}
+	if (repeated.size === 0) return parts;
+	const fmt = new Intl.DateTimeFormat("en-US", { timeZone: x.zone, timeZoneName: "shortOffset" });
+	return parts.map((p, i) => {
+		const bucket = x.buckets[i];
+		if (bucket === undefined || !repeated.has(asDate(p).getTime())) return p;
+		const name = fmt.formatToParts(bucket.from).find((t) => t.type === "timeZoneName");
+		return name === undefined ? p : { ...p, offsetName: name.value };
 	});
 }
 
@@ -40,6 +77,7 @@ function zonedParts(zone: string | undefined): (ms: number) => Parts {
 		month: "numeric",
 		day: "numeric",
 		hour: "numeric",
+		minute: "numeric",
 		hourCycle: "h23",
 		weekday: "short",
 	});
@@ -54,6 +92,7 @@ function zonedParts(zone: string | undefined): (ms: number) => Parts {
 			month: number("month"),
 			day: number("day"),
 			hour: number("hour"),
+			minute: number("minute"),
 			weekday: days.indexOf(parts.get("weekday") ?? "Sun"),
 		};
 	};
@@ -63,7 +102,7 @@ function zonedParts(zone: string | undefined): (ms: number) => Parts {
 function asDate(p: Omit<Parts, "weekday">): Date {
 	const date = new Date(0);
 	date.setUTCFullYear(p.year, p.month - 1, p.day);
-	date.setUTCHours(p.hour);
+	date.setUTCHours(p.hour, p.minute ?? 0);
 	return date;
 }
 
@@ -89,7 +128,12 @@ export function dateWriter(locale?: string): DateWriter {
 		return format;
 	};
 	return {
-		text: (parts, options) => formatOf(options).format(asDate(parts)),
+		text: (parts, options) => {
+			const text = formatOf(options).format(asDate(parts));
+			return parts.offsetName !== undefined && options.hour !== undefined
+				? `${text} ${parts.offsetName}`
+				: text;
+		},
 		range: (from, to, options) => formatOf(options).formatRange(asDate(from), to),
 	};
 }
@@ -101,12 +145,13 @@ const FORMS = {
 	monthYear: { month: "short", year: "numeric" },
 	day: { day: "numeric" },
 	monthDay: { month: "short", day: "numeric" },
+	minute: { hour: "numeric", minute: "2-digit" },
 	hour: { hour: "numeric" },
 	week: { month: "short", day: "numeric", year: "numeric" },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 /** How fine a tick's label is: an hour, a day, a month or a year. */
-export type TickKind = "hour" | "day" | "month" | "year";
+export type TickKind = "minute" | "hour" | "day" | "month" | "year";
 
 /**
  * A tick's label, as short as its neighbours allow: a day reads "4" after "Nov 3", a month
@@ -120,6 +165,7 @@ export function tickText(
 	const { parts, before } = at;
 	const newYear = before === undefined || before.year !== parts.year;
 	const newMonth = newYear || before.month !== parts.month;
+	if (kind === "minute") return write.text(parts, FORMS.minute);
 	if (kind === "year") return write.text(parts, FORMS.year);
 	if (kind === "month") return write.text(parts, newYear ? FORMS.monthYear : FORMS.month);
 	if (kind === "day") return write.text(parts, newMonth ? FORMS.monthDay : FORMS.day);
@@ -127,6 +173,7 @@ export function tickText(
 }
 
 const TITLES: Record<Exclude<Grain, "week" | "quarter">, Intl.DateTimeFormatOptions> = {
+	minute: { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" },
 	hour: { month: "short", day: "numeric", hour: "numeric" },
 	day: { weekday: "short", month: "short", day: "numeric", year: "numeric" },
 	month: { month: "long", year: "numeric" },

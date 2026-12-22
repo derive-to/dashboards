@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { NOTE_MAX_LENGTH, type NoteAt } from "../notes/types";
+import { grain } from "./query";
 import { strict } from "./strict";
 
 // The request bodies of the notes plugin's endpoints.
@@ -12,7 +13,7 @@ const spanEnd = z.union([instant, z.iso.date()]);
 const noteAtSchema: z.ZodType<NoteAt> = z.union([
 	strict({
 		point: strict({
-			grain: z.enum(["hour", "day", "week", "month", "quarter", "year"]),
+			grain,
 			bucket: z.string().min(1).max(64),
 		}),
 	}),

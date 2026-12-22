@@ -27,6 +27,7 @@ export const paintCss = (paint: Paint, theme?: Readonly<Record<string, string>>)
  */
 export function fillPaint(fill: Fill): Paint {
 	if (typeof fill === "string") return fill;
+	if ("stripe" in fill) return fill.stripe;
 	if ("tint" in fill) return fill.tint;
 	return "fade" in fill ? fill.fade : fill.blend[0];
 }

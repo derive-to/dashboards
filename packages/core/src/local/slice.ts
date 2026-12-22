@@ -173,7 +173,7 @@ function shapeUnfit(query: WireQuery, other: boolean | undefined): Unfit | undef
 	const asks = [query, ...query.measures, ...(query.dimensions ?? [])];
 	if (asks.some((a) => a.params !== undefined)) return "params";
 	if (query.time === undefined) return "no-time";
-	if (query.time.grain === "hour") return "grain";
+	if (query.time.grain === "hour" || query.time.grain === "minute") return "grain";
 	return asksOther(query) && other === false ? "other" : undefined;
 }
 

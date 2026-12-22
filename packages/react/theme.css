@@ -6814,7 +6814,13 @@
 	 * in ink over a line of ink, at the weight of the others so the row never shifts. The accent
 	 * is for focus and links; it is kept off what is chosen, as it is kept for the data.
 	 */
-	:is(.dd-chip, .dd-seg > button, .dd-drill-chip, .dd-drill-only)[aria-pressed="true"] {
+	:is(
+		.dd-chip,
+		.dd-seg > button,
+		.dd-drill-chip,
+		.dd-drill-only,
+		.dd-metric-card
+	)[aria-pressed="true"] {
 		background: var(--dd-chosen);
 		border-color: var(--dd-primary, var(--dd-ink));
 		color: var(--dd-ink);

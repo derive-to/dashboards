@@ -23,9 +23,10 @@ const ZONES = [
 	"Asia/Kathmandu",
 	"Pacific/Apia",
 ];
-const GRAINS: readonly Grain[] = ["hour", "day", "week", "month", "quarter", "year"];
+const GRAINS: readonly Grain[] = ["minute", "hour", "day", "week", "month", "quarter", "year"];
 /** The most buckets a generated range may hold at a grain: enough to cross clock changes and years. */
 const WIDEST: Record<Grain, number> = {
+	minute: 90,
 	hour: 60,
 	day: 45,
 	week: 12,
@@ -34,6 +35,7 @@ const WIDEST: Record<Grain, number> = {
 	year: 4,
 };
 const HOURS: Record<Grain, number> = {
+	minute: 1 / 60,
 	hour: 1,
 	day: 24,
 	week: 168,
