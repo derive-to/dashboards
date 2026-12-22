@@ -154,3 +154,16 @@ it("keeps minute precision across midnight in a small tile", () => {
 	expect(ticks).toContain("11:59 PM");
 	expect(ticks).toContain("12:01 AM");
 });
+
+it.each([120, 140, 240])("returns unused value space to the plot at height %i", (height) => {
+	const x = timeBuckets("2026-12-22T11:00:00Z", { grain: "minute", count: 12 });
+	const data = { ...table([Array.from({ length: 12 }, () => 10000)]), x };
+	const opts = { title: "Requests", subtitle: "Last hour", source: "From logs" };
+	const size = sized(375, height);
+	const plain = columnChart(data, opts, size);
+	const auto = columnChart(data, { ...opts, valueLabels: "auto" }, size);
+	expect(of(plain, "bar", "rect").length).toBeGreaterThan(0);
+	expect(of(auto, "value", "text")).toHaveLength(0);
+	expect(auto.plot).toEqual(plain.plot);
+	expect(auto.nodes).toEqual(plain.nodes);
+});

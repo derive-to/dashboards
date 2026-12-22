@@ -168,7 +168,7 @@ export function columnChart(given: TimeTable<ValueIn>, options: ColumnOptions, e
 	 * The plan with its buckets drawn in some columns: the axis reaches the columns' heights.
 	 * `keyed`, it keeps a line over the plot for the key of its shade, when it has one.
 	 */
-	const planOf = (merge: Merge, gutter: number, keyed: boolean): TimePlan => ({
+	const planOf = (merge: Merge, gutter: number, keyed: boolean, reserved: number): TimePlan => ({
 		...base,
 		...mergedWords(merge, table.x, env),
 		...(partial === undefined
@@ -183,19 +183,28 @@ export function columnChart(given: TimeTable<ValueIn>, options: ColumnOptions, e
 				}),
 		values: heightsOf(drawnOf(merge)),
 		gutter,
-		above: keyed && shadingIn(merge)?.words !== undefined ? KEY_ROOM : labels,
+		above: keyed && shadingIn(merge)?.words !== undefined ? KEY_ROOM : reserved,
 	});
-	const settled = (keyed: boolean) => ({
+	const settled = (keyed: boolean, reserved: number) => ({
 		keyed,
+		reserved,
 		...columnsFor(table.x, neededOf(shape), (tried, left) =>
-			framedOf(planOf(tried, left, keyed), env),
+			framedOf(planOf(tried, left, keyed, reserved), env),
 		),
 	});
-	// The key gives way before the plot does: with no room for a plot under it, the columns are
-	// drawn shaded with no key, as a chart with no room for its legend still draws its one series.
-	const first = settled(shaded);
-	const { merge, gutter, room, keyed } =
-		first.room === undefined && shaded ? settled(false) : first;
+	// Optional decoration must never cost a bar. Try the measured labels once.
+	// If the frame, bands or merged columns ruled them out, return the whole row.
+	const first = settled(shaded, labels);
+	const names =
+		labels !== 0 && first.room !== undefined
+			? columnLabels(
+					columnAt(first.room.frame, paints, { given: shape.series, merge: first.merge }),
+					labels,
+					env,
+				)
+			: [];
+	const retry = (first.room === undefined && shaded) || (labels !== 0 && names.length === 0);
+	const { merge, gutter, room, keyed, reserved } = retry ? settled(false, 0) : first;
 	const paint = (frame: TimePlot) => {
 		const shading = shadingIn(merge);
 		const at = {
@@ -211,7 +220,7 @@ export function columnChart(given: TimeTable<ValueIn>, options: ColumnOptions, e
 			merge,
 		);
 		const key = keyed && shading?.words !== undefined ? keyNodes(shading.words, at, env) : [];
-		return { ...bars, nodes: [...key, ...bars.nodes, ...columnLabels(at, labels, env)] };
+		return { ...bars, nodes: [...key, ...bars.nodes, ...names] };
 	};
-	return framedChart(planOf(merge, gutter, keyed), env, { room, paint });
+	return framedChart(planOf(merge, gutter, keyed, reserved), env, { room, paint });
 }
