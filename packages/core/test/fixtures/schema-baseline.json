@@ -1,5 +1,5 @@
 {
-	"release": "0.50.0",
+	"release": "0.51.0",
 	"tables": {
 		"dd_dashboard": {
 			"fields": {
@@ -116,6 +116,10 @@
 					"type": "string",
 					"nullable": true
 				},
+				"edits": {
+					"type": "json",
+					"nullable": true
+				},
 				"created_at": {
 					"type": "timestamp"
 				}
@@ -131,6 +135,32 @@
 					"fields": ["dashboard_id", "request_id"]
 				}
 			]
+		},
+		"dd_dashboard_unchanged": {
+			"fields": {
+				"dashboard_id": {
+					"type": "string"
+				},
+				"author_kind": {
+					"type": "string"
+				},
+				"author_id": {
+					"type": "string"
+				},
+				"request_id": {
+					"type": "string"
+				},
+				"version": {
+					"type": "integer"
+				},
+				"digest": {
+					"type": "string"
+				},
+				"created_at": {
+					"type": "timestamp"
+				}
+			},
+			"primaryKey": ["dashboard_id", "author_kind", "author_id", "request_id"]
 		},
 		"dd_dashboard_draft": {
 			"fields": {
@@ -229,6 +259,10 @@
 				},
 				"seq": {
 					"type": "integer"
+				},
+				"by_id": {
+					"type": "string",
+					"nullable": true
 				},
 				"created_at": {
 					"type": "timestamp"
