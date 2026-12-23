@@ -97,7 +97,6 @@ export function EditButton({
 
 /** Move up and Move down, shown only where tiles stack; at an end, that one is off. */
 function StepButtons(props: {
-	busy: boolean;
 	title: string;
 	onUp: (() => void) | undefined;
 	onDown: (() => void) | undefined;
@@ -115,8 +114,7 @@ function StepButtons(props: {
 			data-step={dir}
 			aria-label={label}
 			disabled={run === undefined}
-			aria-disabled={props.busy}
-			onClick={props.busy ? undefined : run}
+			onClick={run}
 		>
 			{arrow}
 		</button>
@@ -134,7 +132,6 @@ function StepButtons(props: {
  * width, where tiles stack and there is no grip to drag, Move up and Move down too.
  */
 export function TileActions(props: {
-	busy: boolean;
 	title: string;
 	/** The person is in the tile: Edit is then Done. */
 	active?: boolean;
@@ -156,8 +153,7 @@ export function TileActions(props: {
 				aria-label={
 					props.active === true ? messages.doneWith(props.title) : messages.editWidget(props.title)
 				}
-				aria-disabled={props.busy}
-				onClick={props.busy ? undefined : props.onEdit}
+				onClick={props.onEdit}
 			>
 				{props.active === true ? messages.done : messages.edit}
 			</button>
@@ -165,8 +161,7 @@ export function TileActions(props: {
 				type="button"
 				className="dd-tile-rows dd-tile-remove"
 				aria-label={messages.removeWidget(props.title)}
-				aria-disabled={props.busy}
-				onClick={props.busy ? undefined : props.onRemove}
+				onClick={props.onRemove}
 			>
 				{messages.remove}
 			</button>

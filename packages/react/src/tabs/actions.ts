@@ -31,22 +31,22 @@ type StripState = {
 };
 
 /**
- * The strip's steps, each one command. A step asked for while a request runs sends nothing,
- * as its button says; each resolves to whether its command was applied.
+ * The strip's steps, each one command, worked out from the draft with every edit made, saved
+ * yet or not, and sent in its turn. Each resolves to whether its command was applied.
  */
 export function useTabSteps(props: StripProps, state: StripState) {
 	const { messages } = useDashboards();
-	const { doc, current, edit } = props;
+	const { current, edit } = props;
+	const now = () => edit.made ?? props.doc;
 	const send = async (command: CommandBody | undefined) =>
-		command !== undefined && !edit.busy && (await edit.apply([command]));
+		command !== undefined && (await edit.apply([command]));
 	return {
 		add: async () => {
 			const id = newTabId();
-			if (!(await send(addTab(id, freeTitle(doc, messages.newTab))))) return;
+			if (!(await send(addTab(id, freeTitle(now(), messages.newTab))))) return;
 			props.onSelect(id);
 			state.setRenaming(id);
 		},
-		/** A rename is never dropped for a request still running: it waits its turn behind it. */
 		rename: async (tab: Tab, text: string, byKey: boolean) => {
 			state.setRenaming(undefined);
 			if (byKey) state.focusTab(tab.id);
@@ -54,11 +54,11 @@ export function useTabSteps(props: StripProps, state: StripState) {
 			if (command !== undefined) await edit.apply([command]);
 		},
 		move: async (tab: Tab, way: -1 | 1) => {
-			if (await send(moveTab(doc, tab.id, way))) state.focusTab(tab.id);
+			if (await send(moveTab(now(), tab.id, way))) state.focusTab(tab.id);
 		},
 		remove: async (tab: Tab) => {
-			const shown = tab.id === current.id ? neighbourOf(doc, tab.id) : current;
-			if (!(await send(removeTab(doc, tab.id))) || shown === undefined) return;
+			const shown = tab.id === current.id ? neighbourOf(now(), tab.id) : current;
+			if (!(await send(removeTab(now(), tab.id))) || shown === undefined) return;
 			props.onSelect(shown.id);
 			state.focusTab(shown.id);
 		},

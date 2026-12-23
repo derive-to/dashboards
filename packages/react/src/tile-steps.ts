@@ -43,9 +43,10 @@ const copyId = (id: string) => [id, `w${crypto.randomUUID().slice(0, 8)}`] as co
 export function stepOf(
 	doc: Doc,
 	tab: Tab,
-	widgets: readonly string[],
+	picked: readonly string[],
 	step: TileStep,
 ): CommandBody[] {
+	const widgets = picked.filter((id) => Object.hasOwn(doc.widgets, id));
 	switch (step.do) {
 		case "remove":
 			return widgets.map((id) => ({ type: "widget.remove", id }));

@@ -1,14 +1,6 @@
 // @vitest-environment happy-dom
 import { PGlite } from "@electric-sql/pglite";
-import {
-	cleanup,
-	configure,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-	within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createTables } from "derive-dashboards";
 import {
 	createDashboardsClient,
@@ -30,9 +22,6 @@ import { views as ward } from "./ward/views.tsx";
 
 // Each sample app whole: its page draws its widgets from its own server's answers, and a person
 // edits them. Nothing here is a fake but the network between the two.
-
-// A save, its answer and the draw after it can take more than the second a wait has by default.
-configure({ asyncUtilTimeout: 5000 });
 
 const db = new PGlite();
 const ORIGIN = "http://127.0.0.1:47330";

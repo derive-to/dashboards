@@ -73,6 +73,33 @@ const steps = async (fake: { applied: CommandBody[][] }, count: number) => {
 };
 
 describe("a tile's menu", () => {
+	it("counts a step pressed while the one before it is still being saved", async () => {
+		const fake = draftClient(start);
+		const gate: { open: () => void } = { open: () => {} };
+		const held = new Promise<void>((resolve) => {
+			gate.open = resolve;
+		});
+		page({
+			...fake,
+			client: {
+				...fake.client,
+				applyDraft: async (request) => {
+					await held;
+					return fake.client.applyDraft(request);
+				},
+			},
+		});
+		await pick("A", "Duplicate");
+		await pick("B", "Duplicate");
+		fireEvent.click(screen.getByRole("button", { name: "Remove C" }));
+		fireEvent.click(screen.getByRole("button", { name: "Remove C" }));
+		expect(fake.applied).toHaveLength(0);
+		gate.open();
+		const now = await steps(fake, 3);
+		expect(Object.values(now.widgets).map(({ title }) => title)).toEqual(["A", "B", "D", "A", "B"]);
+		expect(Object.keys(layoutOf(now))).toHaveLength(5);
+	});
+
 	it("sets a width, and shares a row out evenly again", async () => {
 		const fake = page();
 		await pick("A", "A quarter", "menuitemradio");

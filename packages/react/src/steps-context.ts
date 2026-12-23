@@ -26,14 +26,21 @@ export type Selection = ReturnType<typeof useSelection>;
 export type TileSteps = {
 	/** The draft as it is now, or none where nothing may be changed. */
 	now: () => { doc: Doc; tab: Tab; selected: readonly string[] } | undefined;
-	/** Sends a step's edits as one, and brings a widget it makes into view. */
-	send: (commands: readonly CommandBody[]) => void;
+	/**
+	 * Sends a step's edits as one, and brings a widget it makes into view. The step is taken of
+	 * the draft with every edit made, saved yet or not, so one pressed during a save counts.
+	 */
+	take: (step: (doc: Doc, tab: Tab) => readonly CommandBody[]) => void;
 	/** Opens what adds a widget, to go under the row this one is on. */
 	addBelow: (widget: string) => void;
 	toggle: (widget: string) => void;
 	/** Opens a widget where its kind is edited. */
 	edit: (widget: string) => void;
 };
+
+/** A tab with every edit made to it, saved yet or not: what the next edit of it starts from. */
+export const madeTab = (edit: DraftEditor, tab: Tab): Tab =>
+	edit.made?.tabs.find(({ id }) => id === tab.id) ?? tab;
 
 /** The steps of the tiles on the tab shown, of the draft as it is when they run. */
 export function useTileSteps(a: {
@@ -54,9 +61,10 @@ export function useTileSteps(a: {
 				const { doc, tab, edit, selection } = latest.current;
 				return edit.draft === undefined ? undefined : { doc, tab, selected: selection.ids };
 			},
-			send: (commands) => {
-				const { edit, onMade, tab } = latest.current;
-				if (commands.length === 0 || edit.busy) return;
+			take: (step) => {
+				const { doc, edit, onMade, tab } = latest.current;
+				const commands = step(edit.made ?? doc, madeTab(edit, tab));
+				if (commands.length === 0) return;
 				const [made] = commands.flatMap((c) => (c.type === "widget.add" ? [c.id] : []));
 				const send = async () => {
 					const saved = await edit.apply(commands, () => {

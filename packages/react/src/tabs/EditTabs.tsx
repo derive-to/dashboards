@@ -36,10 +36,9 @@ type TabPlace = {
  */
 function EditTab(props: { tab: Tab; strip: StripProps; steps: TabSteps; place: TabPlace }) {
 	const { tab, strip, steps, place } = props;
-	const busy = strip.edit.busy;
 	const selected = tab.id === strip.current.id;
 	const startRename = () => {
-		if (!busy) place.setRenaming(tab.id);
+		place.setRenaming(tab.id);
 	};
 	return (
 		<div className="dd-tab" role="presentation">
@@ -66,28 +65,16 @@ function EditTab(props: { tab: Tab; strip: StripProps; steps: TabSteps; place: T
 					{tab.title}
 				</button>
 			)}
-			<TabMenu
-				tab={tab}
-				busy={busy}
-				stop={selected}
-				actions={actionsFor(strip.doc, tab, steps, startRename)}
-			/>
+			<TabMenu tab={tab} stop={selected} actions={actionsFor(strip.doc, tab, steps, startRename)} />
 		</div>
 	);
 }
 
 /** After the last tab: adds one, named so no tab shares its name, and opens its name to edit. */
-function AddTab({ busy, onAdd }: { busy: boolean; onAdd: () => void }) {
+function AddTab({ onAdd }: { onAdd: () => void }) {
 	const { messages } = useDashboards();
 	return (
-		<button
-			type="button"
-			className="dd-tab-add"
-			aria-disabled={busy}
-			onClick={() => {
-				if (!busy) onAdd();
-			}}
-		>
+		<button type="button" className="dd-tab-add" onClick={onAdd}>
 			<span aria-hidden>+</span>
 			{messages.addTab}
 		</button>
@@ -125,7 +112,7 @@ export function EditTabs(props: StripProps) {
 			{props.doc.tabs.map((tab) => (
 				<EditTab key={tab.id} tab={tab} strip={props} steps={steps} place={place(tab.id)} />
 			))}
-			<AddTab busy={props.edit.busy} onAdd={() => void steps.add()} />
+			<AddTab onAdd={() => void steps.add()} />
 		</div>
 	);
 }

@@ -67,7 +67,7 @@ export function RowGrips({ tab, edit }: { tab: Tab; edit: DraftEditor }) {
 						aria-keyshortcuts="ArrowUp ArrowDown"
 						style={placeOf({ x: 0, y, w: 1, h: bottomOf(row) - y })}
 						onPointerDown={(event) => {
-							if (edit.busy || event.button !== 0) return;
+							if (event.button !== 0) return;
 							event.currentTarget.setPointerCapture?.(event.pointerId);
 							from.current = i;
 						}}
@@ -81,7 +81,7 @@ export function RowGrips({ tab, edit }: { tab: Tab; edit: DraftEditor }) {
 						}}
 						onPointerCancel={end}
 						onKeyDown={(event) => {
-							if (edit.busy || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+							if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
 							event.preventDefault();
 							send(rowsMoved(tab.layout, [first.widget], event.key === "ArrowUp" ? -1 : 1));
 						}}

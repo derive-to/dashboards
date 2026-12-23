@@ -28,7 +28,7 @@ function useQuery(widget: Widget, widgetId: string): Builder {
 		state: emptyBuilder(widget),
 		onChange: (next) => {
 			const after = widgetOf(next);
-			if (after !== undefined) steps?.send(widgetEdits(widgetId, widget, after));
+			if (after !== undefined) steps?.take(() => widgetEdits(widgetId, widget, after));
 		},
 		unasked: true,
 	});

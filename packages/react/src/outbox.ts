@@ -87,7 +87,9 @@ const asks = ({ set = {}, remove = [] }: RecordEdit = {}) =>
 function drawnAtOnce(command: Command): boolean {
 	if (command.type === "widget.update")
 		return command.kind === undefined && command.display === undefined && !asks(command.options);
-	return ["meta.set", "tab.update", "tab.move"].includes(command.type);
+	return ["meta.set", "tab.update", "tab.move", "tab.arrange", "widget.move"].includes(
+		command.type,
+	);
 }
 
 /** The document with these edits. One refused here waits for the server's word. */

@@ -114,15 +114,25 @@ export function untabled(scene: Scene, data: ChordData<Value>): string[] {
 	});
 }
 
+/** Whether an outline goes round any room at all: a value too small for a number to widen a ribbon by has none. */
+const hasRoom = (outline: readonly (readonly [number, number])[]) =>
+	Math.abs(
+		outline.reduce((sum, [x, y], i) => {
+			const [nextX, nextY] = outline[(i + 1) % outline.length] ?? [x, y];
+			return sum + x * nextY - nextX * y;
+		}, 0),
+	) > 1e-6;
+
 /**
  * Each stop that a pointer at one of its own values' spots does not find: a ribbon drawn after a
  * ribbon lies on top there, or a ribbon's end meets a piece there, or the spot is outside it, so
- * a click aimed at that value opens another mark's row.
+ * a click aimed at that value opens another mark's row. A ribbon with no width has no spot of its own.
  */
 export function misfound(scene: Scene): string[] {
 	const hover = scene.hover;
 	if (hover === undefined) return [];
-	return stopsOf(scene).flatMap((stop) =>
+	const seen = stopsOf(scene).filter((s) => s.outline === undefined || hasRoom(s.outline));
+	return seen.flatMap((stop) =>
 		stop.items.flatMap((item) => {
 			const found = nearestStop(hover, item.x, item.y)?.key;
 			return found === stop.key ? [] : [`${stop.key}, ${item.key}: finds ${String(found)}`];

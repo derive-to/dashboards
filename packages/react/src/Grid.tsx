@@ -96,6 +96,8 @@ function useTileCalls(edit: DraftEditor, props: Pick<GridProps, "tab" | "onEdit"
 		const next = order[at + 1] ?? order[at - 1];
 		const title = doc.current.widgets[id]?.title ?? "";
 		const remove = async () => {
+			// Pressed twice, it is removed once.
+			if (edit.made?.widgets[id] === undefined) return;
 			if (!(await edit.apply([{ type: "widget.remove", id }]))) return;
 			if (next !== undefined) focusIn(next, ".dd-tile-edit");
 			const said = document.querySelector(".dd-placed");
@@ -182,7 +184,6 @@ export function Grid(props: GridProps) {
 						editing={editing}
 						active={editing && props.entry.active === item.widget}
 						calls={props.entry.calls}
-						busy={editing && edit.busy}
 						handle={arrange.handle}
 						onEdit={onEdit}
 						onRemove={onRemove}

@@ -235,13 +235,7 @@ export function Canvas(props: {
 				<BoardHeadedContext.Provider value={header}>
 					<TileStepsContext.Provider value={steps}>
 						{selection.ids.length === 0 ? null : (
-							<SelectBar
-								doc={shown.doc}
-								tab={shown.tab}
-								selection={selection}
-								steps={steps}
-								busy={edit.busy}
-							/>
+							<SelectBar doc={shown.doc} tab={shown.tab} selection={selection} steps={steps} />
 						)}
 						<Grid
 							doc={shown.doc}

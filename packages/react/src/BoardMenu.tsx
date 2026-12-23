@@ -11,6 +11,7 @@ import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
 import { Popover } from "./filters/popover";
 import { MenuItem, moveInMenu } from "./menu-items";
+import { madeTab } from "./steps-context";
 
 /** What the edit bar's menu opens elsewhere on the page. */
 export type BoardMenuOpens = {
@@ -37,8 +38,9 @@ export function BoardMenu(props: BoardMenuOpens & { edit: DraftEditor; tab: Tab 
 			/>
 		);
 	const arrange = (label: string, by: (layout: readonly LayoutItem[]) => LayoutItem[]) => {
-		const commands = tab === undefined ? [] : arrangeCommands(tab, by(tab.layout));
-		return item(label, () => void edit.apply(commands), edit.busy || commands.length === 0);
+		const now = tab === undefined ? undefined : madeTab(edit, tab);
+		const commands = now === undefined ? [] : arrangeCommands(now, by(now.layout));
+		return item(label, () => void edit.apply(commands), commands.length === 0);
 	};
 	const steps = client.draftSteps === undefined ? undefined : props.onSteps;
 	return (

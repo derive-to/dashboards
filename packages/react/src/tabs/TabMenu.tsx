@@ -13,11 +13,11 @@ type Ask = { on: boolean; set: (on: boolean) => void; id: string };
  * remove"), so the same words are never pressed twice to mean two things. Leaving the item
  * takes the question back. Off for the only tab, saying why.
  */
-function RemoveItem(props: { ask: Ask; only: boolean; busy: boolean; onRemove: () => void }) {
+function RemoveItem(props: { ask: Ask; only: boolean; onRemove: () => void }) {
 	const { messages } = useDashboards();
 	const { ask } = props;
 	const why = useId();
-	const off = props.only || props.busy;
+	const off = props.only;
 	const describedBy = props.only ? why : ask.on ? ask.id : undefined;
 	return (
 		<>
@@ -66,14 +66,13 @@ function Question({ tab, id }: { tab: Tab; id: string }) {
 /** The open menu's items, and Remove's question while it asks. Drawn afresh each time it opens. */
 function MenuBody(props: {
 	tab: Tab;
-	busy: boolean;
 	label: string;
 	leave: () => void;
 	pick: (step: (() => void) | undefined) => () => void;
 	actions: TabActions;
 }) {
 	const { messages } = useDashboards();
-	const { tab, busy, pick, actions } = props;
+	const { tab, pick, actions } = props;
 	const [asking, setAsking] = useState(false);
 	const ask: Ask = { on: asking, set: setAsking, id: useId() };
 	return (
@@ -86,23 +85,18 @@ function MenuBody(props: {
 					moveInMenu(event, props.leave);
 				}}
 			>
-				<MenuItem label={messages.renameTab} off={busy} onPick={pick(actions.rename)} />
+				<MenuItem label={messages.renameTab} off={false} onPick={pick(actions.rename)} />
 				<MenuItem
 					label={messages.moveTabLeft}
-					off={busy || actions.left === undefined}
+					off={actions.left === undefined}
 					onPick={pick(actions.left)}
 				/>
 				<MenuItem
 					label={messages.moveTabRight}
-					off={busy || actions.right === undefined}
+					off={actions.right === undefined}
 					onPick={pick(actions.right)}
 				/>
-				<RemoveItem
-					ask={ask}
-					only={actions.remove === undefined}
-					busy={busy}
-					onRemove={pick(actions.remove)}
-				/>
+				<RemoveItem ask={ask} only={actions.remove === undefined} onRemove={pick(actions.remove)} />
 			</div>
 			{asking ? <Question tab={tab} id={ask.id} /> : null}
 		</>
@@ -122,9 +116,9 @@ export type TabActions = {
  * The button beside a tab's name, and the menu it opens: Rename, Move left and right, Remove.
  * `stop` puts the button in the Tab order, which the strip does for the selected tab's only.
  */
-export function TabMenu(props: { tab: Tab; busy: boolean; stop: boolean; actions: TabActions }) {
+export function TabMenu(props: { tab: Tab; stop: boolean; actions: TabActions }) {
 	const { messages } = useDashboards();
-	const { tab, busy, actions } = props;
+	const { tab, actions } = props;
 	const [open, setOpen] = useState(false);
 	const anchor = useRef<HTMLButtonElement>(null);
 	// Each step closes the menu first, so focus can go where the step leaves it.
@@ -170,7 +164,6 @@ export function TabMenu(props: { tab: Tab; busy: boolean; stop: boolean; actions
 			>
 				<MenuBody
 					tab={tab}
-					busy={busy}
 					label={label}
 					pick={pick}
 					actions={actions}

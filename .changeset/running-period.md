@@ -11,3 +11,5 @@ A tile of a host's own kind that is edited where it stands has its title typed i
 `deferTiles` on the provider reads a long dashboard from the top, and `memory` keeps its answers when the host leaves the page. A widget can count its days in a zone of its own (`calendarTimezone`) and draw other queries beside its main one (`compareQueries`). A measure can say its decimals (`places`), and `<AreaTile everySeries>` draws more series than there are colors. A heatmap of hours by weekdays shows every hour. Tiles with saved heights keep their places too, and the builder's preview shows only the answer to the query on screen, with all its rows.
 
 A tile that reads the last hours or minutes names its times ("Dec 23, 10:20 AM to 11:20 AM"). "Add note" waits in a tile's bottom margin, so a chart has that room. A tile being edited shows Edit and its menu, which has Remove, and leaves CSV to readers.
+
+Every edit counts, however fast: a step taken from a tile, column, row, tab or dashboard menu while an earlier one is still being saved waits its turn, where it was dropped before. Moves and new arrangements are drawn at once.

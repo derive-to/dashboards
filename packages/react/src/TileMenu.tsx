@@ -24,7 +24,7 @@ function Items(props: {
 	};
 	const step = (what: TileStep) =>
 		pick(() => {
-			steps.send(stepOf(doc, tab, [widgetId], what));
+			steps.take((draft, on) => stepOf(draft, on, [widgetId], what));
 		});
 	return (
 		<>

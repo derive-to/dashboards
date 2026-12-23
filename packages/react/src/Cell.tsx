@@ -64,7 +64,6 @@ export type CellProps = {
 	/** The person is in this tile, editing what it shows. */
 	active: boolean;
 	calls: EntryCalls;
-	busy: boolean;
 	handle: Arranger["handle"];
 	onEdit: (widgetId: string) => void;
 	onRemove: (widgetId: string) => void;
@@ -96,7 +95,7 @@ function useNamed(widget: Widget) {
 
 /** A tile's own buttons while editing: Edit, Remove, and on a phone Move up and Move down. */
 function useActions(props: CellProps) {
-	const { item, widget, editing, active, busy, onEdit, onRemove, onStep, first, last } = props;
+	const { item, widget, editing, active, onEdit, onRemove, onStep, first, last } = props;
 	const { leave } = props.calls;
 	const title = useNamed(widget);
 	return useMemo(() => {
@@ -108,7 +107,6 @@ function useActions(props: CellProps) {
 		};
 		return editing ? (
 			<TileActions
-				busy={busy && !active}
 				title={title}
 				active={active}
 				onEdit={() => {
@@ -121,7 +119,7 @@ function useActions(props: CellProps) {
 				menu={<TileMenu widgetId={item.widget} title={title} onRemove={remove} />}
 			/>
 		) : null;
-	}, [editing, active, busy, title, item.widget, onEdit, onRemove, onStep, leave, first, last]);
+	}, [editing, active, title, item.widget, onEdit, onRemove, onStep, leave, first, last]);
 }
 
 /** How a tile of a kind (`defineKind`) is edited where it is, and what its cell listens for. */

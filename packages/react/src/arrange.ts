@@ -74,7 +74,7 @@ const onKey =
 	(a: Arranging, send: (wanted: Landing) => Promise<void>, item: LayoutItem, mode: Mode) =>
 	(event: KeyboardEvent<HTMLElement>) => {
 		const key = KEYS[event.key];
-		if (key === undefined || a.edit().busy) return;
+		if (key === undefined) return;
 		event.preventDefault();
 		const how = {
 			mode: event.shiftKey ? ("resize" as const) : mode,
@@ -117,7 +117,7 @@ function handlers(
 	};
 	return (item: LayoutItem, mode: Mode) => ({
 		onPointerDown: (event: PointerEvent<HTMLElement>) => {
-			if (a.edit().busy || event.button !== 0) return;
+			if (event.button !== 0) return;
 			event.currentTarget.setPointerCapture(event.pointerId);
 			const cell = event.currentTarget.closest<HTMLElement>(".dd-cell");
 			const step = stepsOf(a.grid(), a.tab().layout, { cell, rows: item.h });
