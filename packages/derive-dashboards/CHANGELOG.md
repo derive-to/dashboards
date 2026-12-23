@@ -1,5 +1,11 @@
 # derive-dashboards
 
+## 0.51.2
+
+### Patch Changes
+
+- bd9bf63: On a narrow page, a chart in a tile with a saved height fits the tile and names the rows it leaves out. It grew past the tile, which cut its last rows without a word.
+
 ## 0.51.1
 
 ### Patch Changes
