@@ -221,6 +221,14 @@ describe("relative ranges", () => {
 		expect(rolled(1, "month")?.from).toBe(at("2026-10-12T04:00:00Z"));
 	});
 
+	it("roll back to a day's own start where the clocks made two midnights", () => {
+		// Newfoundland fell back at 00:01 on October 25, 1987, to 23:01 the day before.
+		const cal = calendarIn("America/St_Johns");
+		const now = at("1987-11-26T12:00:00Z");
+		const day = { last: 32, unit: "day", includeCurrent: false } as const;
+		expect(resolveRange({ ...day, rolling: true }, now, cal)).toEqual(resolveRange(day, now, cal));
+	});
+
 	it("roll over days and minutes as the same range that is not rolling", () => {
 		fc.assert(
 			fc.property(

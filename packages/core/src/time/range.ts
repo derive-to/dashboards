@@ -3,7 +3,7 @@ import type { Calendar, DateRange, RelativeRange } from "../query/types";
 import { bucketStart, shiftBucket } from "./bucket";
 import { shiftInstant } from "./compare";
 import { MICROS_PER_SECOND, type Micros, parseDate } from "./instant";
-import { type Moment, momentMicros } from "./temporal";
+import { type Moment, momentMicros, zonedAt } from "./temporal";
 import { parseRangeEnd } from "./text-time";
 import { startOfDate } from "./zone";
 
@@ -21,8 +21,11 @@ function rolledSpan(range: RelativeRange, now: Micros, calendar: Calendar): Span
 	const step = range.unit === "minute" || range.unit === "hour" ? "minute" : "day";
 	const current = bucketStart(now, step, calendar);
 	const end = range.includeCurrent ? shiftBucket(current, step, 1, calendar) : current;
+	const back = shiftInstant(end, range.unit, -range.last, calendar);
+	// A date can hold two midnights (clocks that fall back at 00:01): it starts at its own first instant.
+	const zone = calendar.timezone;
 	return {
-		from: bucketStart(shiftInstant(end, range.unit, -range.last, calendar), step, calendar),
+		from: step === "minute" ? back : startOfDate(zonedAt(back, zone).toPlainDate(), zone),
 		to: range.includeCurrent ? now : current,
 	};
 }

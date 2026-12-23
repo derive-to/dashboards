@@ -8,15 +8,7 @@ export const RANGES: readonly { range: RelativeRange; grain: Grain }[] = [
 	{ range: { last: 12, unit: "month", includeCurrent: true }, grain: "month" },
 ];
 
-const GRAINS: readonly Grain[] = [
-	"minute",
-	"hour",
-	"day",
-	"week",
-	"month",
-	"quarter",
-	"year",
-];
+const GRAINS: readonly Grain[] = ["minute", "hour", "day", "week", "month", "quarter", "year"];
 
 /** A unit in days, near enough to tell a week of buckets from a year of them. */
 const DAYS: Record<Grain, number> = {
