@@ -5,6 +5,7 @@ import type {
 	Doc,
 	Mirror,
 	MirroredVersion,
+	Row,
 	Tenant,
 } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
@@ -53,45 +54,56 @@ export type Commit = {
 	at?: string;
 };
 
-async function insertVersion(tx: DashAdapter, a: Commit) {
-	await tx.create({
-		table: "dd_dashboard_version",
-		data: {
-			id: crypto.randomUUID(),
-			dashboard_id: a.id,
-			tenant_hash: await tenantHash(a.tenant),
-			n: a.head + 1,
-			spec: a.doc,
-			spec_version: a.doc.specVersion,
-			author_id: a.author.id,
-			author_kind: a.author.kind ?? "user",
-			request_id: a.requestId,
-			based_on: a.basedOn === 0 ? null : a.basedOn,
-			restored_from: a.restoredFrom ?? null,
-			message: a.message ?? null,
-			edits: a.edits ?? null,
-			created_at: a.at ?? now(),
-		},
-	});
+const versionRow = async (a: Commit): Promise<Row> => ({
+	id: crypto.randomUUID(),
+	dashboard_id: a.id,
+	tenant_hash: await tenantHash(a.tenant),
+	n: a.head + 1,
+	spec: a.doc,
+	spec_version: a.doc.specVersion,
+	author_id: a.author.id,
+	author_kind: a.author.kind ?? "user",
+	request_id: a.requestId,
+	based_on: a.basedOn === 0 ? null : a.basedOn,
+	restored_from: a.restoredFrom ?? null,
+	message: a.message ?? null,
+	edits: a.edits ?? null,
+	created_at: a.at ?? now(),
+});
+
+/** How many versions one statement writes: each holds a whole document. */
+const AT_ONCE = 20;
+
+async function insertVersions(tx: DashAdapter, made: readonly Commit[]) {
+	const table = "dd_dashboard_version";
+	const rows = await Promise.all(made.map((a) => versionRow(a)));
+	for (let from = 0; from < rows.length; from += AT_ONCE) {
+		const some = rows.slice(from, from + AT_ONCE);
+		// oxlint-disable-next-line no-await-in-loop -- a store without createMany, one row at a time
+		if (tx.createMany === undefined) for (const data of some) await tx.create({ table, data });
+		// oxlint-disable-next-line no-await-in-loop -- one transaction: one statement at a time
+		else await tx.createMany({ table, rows: some });
+	}
 }
 
 /**
- * Makes `head + 1` the dashboard's current version, only if `head` still is: the unique version
+ * Makes the version `to` makes the dashboard's current one, only if `head` still is: the unique version
  * number already stops two publishes, and this keeps the head from ever moving backwards.
  */
-async function advanceHead(tx: DashAdapter, { id, head, doc }: Commit) {
+async function advanceHead(tx: DashAdapter, a: { id: string; head: number; to: Commit }) {
+	const { meta } = a.to.doc;
 	const moved = await tx.updateMany({
 		table: "dd_dashboard",
 		where: [
-			{ field: "id", value: id },
-			head === 0
+			{ field: "id", value: a.id },
+			a.head === 0
 				? { field: "current_version", op: "isNull" }
-				: { field: "current_version", value: head },
+				: { field: "current_version", value: a.head },
 		],
 		set: {
-			current_version: head + 1,
-			title: doc.meta.title,
-			description: doc.meta.description ?? null,
+			current_version: a.to.head + 1,
+			title: meta.title,
+			description: meta.description ?? null,
 			updated_at: now(),
 		},
 	});
@@ -99,11 +111,16 @@ async function advanceHead(tx: DashAdapter, { id, head, doc }: Commit) {
 		throw new HttpError(503, "RETRYABLE", "Someone published at the same moment. Try again.");
 }
 
-/** Writes a version and moves the head to it; a mirror is not told (`commit`, `takeIn` do). */
-export async function writeVersion(tx: DashAdapter, a: Commit): Promise<number> {
-	await insertVersion(tx, a);
-	await advanceHead(tx, a);
-	return a.head + 1;
+/**
+ * Writes versions, each on top of the one before, and moves the head to the last; a mirror is
+ * not told (`commit`, `takeIn` do).
+ */
+export async function writeVersions(tx: DashAdapter, made: readonly Commit[]): Promise<void> {
+	const [first] = made;
+	const last = made.at(-1);
+	if (first === undefined || last === undefined) return;
+	await insertVersions(tx, made);
+	await advanceHead(tx, { id: first.id, head: first.head, to: last });
 }
 
 /** Makes the next version, and writes it to the host's copy in the same transaction. */
@@ -112,7 +129,8 @@ export async function commit(
 	a: Commit,
 	mirror: Mirror | undefined,
 ): Promise<number> {
-	const version = await writeVersion(tx, a);
+	await writeVersions(tx, [a]);
+	const version = a.head + 1;
 	const saved: MirroredVersion = {
 		tenant: a.tenant,
 		id: a.id,

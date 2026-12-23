@@ -8,22 +8,16 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { createPortal } from "react-dom";
 import { useDashboards } from "../context";
 import { sharedSpan } from "../dates-shown";
 import { useControlLabels } from "../Grid";
+import { Hosted } from "../Hosted";
 import { useDashboardMotion } from "../motion";
 import { Tile } from "../Tile";
 import type { TileSource } from "../tile-keys";
 import type { Board } from "../useBoard";
 import { DrillModal } from "./DrillModal";
-import {
-	type DrillHost,
-	DrillHostContext,
-	DrillWaiting,
-	InHostPanel,
-	OpenedMarkContext,
-} from "./host";
+import { type DrillHost, DrillHostContext, DrillWaiting, OpenedMarkContext } from "./host";
 import type { ItemOptions } from "./Items";
 import { DrillPanel } from "./lazy";
 import { MarksAbove } from "./MarksAbove";
@@ -53,11 +47,13 @@ export type DashboardDrillProps = ItemOptions & {
 	/** A drill is opening; call `preventDefault` to open it in a page or drawer of your own. */
 	onDrill?: (event: DrillEvent) => void;
 	/**
-	 * A panel of the host's, beside the dashboard, where its drill opens in place of the modal:
-	 * the same drill, its state the view's, with its notes, the marks beside it and its link.
-	 * `null` while the element is not mounted: the drill waits for it.
+	 * A panel of the host's beside the dashboard, where what the dashboard opens beside its tiles
+	 * opens in place of a modal or a panel of the kit's own: a drill (the same one, its state the
+	 * view's), the review, the history, the steps, the filters and what adds a widget. The page
+	 * keeps one side panel. `null` while the element is not mounted: what is open waits for it.
+	 * `useDashboardEditor` says which panel is open (`panel`), and its `closePanel` closes it.
 	 */
-	drillIn?: HTMLElement | null;
+	panelIn?: HTMLElement | null;
 };
 
 /** Tells the dashboard its panel moved the drill, so the mark it opened from stays with it. */
@@ -224,7 +220,7 @@ export function DrillSide({
 	if (board.tiles.drillRefused(widgetId)) return null;
 	const widget = board.shown?.doc.widgets[widgetId];
 	const title = widget?.title ?? messages.drillTitle;
-	const { drillIn, ...options } = props;
+	const { panelIn, ...options } = props;
 	const panel = (leave: () => void) => (
 		<DrillLink.Provider value={link}>
 			<DrillPanel
@@ -246,7 +242,7 @@ export function DrillSide({
 		board.view.setDrill(undefined, "push");
 	};
 	// The host's panel: the drill draws there, inside this dashboard's own contexts.
-	if (drillIn !== undefined) return <Hosted into={drillIn}>{panel(close)}</Hosted>;
+	if (panelIn !== undefined) return <Hosted into={panelIn}>{panel(close)}</Hosted>;
 	const origin = originOf(board, widgetId, above);
 	return (
 		<DrillModal key={widgetId} widgetId={widgetId} title={title} origin={origin} onClose={close}>
@@ -268,17 +264,6 @@ function originOf(board: Board, widgetId: string, above: Above | undefined) {
 				<MarksAbove answer={above.answer} above={above.above} onGo={above.go} />
 			),
 	};
-}
-
-/** The drill in a host's element (`drillIn`), flush in it; nothing while the element is not there. */
-function Hosted({ into, children }: { into: HTMLElement | null; children: ReactNode }) {
-	if (into === null) return null;
-	return createPortal(
-		<div className="dd-drill-hosted">
-			<InHostPanel.Provider value={true}>{children}</InHostPanel.Provider>
-		</div>,
-		into,
-	);
 }
 
 /** A drill's first step as its answer names it, kept by the step's own writing. */
@@ -471,6 +456,8 @@ export function DrillScope(props: {
 	drill: DashboardDrillProps;
 	/** How tiles sit, read and edited alike: one ruled sheet, or cards with room between. */
 	tiles: "sheet" | "cards";
+	/** Its side panels open in the host's own (`panelIn`), so none takes room beside the tiles. */
+	panelElsewhere: boolean;
 	children: ReactNode;
 }) {
 	const { mode } = useDashboardMotion();
@@ -498,7 +485,9 @@ export function DrillScope(props: {
 										data-dd-motion={mode}
 										data-editing={board.edit.draft !== undefined}
 										data-tiles={props.tiles}
-										data-panel={panel !== undefined || board.edit.unreadable}
+										data-panel={
+											(panel !== undefined && !props.panelElsewhere) || board.edit.unreadable
+										}
 										data-drill-open={panel === undefined && drilling}
 									>
 										{props.children}

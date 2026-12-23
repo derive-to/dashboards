@@ -156,6 +156,6 @@ export function overTime(
 		seriesOf: (item) => series.find((s) => s.key === item.key),
 		notDrawn: leftOut(right, { drawn, props, more: timed.unplaced }),
 		points: timed.data.x.buckets.length,
-		empty: timed.data.series.every((s) => nothingOverTime(s)),
+		empty: timed.data.series.every((s) => nothingOverTime(s, timed.data.x.grain)),
 	};
 }

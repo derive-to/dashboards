@@ -14,6 +14,7 @@ import { earlier } from "./publish";
 import { dashboardRow, documentOf, headDoc } from "./rows";
 
 const PAGE = 50;
+const LISTED = ["n", "author_id", "author_kind", "created_at", "based_on", "restored_from"];
 
 /** A tenant's dashboard row, or a refusal that names it. */
 async function existing(db: DashAdapter, tenant: Tenant, id: string) {
@@ -40,6 +41,8 @@ export async function versions(
 		throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${a.id}".`);
 	const rows = await db.findMany({
 		table: "dd_dashboard_version",
+		// A list says who and when: no document is read for it.
+		fields: LISTED,
 		where: [
 			{ field: "dashboard_id", value: row.id },
 			...(a.before === undefined ? [] : [{ field: "n", op: "lt" as const, value: a.before }]),

@@ -246,7 +246,7 @@ describe("publishing over a newer version", () => {
 		// It asks once more, in the button: a drop cannot be undone.
 		fireEvent.click(within(panel).getByRole("button", { name: "Drop this change" }));
 		expect(rebased).toEqual([]);
-		fireEvent.click(within(panel).getByRole("button", { name: /Drop it for good/u }));
+		fireEvent.click(within(panel).getByRole("button", { name: /Drop your change/u }));
 		await expect.poll(() => rebased.length).toBe(1);
 		await expect.poll(() => within(panel).queryByText("Drop this change")).toBeNull();
 		expect(within(panel).getByText(warning)).toBeTruthy();
@@ -259,7 +259,7 @@ describe("publishing over a newer version", () => {
 		const keep = within(panel).getByRole("button", { name: "Keep theirs" });
 		await expect.poll(() => keep.getAttribute("aria-disabled")).toBe("false");
 		fireEvent.click(keep);
-		fireEvent.click(within(panel).getByRole("button", { name: /Drop it for good/u }));
+		fireEvent.click(within(panel).getByRole("button", { name: /Drop your change/u }));
 		await expect
 			.poll(() => rebased.at(-1))
 			.toEqual({ dashboardId: "default:acme", expectedRevision: 2, head: 3, drop: ["c2"] });

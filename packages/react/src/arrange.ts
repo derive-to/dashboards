@@ -17,6 +17,7 @@ import type { DraftEditor } from "./draft";
 import { leastSize } from "./kinds/opens";
 import { boxesIn, type Landing, landed, landingOf } from "./landing";
 import { useStable } from "./stable";
+import { madeTab } from "./steps-context";
 
 /** The place being previewed, and while a pointer drags the tile there, where it started. */
 type Preview = Landing & { from?: LayoutItem | undefined };
@@ -59,6 +60,8 @@ function useMarkedTab(id: string | undefined) {
 type Arranging = {
 	edit: () => DraftEditor;
 	tab: () => Tab;
+	/** The tab with every edit made, those not drawn yet too. */
+	made: () => Tab;
 	grid: () => HTMLElement | null;
 	placedAt: (item: LayoutItem) => string;
 	/** The smallest a kind reads at. */
@@ -80,7 +83,9 @@ const onKey =
 			mode: event.shiftKey ? ("resize" as const) : mode,
 			least: leastOf(a, item.widget),
 		};
-		const wanted = nextStep(a.tab(), item, how, key);
+		// From where the tile is by now: a run of presses comes faster than the tile is drawn.
+		const now = a.made().layout.find((i) => i.widget === item.widget) ?? item;
+		const wanted = nextStep(a.made(), now, how, key);
 		// A screen reader hears where the tile is now, and its size, not only "saved".
 		// Read once the saved layout is drawn: right after the save, the tab is still the old one.
 		const said = async () => {
@@ -99,7 +104,7 @@ function handlers(
 	drag: { current: Drag | undefined },
 	show: (to?: Landing, from?: LayoutItem) => void,
 ) {
-	const send = (wanted: Landing) => commit(a.edit(), a.tab(), wanted, show);
+	const send = (wanted: Landing) => commit(a.edit(), a.made(), wanted, show);
 	const landing = (d: Drag, pointer: { clientX: number; clientY: number }) =>
 		landingOf(d, a.tab(), {
 			item: dragged(d, pointer),
@@ -197,6 +202,7 @@ export function useArrange(edit: DraftEditor, tab: Tab) {
 			{
 				edit: () => latest.current.edit,
 				tab: () => latest.current.tab,
+				made: () => madeTab(latest.current.edit, latest.current.tab),
 				grid: () => gridRef.current,
 				placedAt: (item) => messages.placedAt(item),
 				least: (kind) => leastSize(renderers, kind),

@@ -73,9 +73,10 @@ export type DashboardProps = {
 	/**
 	 * Options for the dashboard's filter bar, the built-in one's (`pinned`, `shortcuts`, `icons`,
 	 * ...): `filterBar={{ shortcuts: false }}` on a page with keys of its own. A bar of your own
-	 * (`components.FilterBar`) is handed them as props too.
+	 * (`components.FilterBar`) is handed them as props too. False for a host with filters and dates
+	 * of its own: no bar, and nothing in the edit bar's menu that edits one.
 	 */
-	filterBar?: FilterBarOptions;
+	filterBar?: FilterBarOptions | false;
 	/**
 	 * The dashboard's header. A component is drawn in the built-in one's place, and in the edit
 	 * bar's: it is handed the document, what edits it and the filter bar, and reads what editing
@@ -213,7 +214,13 @@ function Board(props: DashboardProps) {
 		<BoardShellContext.Provider value={board.shell}>
 			<ScopeContext.Provider value={scope}>
 				<BoardFactsContext.Provider value={facts}>
-					<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
+					<DrillScope
+						id={props.id}
+						board={board}
+						drill={props}
+						tiles={props.tiles ?? "sheet"}
+						panelElsewhere={props.panelIn !== undefined}
+					>
 						{/* Outside the busy board: a screen reader hears it while the board is busy. */}
 						<ShellStatus shell={board.shell} />
 						<div className="dd-board" ref={root} aria-busy={board.shell}>

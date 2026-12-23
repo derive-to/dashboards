@@ -235,9 +235,17 @@ export function tileOf(
 	return { widget, stored };
 }
 
+/** The frame's options that change what a tile asks for, not only how it looks. */
+export const ASKING_OPTIONS = [
+	"keepDateRange",
+	"keepFilters",
+	"calendarTimezone",
+	"compareQueries",
+] as const;
+
 /**
- * What a tile and its drill read from the document: the widget kind, its queries, whether it keeps
- * its own date range, and the dashboard's scope (its filters, range and lock) and controls.
+ * What a tile and its drill read from the document: the widget kind, its queries, its options that
+ * change what it asks for, and the dashboard's scope (its filters, range and lock) and controls.
  * Two documents that agree here compose the same tiles for the same picks, so a client can key
  * a tile's answer by this and skip asking again when only a title, a place or another widget
  * changed.
@@ -247,8 +255,7 @@ export function tileInputs(doc: Doc, widgetId: string) {
 	return {
 		kind: widget?.kind ?? null,
 		queries: widget?.queries ?? null,
-		keepDateRange: widget?.display?.keepDateRange === true,
-		keepFilters: widget?.display?.keepFilters === true,
+		options: ASKING_OPTIONS.map((option) => widget?.display?.[option] ?? false),
 		scope: doc.scope,
 		controls: doc.controls,
 	};

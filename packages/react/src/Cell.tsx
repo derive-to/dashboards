@@ -6,7 +6,7 @@ import { TileActions } from "./Editing";
 import { type EditingHere, TileEditingContext } from "./kinds/context";
 import { type EntryCalls, useEnteredCell } from "./kinds/entry";
 import { viewOf } from "./kinds/made";
-import { opensOf } from "./kinds/opens";
+import { kindName, opensOf } from "./kinds/opens";
 import { lazyPart } from "./lazy";
 import type { Mark } from "./marks";
 import { placeOf, useBringIntoView } from "./place";
@@ -87,10 +87,10 @@ const sameCell = (a: CellProps, b: CellProps) =>
 
 /** What a widget is called where it must have a name: its title, or its kind's where it has none. */
 function useNamed(widget: Widget) {
-	const { renderers } = useDashboards();
-	return widget.title === ""
-		? (viewOf(renderers[widget.kind])?.kind.label ?? widget.kind)
-		: widget.title;
+	const { renderers, messages } = useDashboards();
+	if (widget.title !== "") return widget.title;
+	const view = viewOf(renderers[widget.kind]);
+	return view === undefined ? widget.kind : kindName(view, messages);
 }
 
 /** A tile's own buttons while editing: Edit, Remove, and on a phone Move up and Move down. */

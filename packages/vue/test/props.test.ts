@@ -59,6 +59,7 @@ describe("how the props are declared", () => {
 			"deferTiles",
 			"drill",
 			"editable",
+			"filterBar",
 			"header",
 			"local",
 			"notes",

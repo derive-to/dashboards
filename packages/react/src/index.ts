@@ -82,6 +82,7 @@ export {
 	DashboardEditors,
 	type EditorActions,
 	type EditorState,
+	type Edits,
 	type Saving,
 	useDashboardEditor,
 } from "./editor";
@@ -199,7 +200,7 @@ export { type DashboardShell, useBoardShell } from "./shell";
 export { Tile } from "./Tile";
 export type { ColumnMenuProps } from "./table/ColumnMenu";
 export type { ColumnChange, ColumnDrag, ColumnEdit } from "./table/edit";
-export { ColumnMenu, MenuStep } from "./table/lazy";
+export { ColumnMenu, MenuStep, QueryColumn } from "./table/lazy";
 export { type Table, type TableColumn, useTable } from "./table/useTable";
 export type { TileAction } from "./tile-actions";
 export type { TileError } from "./tile-boundary";

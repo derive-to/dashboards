@@ -88,3 +88,6 @@ export function useTileSteps(a: {
 }
 
 export const TileStepsContext = createContext<TileSteps | undefined>(undefined);
+
+/** The draft with every edit made, saved yet or not: what a tile's own controls edit from. */
+export const MadeDocContext = createContext<Doc | undefined>(undefined);

@@ -275,21 +275,23 @@ export function createTileQueue(
 		return [...now.keys].filter(([, key]) => awaited(key) && !asked.has(key) && !claimed.has(key));
 	};
 
+	type Missing = ReturnType<typeof missingOf>;
+
 	/** The next stream's tiles, where another may start beside those on their way. */
-	const nextOf = (now: Demand, priority: TilePriority) => {
+	const nextOf = (missing: Missing, priority: TilePriority) => {
 		// A second stream only beside one that answers: the looked-at tiles go first of the missing
 		// ones (`nextFlight`), so tiles that come on screen never wait for a stream off it.
 		const [first] = flights;
 		if (first !== undefined && (flights.length > 1 || !first.answered)) return;
-		return nextFlight(missingOf(now), priority, MAX_TILES_PER_REQUEST);
+		return nextFlight(missing, priority, MAX_TILES_PER_REQUEST);
 	};
 
 	/** The next stream's tiles of a board that defers those below the screen. */
-	const nextDeferred = (now: Demand, priority: TilePriority) => {
+	const nextDeferred = (now: Demand, missing: Missing, priority: TilePriority) => {
 		if (flights.length >= LOOKED_STREAMS) return;
 		const view = viewOf(now);
 		const most = opened === view ? MAX_TILES_PER_REQUEST : FIRST_BATCH;
-		const next = nextFlight(missingOf(now), priority, most);
+		const next = nextFlight(missing, priority, most);
 		// Nothing is read ahead while a drill is open: its request needs the server's connections.
 		// A stream already reading ahead finishes: stopping it would not stop its scans.
 		if (!next.looked && (priority.linkedWidget !== undefined || flights.length > 0)) return;
@@ -299,9 +301,12 @@ export function createTileQueue(
 
 	function pump() {
 		if (demand === undefined) return;
+		// Asked on every scroll: with nothing to ask for, no tile is measured.
+		const missing = missingOf(demand);
+		if (missing.length === 0) return;
 		const priority = demand.priority();
 		const next =
-			priority.defer === true ? nextDeferred(demand, priority) : nextOf(demand, priority);
+			priority.defer === true ? nextDeferred(demand, missing, priority) : nextOf(missing, priority);
 		if (next === undefined || next.entries.length === 0) return;
 		const { entries } = next;
 		const flight = {

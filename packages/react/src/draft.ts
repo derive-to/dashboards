@@ -14,7 +14,6 @@ import type { Messages } from "./messages";
 import {
 	added,
 	type Batch,
-	changed,
 	madeWith,
 	markedSent,
 	type Outbox,
@@ -22,7 +21,7 @@ import {
 	stillMeant,
 	without,
 } from "./outbox";
-import { keptEdits } from "./outbox-store";
+import { type Kept, keptEdits, type Redo } from "./outbox-store";
 import { uncertainWrite } from "./write-retry";
 
 /** What to tell the editor when a draft request is refused: the common cases in their words. */
@@ -184,13 +183,15 @@ function useSending(
 	dashboardId: string,
 	draft: Latest<DraftResponse | undefined>,
 	requests: ReturnType<typeof useRun>,
+	kept: Kept,
 ) {
-	const { client, viewerKey } = useDashboards();
+	const { client } = useDashboards();
 	const outbox = useLatest<Outbox>([]);
 	const asking = useLatest<Asking>();
-	const kept = useMemo(() => keptEdits(viewerKey, dashboardId), [viewerKey, dashboardId]);
 	const confirmed = useRef(new Map<string, () => void>());
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	/** The edits whose turn to be sent is asked for: asked again, the answer is the same one. */
+	const sending = useRef(new Map<string, Promise<boolean>>());
 	const hold = (next: Outbox) => {
 		outbox.set(next);
 		const now = draft.current();
@@ -222,8 +223,10 @@ function useSending(
 		confirmed.current.get(id)?.();
 		confirmed.current.delete(id);
 	};
-	const deliver = (id: string) =>
-		requests.run(async () => {
+	const deliver = (id: string): Promise<boolean> => {
+		const already = sending.current.get(id);
+		if (already !== undefined) return already;
+		const turn = requests.run(async () => {
 			const batch = outbox.current().find((b) => b.id === id);
 			if (batch === undefined) return;
 			hold(markedSent(outbox.current(), id));
@@ -242,6 +245,11 @@ function useSending(
 				settle(id);
 			}, waits);
 		});
+		sending.current.set(id, turn);
+		return turn.finally(() => {
+			sending.current.delete(id);
+		});
+	};
 	const drop = (id: string) => {
 		hold(without(outbox.current(), id));
 		confirmed.current.delete(id);
@@ -249,8 +257,14 @@ function useSending(
 	/** Sends every edit that waits; resolves to whether the server has them all. */
 	const flush = async (): Promise<boolean> => {
 		clearTimeout(timer.current);
-		const sent = outbox.current().filter((batch) => batch.sent !== true);
-		const answers = await Promise.all(sent.map((batch) => deliver(batch.id)));
+		// One on its way is waited for; one the server refused waits for the person's answer.
+		const answers = await Promise.all(
+			outbox
+				.current()
+				.map(({ id, sent }) =>
+					sent === true ? (sending.current.get(id) ?? Promise.resolve(false)) : deliver(id),
+				),
+		);
 		return answers.every(Boolean);
 	};
 	const make = (bodies: readonly CommandBody[], step?: string): Batch => ({
@@ -275,21 +289,8 @@ function useSending(
 			clearTimeout(timer.current);
 			timer.current = setTimeout(() => void flush(), TYPING_PAUSE_MS);
 		},
-		/** Saves what a change of the whole document makes of it. A run of typing is sent once it pauses. */
-		change: (
-			doc: Doc,
-			to: (doc: Doc) => Doc,
-			{ step, made }: { step?: string | undefined; made: () => void },
-		): Promise<boolean> => {
-			const { before, commands } = changed(doc, outbox.current(), to, step);
-			if (commands.length === 0 && before === outbox.current()) return Promise.resolve(true);
-			hold(commands.length === 0 ? before : [...before, make(commands, step)]);
-			made();
-			if (step === undefined) return flush();
-			clearTimeout(timer.current);
-			timer.current = setTimeout(() => void flush(), TYPING_PAUSE_MS);
-			return Promise.resolve(true);
-		},
+		/** A document with every edit that waits for the server. */
+		made: (doc: Doc): Doc => madeWith(doc, outbox.current()),
 		retry: async () => {
 			const { ok } = await requests.retry();
 			// What was typed while it waited goes after it.
@@ -303,13 +304,14 @@ function useSending(
 			requests.forgo();
 			void flush();
 		},
-		/** Takes in the edits an earlier page left for this draft, and sends them. */
-		resume: () => {
+		/** Takes in the edits an earlier page left for this draft, and sends them; whether there were any. */
+		resume: (): boolean => {
 			const now = draft.current();
 			const left = now === undefined ? [] : kept.take(now.generation);
-			if (left.length === 0) return;
+			if (left.length === 0) return false;
 			hold([...left.map(({ sent: _sent, ...batch }) => batch), ...outbox.current()]);
 			void flush();
+			return true;
 		},
 		/** The draft is closed: nothing waits for it any more. */
 		clear: () => {
@@ -346,26 +348,46 @@ function useSteps(
 		sending: ReturnType<typeof useSending>;
 		/** Whether a write waits to be sent again. */
 		holds: () => boolean;
+		kept: Kept;
 	},
 ) {
 	const { client } = useDashboards();
-	const redo = useLatest<(readonly CommandBody[])[]>([]);
+	const redo = useLatest<Redo>([]);
+	/** The steps being taken back: Redo waits for them, so a press right after Undo counts. */
+	const undoing = useLatest(0);
+	const undone = useRef<Promise<unknown>>(Promise.resolve());
+	/** A new edit ends what could be redone, a step still being taken back too. */
+	const line = useRef(0);
+	/** Redo is of the draft as it is: kept with its revision, it is there after a reload too. */
+	const keep = () => {
+		const now = draft.current();
+		if (now !== undefined) work.kept.putRedo(now, redo.current());
+	};
 	// The last step taken, so the bar can say what it was: "Undid: …" or "Redid: …".
 	const [last, setLast] = useState<{ undone: readonly CommandBody[]; redone?: true }>();
 	return {
-		canRedo: draft.value !== undefined && redo.value.length > 0,
+		canRedo: draft.value !== undefined && (redo.value.length > 0 || undoing.value > 0),
 		lastStep:
 			draft.value === undefined || last === undefined
 				? undefined
 				: { commands: last.undone, redone: last.redone === true },
 		forget: () => {
+			line.current += 1;
 			redo.set([]);
+			keep();
 			setLast(undefined);
+		},
+		/** Takes in what an earlier page could redo on this draft. */
+		resume: () => {
+			const now = draft.current();
+			if (now !== undefined) redo.set(work.kept.takeRedo(now));
 		},
 		undo: (count = 1) => {
 			// What was just typed is the last step, so it is there before it is taken back.
 			void work.sending.flush();
-			return work.run(async () => {
+			const from = line.current;
+			undoing.set(undoing.current() + 1);
+			const step = work.run(async () => {
 				const now = draft.current();
 				if (now === undefined || now.steps === 0) return;
 				const back = await client.undoDraft({
@@ -373,17 +395,24 @@ function useSteps(
 					...(count === 1 ? {} : { count }),
 				});
 				draft.set(back.draft);
-				redo.set([...redo.current(), back.undone]);
+				if (line.current === from) redo.set([...redo.current(), back.undone]);
+				keep();
 				setLast({ undone: back.undone });
 			});
+			undone.current = step.finally(() => {
+				undoing.set(undoing.current() - 1);
+			});
+			return step;
 		},
 		redo: async () => {
+			await undone.current;
 			const next = redo.current().at(-1);
 			if (next === undefined) return true;
 			// Taken at once, so pressing it twice brings back two steps, not one twice.
 			redo.set(redo.current().slice(0, -1));
 			const ok = await work.sending.apply(next, () => {
 				setLast({ undone: next, redone: true });
+				keep();
 			});
 			if (!ok && !work.holds()) redo.set([...redo.current(), next]);
 			return ok;
@@ -470,7 +499,8 @@ function useBackOnline(retry: () => void) {
  * both changed the same thing (`asking`).
  */
 export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) => void) {
-	const { client } = useDashboards();
+	const { client, viewerKey } = useDashboards();
+	const kept = useMemo(() => keptEdits(viewerKey, dashboardId), [viewerKey, dashboardId]);
 	const draft = useLatest<DraftResponse | undefined>(NO_DRAFT);
 	const requests = useRun();
 	const caughtUp = useCaughtUp(dashboardId, replace);
@@ -482,8 +512,8 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 		draft.set(next);
 		steps.forget();
 	}
-	const sending = useSending(dashboardId, draft, requests);
-	const steps = useSteps(dashboardId, draft, { run, sending, holds: requests.holds });
+	const sending = useSending(dashboardId, draft, requests, kept);
+	const steps = useSteps(dashboardId, draft, { run, sending, holds: requests.holds, kept });
 	// What this editor published last: taking its last step back opens a draft without it.
 	const published = useLatest<number>();
 	const undoPublished = (version: number, count = 1) =>
@@ -500,7 +530,8 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 		const next = run(async () => {
 			draft.set(await client.startDraft(dashboardId));
 			published.set(undefined);
-			sending.resume();
+			// An edit sent now is a new one, after which there is nothing to redo.
+			if (!sending.resume()) steps.resume();
 		}).finally(() => {
 			opening.set(null);
 		});
@@ -570,16 +601,10 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 		},
 		error: status.error,
 		apply,
-		/**
-		 * Opens the draft where there is none, and saves what `to` makes of it as the edits between.
-		 * `step` names a run of typing, drawn at once and one step to undo (`type`).
-		 */
-		change: async (to: (doc: Doc) => Doc, how: { step?: string } = {}): Promise<boolean> => {
-			// With the draft open nothing is waited for, so a field typed in keeps its caret.
-			if (draft.current() === undefined && !(await start())) return false;
+		/** The document with every edit made by now, before it is drawn. */
+		read: () => {
 			const now = draft.current();
-			if (now === undefined) return false;
-			return sending.change(now.doc, to, { step: how.step, made: steps.forget });
+			return now === undefined ? undefined : sending.made(now.doc);
 		},
 		/** Edits of a run of typing: drawn at once, sent when it pauses, and one step to undo. */
 		type: (bodies: readonly CommandBody[], step: string) => {

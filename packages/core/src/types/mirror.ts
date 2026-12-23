@@ -38,6 +38,13 @@ export type Mirror = {
 	/** Locks the copy for the rest of the transaction, before the library locks anything of its own. */
 	lock(tx: DashAdapter, ref: MirrorRef): Promise<void>;
 	/**
+	 * The saves made before the library had the dashboard, oldest first: they are its first
+	 * versions, before what `changes` says. Asked once, with nothing locked and in no
+	 * transaction, so they may be read from somewhere slow. Without it a dashboard's history
+	 * starts with `changes`.
+	 */
+	earlier?(db: DashAdapter, ref: MirrorRef): Promise<readonly MirrorChange[]>;
+	/**
 	 * The saves made on the copy since it was last in step, oldest first, each worked out on
 	 * `current`, the library's document (none for a dashboard it does not have yet); or "deleted".
 	 */

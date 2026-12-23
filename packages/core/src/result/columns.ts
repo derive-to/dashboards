@@ -269,9 +269,11 @@ function shownMember(
 }
 
 /** The values a string dimension declares, for a chart to colour by; none for a lookup or a free field. */
-function declaredValues(def: DimensionDef | undefined): { values?: readonly string[] } {
-	const values = def?.kind === "string" ? def.values : undefined;
-	return values === undefined || values === "lookup" ? {} : { values };
+function declaredValues(
+	def: DimensionDef | undefined,
+): Pick<ResultColumn, "values" | "everyValue"> {
+	if (def?.kind !== "string" || def.values === undefined || def.values === "lookup") return {};
+	return { values: def.values, ...(def.everyValue === true ? { everyValue: true } : {}) };
 }
 
 /**

@@ -34,7 +34,7 @@ function savingOf(edit: DraftEditor): Saving {
 
 /** Where a widget is edited: on a page in the dashboard's place, or in its own tile. */
 function useOpen(board: Board, inView: string | undefined) {
-	const { renderers, context } = useDashboards();
+	const { renderers, context, messages } = useDashboards();
 	const { edit, panels, shown } = board;
 	const entry = useEntry(edit);
 	const [building, setBuilding] = useState<Opened>();
@@ -45,7 +45,7 @@ function useOpen(board: Board, inView: string | undefined) {
 		if (view === undefined || shown?.tab === undefined) return;
 		const { tab, doc } = shown;
 		const id = `w${crypto.randomUUID().slice(0, 8)}`;
-		const { widget, size } = startOf(view, { scope: doc.scope, tab: tab.id, context });
+		const { widget, size } = startOf(view, { scope: doc.scope, tab: tab.id, context, messages });
 		void edit.apply(addCommands({ tab, id, widget, size, below, w }));
 		setFresh(id);
 		entry.calls.enter(id);
@@ -142,20 +142,34 @@ export function useEditing(board: Board, props: DashboardProps) {
 		if (editing) run();
 		else {
 			setWanted(() => run);
-			void edit.start();
+			// No draft to open it in: it is not opened later, when another edit makes one.
+			const open = async () => {
+				if (!(await edit.start())) setWanted(undefined);
+			};
+			void open();
 		}
 	};
 	const now: EditorActions = {
 		start: edit.start,
-		apply: (commands: readonly CommandBody[]) => edit.apply(commands),
-		change: edit.change,
+		apply: async (edits, { step } = {}) => {
+			// With the draft open nothing is waited for, so a field typed in keeps its caret.
+			const doc = edit.read() ?? ((await edit.start()) ? edit.read() : undefined);
+			if (doc === undefined) return false;
+			const commands = typeof edits === "function" ? edits(doc) : edits;
+			if (commands.length === 0) return true;
+			if (step === undefined) return edit.apply(commands);
+			edit.type(commands, step);
+			return true;
+		},
+		read: () => edit.read() ?? board.shown?.doc,
 		undo: () => edit.undo(),
 		redo: edit.redo,
 		discard: edit.discard,
 		review: panels.openReview,
 		publish: async () => {
-			const published = editing && (await board.review.publishAsIs());
-			if (editing && !published) panels.openReview();
+			if (edit.read() === undefined) return false;
+			const published = await board.review.publishAsIs();
+			if (!published) panels.openReview();
 			return published;
 		},
 		history: panels.toggleHistory,

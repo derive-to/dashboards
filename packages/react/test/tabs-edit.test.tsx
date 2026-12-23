@@ -1,5 +1,5 @@
 import { type CommandBody, type Doc, TITLE_MOST } from "@derive-to/dashboards-core";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, type DashboardsClient, DashboardsProvider } from "../src/index";
 import { TabStrip } from "../src/TabStrip";
@@ -425,5 +425,43 @@ describe("the tab strip on a phone", () => {
 		const hiding = media("(hover: hover) and (min-width: 721px)").join("");
 		expect(hiding).toContain(".dd-tab-menu");
 		expect(theme).not.toMatch(/\.dd-tab-menu[^{]*\{[^}]*(display: none|visibility: hidden)/u);
+	});
+});
+
+describe("a tab dragged along the strip", () => {
+	/** The tabs drawn 100 wide, one after another: a test page lays nothing out. */
+	const layOut = () => {
+		for (const [i, each] of screen.getAllByRole("tab").entries())
+			each.getBoundingClientRect = () => new DOMRect(i * 100, 0, 100, 30);
+	};
+	const pointer = (type: string, x: number) =>
+		new MouseEvent(type, { bubbles: true, button: 0, clientX: x });
+
+	it("moves to where it is let go, in one step, and shows where that is on the way", async () => {
+		const { applied } = await editing();
+		layOut();
+		fireEvent(tab("Notes"), pointer("pointerdown", 250));
+		fireEvent(tab("Notes"), pointer("pointermove", 20));
+		expect(tab("Overview").parentElement?.dataset["drop"]).toBe("before");
+		fireEvent(tab("Notes"), pointer("pointerup", 20));
+		await waitFor(() => {
+			expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+				"Notes",
+				"Overview",
+				"Offers",
+			]);
+		});
+		expect(applied).toMatchObject([[{ type: "tab.move", id: "notes", to: 0 }]]);
+	});
+
+	it("is only picked by a press that hardly moves", async () => {
+		const { applied } = await editing();
+		layOut();
+		fireEvent(tab("Notes"), pointer("pointerdown", 250));
+		fireEvent(tab("Notes"), pointer("pointermove", 252));
+		fireEvent(tab("Notes"), pointer("pointerup", 252));
+		fireEvent.click(tab("Notes"));
+		expect(selected()).toEqual(["Notes"]);
+		expect(applied).toEqual([]);
 	});
 });

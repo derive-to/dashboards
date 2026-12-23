@@ -1,6 +1,6 @@
 import {
+	ASKING_OPTIONS,
 	type Command,
-	type CommandBody,
 	clashesOf,
 	commandsBetween,
 	type Doc,
@@ -24,15 +24,6 @@ export type Batch = {
 };
 export type Outbox = readonly Batch[];
 
-type Typed = Extract<Command, { type: "widget.update" }>;
-
-/** The one edit of a batch that can take the next one in: a widget's own. */
-function typedIn(batch: Batch | undefined): Typed | undefined {
-	const [only, more] = batch?.commands ?? [];
-	if (only?.type !== "widget.update" || more !== undefined) return undefined;
-	return only;
-}
-
 /** Two edits of one record, the later over the earlier. */
 function over(before: RecordEdit = {}, after: RecordEdit = {}): RecordEdit {
 	const gone = new Set(after.remove);
@@ -53,14 +44,45 @@ function bothOptions(before: RecordEdit | undefined, after: RecordEdit | undefin
 	return { options: { ...(place === undefined ? {} : { in: place }), ...over(before, after) } };
 }
 
+type Edit<Type extends Command["type"]> = Extract<Command, { type: Type }>;
+
+/** Two edits of one app's data on the document. */
+function bothExt(a: Edit<"ext.set">, b: Edit<"ext.set">): Command | undefined {
+	const { in: place } = b.edit;
+	if (a.app !== b.app || a.edit.in !== place) return undefined;
+	const edit = { ...(place === undefined ? {} : { in: place }), ...over(a.edit, b.edit) };
+	return { ...b, edit, commandId: a.commandId };
+}
+
+/** Two edits of one widget. Two maps in it (one column's setting, and another's) are two edits. */
+function bothWidget(a: Edit<"widget.update">, b: Edit<"widget.update">): Command | undefined {
+	if (a.id !== b.id || a.options?.in !== b.options?.in) return undefined;
+	return { ...a, ...b, ...bothOptions(a.options, b.options), commandId: a.commandId };
+}
+
+/** Two edits of one thing as one, the later over the earlier; none where they are of two things. */
+function overlaid(a: Command | undefined, b: Command): Command | undefined {
+	if (a?.type === "meta.set" && b.type === "meta.set")
+		return { ...a, ...b, commandId: a.commandId };
+	if (a?.type === "ext.set" && b.type === "ext.set") return bothExt(a, b);
+	if (a?.type === "widget.update" && b.type === "widget.update") return bothWidget(a, b);
+	return undefined;
+}
+
+/** The most edits one request may carry. */
+const BATCH_MOST = 100;
+
+/** Two batches of one run as one: what the run did last is done over where it is done again, else added to. */
 function joined(before: Batch, after: Batch): Batch | undefined {
-	const [a, b] = [typedIn(before), typedIn(after)];
-	const alike = before.sent !== true && before.step !== undefined && before.step === after.step;
-	if (!alike || a === undefined || b === undefined || a.id !== b.id) return undefined;
-	// Two maps in one widget (one column's setting, and another's) are two edits.
-	if (a.options?.in !== b.options?.in) return undefined;
-	const options = bothOptions(a.options, b.options);
-	return { ...before, commands: [{ ...a, ...b, ...options, commandId: a.commandId }] };
+	if (before.sent === true || before.step === undefined || before.step !== after.step)
+		return undefined;
+	const from = before.commands.length - after.commands.length;
+	const again = after.commands.flatMap((c, i) => overlaid(before.commands[from + i], c) ?? []);
+	const commands =
+		again.length === after.commands.length
+			? [...before.commands.slice(0, from), ...again]
+			: [...before.commands, ...after.commands];
+	return commands.length > BATCH_MOST ? undefined : { ...before, commands };
 }
 
 /** The outbox with a batch added: into the one before it where both are one run of typing. */
@@ -75,10 +97,8 @@ export const markedSent = (held: Outbox, id: string): Outbox =>
 
 export const without = (held: Outbox, id: string): Outbox => held.filter((b) => b.id !== id);
 
-/** The frame's options that change what a tile asks for. */
-const ASKS = ["keepDateRange", "keepFilters"];
 const asks = ({ set = {}, remove = [] }: RecordEdit = {}) =>
-	ASKS.some((key) => key in set || remove.includes(key));
+	ASKING_OPTIONS.some((key) => key in set || remove.includes(key));
 
 /**
  * Whether an edit can be drawn before the server has it: it changes how something looks or is
@@ -112,25 +132,6 @@ export const madeWith = (doc: Doc, held: Outbox): Doc =>
 		doc,
 		held.flatMap((batch) => batch.commands),
 	);
-
-/**
- * What `to` makes of the document, as the edits between. In a run of typing (`step`) they take the
- * place of the run's edits so far, so however long the run is, it is sent as what it came to.
- */
-export function changed(
-	doc: Doc,
-	held: Outbox,
-	to: (doc: Doc) => Doc,
-	step: string | undefined,
-): { before: Outbox; commands: CommandBody[] } {
-	const last = held.at(-1);
-	const inRun = step !== undefined && last?.step === step && last.sent !== true;
-	const before = inRun ? held.slice(0, -1) : held;
-	return {
-		before,
-		commands: commandsBetween(madeWith(doc, before), to(madeWith(doc, held))),
-	};
-}
 
 /**
  * Whether edits made on `was` still say what their maker meant on the draft as it is now: they

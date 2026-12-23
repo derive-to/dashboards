@@ -1,4 +1,5 @@
 import { canonical } from "../value/canonical";
+import { extBeside } from "./ext";
 import type { Doc, LayoutItem, TabId, Widget, WidgetId } from "./types";
 
 /** Where a widget sits: its tab and its place on it. */
@@ -192,8 +193,10 @@ function scopeChanges(before: Doc, after: Doc): Change[] {
 	return parts.length === 0 ? [] : [{ kind: "scope", parts }];
 }
 
-function extChanges(before: Doc, after: Doc): Change[] {
-	const [was, is] = [before.ext ?? {}, after.ext ?? {}];
+/** What an app keeps, but for what it keeps about a widget whose own change says it. */
+function extChanges(before: Doc, after: Doc, widgets: readonly Change[]): Change[] {
+	const said = widgets.flatMap((change) => changedWidget(change) ?? []);
+	const [was, is] = [extBeside(before, said), extBeside(after, said)];
 	const apps = [...new Set([...Object.keys(was), ...Object.keys(is)])];
 	return apps.filter((app) => !same(was[app], is[app])).map((app) => ({ kind: "ext", app }));
 }
@@ -204,14 +207,15 @@ function extChanges(before: Doc, after: Doc): Change[] {
  * filter controls, scope, lock, an app's data). Pure; the order is stable, as listed here.
  */
 export function diffDocs(before: Doc, after: Doc): Change[] {
+	const widgets = widgetChanges(before, after);
 	return [
 		...metaChange(before, after),
 		...tabChanges(before, after),
-		...widgetChanges(before, after),
+		...widgets,
 		...controlChanges(before, after),
 		...(same(before.scope.lock ?? [], after.scope.lock ?? []) ? [] : [{ kind: "lock" as const }]),
 		...scopeChanges(before, after),
-		...extChanges(before, after),
+		...extChanges(before, after, widgets),
 	];
 }
 

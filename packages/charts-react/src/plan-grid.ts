@@ -167,38 +167,38 @@ function byRows(drawn: Drawn, from: From): Grid {
 	const texts = keyed.map(({ i }) =>
 		series.map((s) => pointText(from.answer, drawn, { point: i, series: s }, from.format)),
 	);
-	return { data: weekGrid({ rows, columns, values, texts }, from), cells };
+	return { data: filledGrid({ rows, columns, values, texts }, from), cells };
 }
 
-/** The hours of a day by the days of a week: every pair is a place, whether or not it has a row. */
-const HOURS = 24;
-const WEEKDAYS = 7;
-
 /**
- * A grid of the hours of a day by the days of a week, with a row and a column for each: an hour
- * with no value on any day keeps its place, so the grid reads as a week. A pair with no row of
- * the answer has no value, mark or drill. Any other grid is as it was.
+ * A grid with a place for every value of a field that keeps them all (`everyValue`), in the
+ * order it declares them, so the hours of a day read as a day. A pair with no row of the answer
+ * has no value, mark or drill. Any other field has the values the answer has.
  */
-function weekGrid(data: GridData<Value>, from: From): GridData<Value> {
-	const [down, across] = keysOf(from.answer).map(({ column }) => column.values ?? []);
-	if (down === undefined || across === undefined) return data;
-	const sizes = new Set([down.length, across.length]);
-	if (!sizes.has(HOURS) || !sizes.has(WEEKDAYS)) return data;
-	const rows = declaredItems(data.rows, down);
-	const columns = declaredItems(data.columns, across);
-	if (rows === undefined || columns === undefined) return data;
+function filledGrid(data: GridData<Value>, from: From): GridData<Value> {
+	const [down, across] = keysOf(from.answer).map(({ column }) => column);
+	const rows = everyItem(data.rows, down);
+	const columns = everyItem(data.columns, across);
+	if (rows === undefined && columns === undefined) return data;
+	const [downAll, acrossAll] = [rows ?? placed(data.rows), columns ?? placed(data.columns)];
 	const align = <T>(cells: readonly (readonly T[])[], none: T) =>
-		rows.map((row) => columns.map((column) => cells[row.at]?.[column.at] ?? none));
+		downAll.map((row) => acrossAll.map((column) => cells[row.at]?.[column.at] ?? none));
 	return {
-		rows: rows.map(({ item }) => item),
-		columns: columns.map(({ item }) => item),
+		rows: downAll.map(({ item }) => item),
+		columns: acrossAll.map(({ item }) => item),
 		values: align(data.values, null),
 		texts: align(data.texts ?? [], ""),
 	};
 }
 
-/** Each value a field declares, with its place among the items drawn; none where one drawn is not declared. */
-function declaredItems(items: GridData<Value>["rows"], declared: readonly string[]) {
+type Items = GridData<Value>["rows"];
+
+const placed = (items: Items) => items.map((item, at) => ({ at, item }));
+
+/** Each value of a field that keeps them all, with its place among the items drawn; none where one drawn is not declared. */
+function everyItem(items: Items, column: ResultColumn | undefined) {
+	if (column?.everyValue !== true) return;
+	const declared = column.values ?? [];
 	const places = new Map(items.map((item, at) => [item.label, at]));
 	const known = new Set(declared);
 	if (items.some((item) => !known.has(item.label))) return;

@@ -88,6 +88,7 @@ export const dashOptionsSchema = strict({
 		moved: fn<Opt<"mirror">["moved"]>("`mirror.moved`"),
 		waiting: fn<Opt<"mirror">["waiting"]>("`mirror.waiting`"),
 		lock: fn<Opt<"mirror">["lock"]>("`mirror.lock`"),
+		earlier: fn<NonNullable<Opt<"mirror">["earlier"]>>("`mirror.earlier`").exactOptional(),
 		changes: fn<Opt<"mirror">["changes"]>("`mirror.changes`"),
 		saved: fn<Opt<"mirror">["saved"]>("`mirror.saved`"),
 		deleted: fn<Opt<"mirror">["deleted"]>("`mirror.deleted`"),

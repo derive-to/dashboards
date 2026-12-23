@@ -2,6 +2,7 @@ import type { Calendar, ResolvedRange } from "../query/types";
 import { labelStart, nextBucketStart } from "../time/bucket";
 import { formatTextTime, type Micros, parseTextTime } from "../time/instant";
 import type { Span } from "../time/range";
+import { type Moment, momentMicros } from "../time/temporal";
 import type { ResultColumn, ResultRows, TimeAxis, TimeBucket } from "./types";
 
 /** A resolved range as instants; none when it is absent or does not read. */
@@ -29,19 +30,21 @@ function readTo(bucket: Span, range: Span | undefined, now: Micros): Span | unde
 }
 
 /**
- * The part of one bucket a range reads, marked as `timeAxis` marks it: "Nov 9 to Nov 11" and
- * running for the week of Nov 9 read through Nov 11. Its own instants when no range reads.
+ * The part of one bucket an answer reads, marked as `timeAxis` marks it: "Nov 9 to Nov 11" and
+ * running for the week of Nov 9 read through Nov 11, or for one `now` is in. Its own instants
+ * when it is read whole.
  */
 export function bucketWithin(
 	bucket: ResolvedRange,
 	range: ResolvedRange | undefined,
+	now: Moment,
 ): ResolvedRange & Pick<TimeBucket, "partial"> {
 	const own = spanOf(bucket);
-	const span = spanOf(range);
-	if (range === undefined || own === undefined || span === undefined) return bucket;
+	const span = own === undefined ? undefined : readTo(own, spanOf(range), momentMicros(now));
+	if (own === undefined || span === undefined) return bucket;
 	return {
-		from: span.from > own.from ? range.from : bucket.from,
-		to: span.to < own.to ? range.to : bucket.to,
+		from: span.from > own.from ? formatTextTime(span.from) : bucket.from,
+		to: span.to < own.to ? formatTextTime(span.to) : bucket.to,
 		...partialOf(own, span),
 	};
 }

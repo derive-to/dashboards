@@ -87,7 +87,8 @@ export function useEntry(edit: DraftEditor): { active: string | undefined; calls
 	});
 	const retitle = useStable((id: string, title: string) => {
 		if (edit.draft?.doc.widgets[id]?.title === title) return;
-		edit.type([{ type: "widget.update", id, title }], `title:${run.current}`);
+		const step = `title:${run.current}`;
+		edit.type([{ type: "widget.update", id, title, step }], step);
 	});
 	const calls = useMemo(() => ({ enter, leave, update, retitle }), [enter, leave, update, retitle]);
 	return { active: open ? entered : undefined, calls };
@@ -112,16 +113,16 @@ export function useEnteredCell(a: {
 	calls: EntryCalls;
 }) {
 	const { cell, active, calls, id } = a;
-	const inside = useRef(false);
+	// By event, not one flag: a menu that opens on a press moves focus before the press is over.
+	const inside = useRef(new WeakSet<Event>());
 	useEffect(() => {
 		if (!active) return;
 		const body = cell.current?.querySelector(".dd-tile-body");
 		// The tile may have put focus where it wants it already.
 		if (body?.contains(document.activeElement) === false)
 			body.querySelector<HTMLElement>(FIELDS)?.focus();
-		const elsewhere = () => {
-			if (!inside.current) calls.leave();
-			inside.current = false;
+		const elsewhere = (event: Event) => {
+			if (!inside.current.has(event)) calls.leave();
 		};
 		const events = ["pointerdown", "focusin"] as const;
 		for (const name of events) document.addEventListener(name, elsewhere);
@@ -129,8 +130,8 @@ export function useEnteredCell(a: {
 			for (const name of events) document.removeEventListener(name, elsewhere);
 		};
 	}, [active, calls, cell]);
-	const mark = () => {
-		inside.current = true;
+	const mark = (event: { nativeEvent: Event }) => {
+		inside.current.add(event.nativeEvent);
 	};
 	if (!active && !a.inPlace) return {};
 	return {

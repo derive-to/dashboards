@@ -267,17 +267,12 @@ const kindOf = ({ kind, doc, widgetId }: EditPageProps) =>
 	kind ?? (widgetId === undefined ? undefined : doc.widgets[widgetId]?.kind);
 
 /**
- * Whether a widget is built like the library's charts, which may become another: a saved one that
- * reads one query named "main", or none the kit knows, where the host brings the page. A new one
- * begins as its kind starts one, whatever it asks.
+ * Whether a saved widget is changed where widgets are built. A host's own page builds any kind that
+ * says so; the library's knows the ones that read one query named "main", as its charts do. A new
+ * one begins as its kind starts one, whatever it asks.
  */
-const isChart = (view: KindView, { widgetId, builder = {} }: EditPageProps) => {
-	const queries = Object.keys(view.kind.queries);
-	return (
-		widgetId !== undefined &&
-		(queries.join() === "main" || (queries.length === 0 && "page" in builder))
-	);
-};
+const isBuilt = (view: KindView, { widgetId, builder = {} }: EditPageProps) =>
+	widgetId !== undefined && ("page" in builder || Object.keys(view.kind.queries).join() === "main");
 
 /** A widget's page, in the dashboard's place: its kind's own, or the builder. */
 export function EditPage(props: EditPageProps) {
@@ -286,7 +281,7 @@ export function EditPage(props: EditPageProps) {
 	const view = kind === undefined ? undefined : viewOf(renderers[kind]);
 	const opens = opensOf(renderers, kind);
 	if (view === undefined || opens === "nothing") return <BuildPage {...props} />;
-	if (opens === "builder" && isChart(view, props)) return <BuildPage {...props} />;
+	if (opens === "builder" && isBuilt(view, props)) return <BuildPage {...props} />;
 	return <KindEditPage {...props} view={view} opens={opens} />;
 }
 

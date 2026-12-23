@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { useDashboards } from "../context";
 import { type StripProps, type TabSteps, useTabSteps } from "./actions";
 import { moveTab, nameProblem, removeTab } from "./commands";
+import { useTabDrag } from "./drag";
 import { useFocusTab } from "./focus";
 import { onTabKey } from "./keys";
 import { NameField } from "./NameField";
@@ -26,6 +27,10 @@ type TabPlace = {
 	renaming: boolean;
 	setRenaming: (id: string | undefined) => void;
 	cancel: () => void;
+	/** Beside it, the side a dragged tab would land on. */
+	drop: "before" | "after" | undefined;
+	dragging: boolean;
+	drag: ReturnType<ReturnType<typeof useTabDrag>["handlers"]>;
 };
 
 /**
@@ -41,7 +46,12 @@ function EditTab(props: { tab: Tab; strip: StripProps; steps: TabSteps; place: T
 		place.setRenaming(tab.id);
 	};
 	return (
-		<div className="dd-tab" role="presentation">
+		<div
+			className="dd-tab"
+			role="presentation"
+			data-dragging={place.dragging || undefined}
+			data-drop={place.drop}
+		>
 			{place.renaming ? (
 				<NameField
 					title={tab.title}
@@ -57,6 +67,7 @@ function EditTab(props: { tab: Tab; strip: StripProps; steps: TabSteps; place: T
 					data-tab={tab.id}
 					aria-selected={selected}
 					tabIndex={selected ? 0 : -1}
+					{...place.drag}
 					onClick={() => {
 						strip.onSelect(tab.id);
 					}}
@@ -91,6 +102,12 @@ export function EditTabs(props: StripProps) {
 	const [renaming, setRenaming] = useState<string>();
 	const steps = useTabSteps(props, { setRenaming, focusTab });
 	const ids = useId();
+	const { drag, handlers } = useTabDrag(strip, (id, to) => void steps.place(id, to));
+	const others = props.doc.tabs.filter((tab) => tab.id !== drag?.id);
+	/** The tab a dragged one would land beside, and on which side of it. */
+	const next = drag === undefined ? undefined : others[drag.to];
+	const landing = drag === undefined ? undefined : (next ?? others.at(-1))?.id;
+	const side = next === undefined ? "after" : "before";
 	const place = (id: string): TabPlace => ({
 		id: `${ids}${id}`,
 		renaming: renaming === id,
@@ -99,6 +116,9 @@ export function EditTabs(props: StripProps) {
 			setRenaming(undefined);
 			focusTab(id);
 		},
+		drop: landing === id ? side : undefined,
+		dragging: drag?.id === id,
+		drag: handlers(id),
 	});
 	const owned = props.doc.tabs.filter((tab) => tab.id !== renaming);
 	return (

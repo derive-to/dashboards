@@ -114,11 +114,17 @@ describe("a heatmap tile with one of its cells held", () => {
 	});
 });
 
-describe("a heatmap of the hours of a day by the days of a week", () => {
+describe("a heatmap of fields that keep a place for every value", () => {
 	const HOURS = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, "0")}:00`);
 	const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-	const HOUR = { ...LENGTH, label: "Hour", type: "string", values: HOURS } satisfies ResultColumn;
-	const DAY = { ...PLAN, label: "Day", values: DAYS } satisfies ResultColumn;
+	const HOUR = {
+		...LENGTH,
+		label: "Hour",
+		type: "string",
+		values: HOURS,
+		everyValue: true,
+	} satisfies ResultColumn;
+	const DAY = { ...PLAN, label: "Day", values: DAYS, everyValue: true } satisfies ResultColumn;
 
 	it("has a place for every hour and day, and a mark only where the answer has a row", () => {
 		const plan = planned(
@@ -133,5 +139,18 @@ describe("a heatmap of the hours of a day by the days of a week", () => {
 		expect(columnsOf(scene).filter((name) => DAYS.includes(name))).toEqual(DAYS);
 		expect(downOf(scene, HOURS)).toEqual(HOURS);
 		expect(markedOf(plan, scene)).toEqual(new Set([0, 1]));
+	});
+
+	it("keeps only the values the answer has where the field does not say so, however many it declares", () => {
+		const { everyValue: _hours, ...site } = HOUR;
+		const { everyValue: _days, ...tier } = DAY;
+		const plan = planned(
+			[site, tier, RATE],
+			[
+				["09:00", "Tue", 4],
+				["17:00", "Fri", 9],
+			],
+		);
+		expect(plan.points).toBe(4);
 	});
 });

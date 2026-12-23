@@ -40,7 +40,7 @@ export const DrillWaiting = createContext<ReadonlySet<string>>(new Set());
 /** The dashboard's drill host; absent where drilling is off. */
 export const DrillHostContext = createContext<DrillHost | null>(null);
 
-/** The drill is in a host's own panel (`drillIn`), which already has the whole screen on a phone. */
+/** The drill is in a host's own panel (`panelIn`), which already has the whole screen on a phone. */
 export const InHostPanel = createContext(false);
 
 /**

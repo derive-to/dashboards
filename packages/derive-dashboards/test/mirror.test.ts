@@ -61,6 +61,27 @@ describe("a dashboard kept in step with the host's own table", () => {
 		expect(new Date(String(versions?.[0]?.createdAt)).toISOString()).toBe(FIRST_SAVED);
 	});
 
+	it("starts its history with the saves from before the library knew it, asked for once", async () => {
+		await made("aged");
+		// More than one statement writes, so their order is across statements too.
+		during.earlier = Array.from({ length: 45 }, (_, n) => `aged ${String(n + 1)}`);
+		const { body } = await ask("/dashboards/get", { dashboardId: "aged" });
+		expect(body).toMatchObject({ version: 46, document: { meta: { title: "aged" } } });
+		await oldSave("aged", "a", (board) => ({ ...board, name: "aged again" }));
+		expect((await ask("/dashboards/get", { dashboardId: "aged" })).body).toMatchObject({
+			version: 47,
+		});
+		delete during.earlier;
+		const { versions } = (await ask("/dashboards/versions", { dashboardId: "aged" })).body;
+		expect(versions?.slice(0, 3).map((v) => [v.version, v.author?.id])).toEqual([
+			[47, "old-editor"],
+			[46, "old-editor"],
+			[45, "first-editor"],
+		]);
+		const first = await ask("/dashboards/version", { dashboardId: "aged", version: 1 });
+		expect(first.body.document?.meta.title).toBe("aged 1");
+	});
+
 	it("writes a publish to the host's table in the same transaction", async () => {
 		await made("out");
 		await start("out");

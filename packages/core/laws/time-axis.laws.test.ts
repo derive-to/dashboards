@@ -158,13 +158,17 @@ describe("the time axis of an answer", () => {
 
 	it("reads one bucket as the axis does: marked alike, its range the part of it the range covers", () => {
 		fc.assert(
-			fc.property(cases, (c) => {
+			fc.property(cases, fc.double({ min: 0, max: 1, noNaN: true }), (c, share) => {
 				const range = { from: formatTextTime(c.span.from), to: formatTextTime(c.span.to) };
-				for (const b of axisOf(c).buckets) {
-					const read = bucketWithin({ from: b.from, to: b.to }, range);
+				const length = Number(c.span.to - c.span.from);
+				const now = c.span.from + BigInt(Math.floor(length * share));
+				for (const b of axisOf(c, now).buckets) {
+					const moment = { epochNanoseconds: now * 1000n };
+					const read = bucketWithin({ from: b.from, to: b.to }, range, moment);
+					const end = b.start <= now && now < b.end ? now : c.span.to;
 					expect(read.partial).toBe(b.partial);
 					expect(at(read.from)).toBe(b.start > c.span.from ? b.start : c.span.from);
-					expect(at(read.to)).toBe(b.end < c.span.to ? b.end : c.span.to);
+					expect(at(read.to)).toBe(b.end < end ? b.end : end);
 				}
 			}),
 		);

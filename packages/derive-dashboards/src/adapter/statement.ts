@@ -113,6 +113,8 @@ export function insertAll(
 
 export type Select = {
 	table: TableName;
+	/** The columns read; all of them without it. */
+	fields?: readonly string[];
 	where?: readonly Where[];
 	orderBy?: readonly { field: string; direction: "asc" | "desc" }[];
 	limit?: number;
@@ -121,7 +123,8 @@ export type Select = {
 
 export function select(dialect: StoreDialect, s: Select): Statement {
 	const on = { dialect, table: s.table };
-	const b = where(new Builder().text(`SELECT * FROM ${quote(s.table)}`), on, s.where ?? []);
+	const read = s.fields?.map((field) => column(on, field)).join(", ") ?? "*";
+	const b = where(new Builder().text(`SELECT ${read} FROM ${quote(s.table)}`), on, s.where ?? []);
 	const order = (s.orderBy ?? []).map(
 		(o) => `${column(on, o.field)} ${o.direction === "asc" ? "ASC" : "DESC"}`,
 	);

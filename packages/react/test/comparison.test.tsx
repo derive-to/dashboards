@@ -46,6 +46,32 @@ describe("a tile that draws other queries beside its own", () => {
 		});
 	});
 
+	it("keeps the time of every one of them, and the period before beside its own days", () => {
+		const day = (n: number) => ({
+			label: `2026-03-0${String(n)}`,
+			from: `2026-03-0${String(n)}T00:00:00Z`,
+			to: `2026-03-0${String(n + 1)}T00:00:00Z`,
+		});
+		const time = (...days: number[]) => ({
+			grain: "day" as const,
+			buckets: days.map((n) => day(n)),
+		});
+		const range = { from: day(1).from, to: day(3).to };
+		const compared = { rows: [], range, time: time(5, 6) };
+		const over = joined({
+			...main,
+			time: time(2, 3),
+			compare: compared,
+			comparisonSeries: [{ query: "before", answer: { ...before, time: time(1, 3) } }],
+		});
+		expect(over).toMatchObject({
+			time: { buckets: [day(1), day(2), day(3)] },
+			compare: {
+				time: { buckets: [{ label: "" }, { label: day(5).label }, { label: day(6).label }] },
+			},
+		});
+	});
+
 	it("is the answer itself where it draws one query", () => {
 		expect(joined(main)).toBe(main);
 	});

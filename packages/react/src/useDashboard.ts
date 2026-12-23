@@ -15,6 +15,8 @@ import { signedOut } from "./failure-words";
 export type DashboardEvents = {
 	/** A draft was published: the new version, for the host to log or announce. */
 	onPublish?: ((published: PublishResponse) => void) | undefined;
+	/** An earlier version was made the newest: what a page keeps of the dashboard (its title) is old. */
+	onRestore?: ((made: { version: number; restored: number }) => void) | undefined;
 	/** The dashboard went: never published and discarded with its draft, or deleted. The host can open another. */
 	onRemoved?: (() => void) | undefined;
 	/** A version was copied into a new dashboard, which the host can open by its id. */

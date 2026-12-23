@@ -59,6 +59,8 @@ export const during: {
 	locked?: () => Promise<void>;
 	/** Each save of the copy is given as its whole document, not as edits. */
 	whole?: boolean;
+	/** The names a board had before the library knew it, each a save of its own. */
+	earlier?: readonly string[];
 } = {};
 
 const mirror: Mirror = {
@@ -75,6 +77,14 @@ const mirror: Mirror = {
 	lock: async (tx, { id }) => {
 		await runOn(tx, "SELECT 1 FROM boards WHERE id = $1 FOR UPDATE", [id]);
 	},
+	earlier: (_db, _ref) =>
+		Promise.resolve(
+			(during.earlier ?? []).map((name) => ({
+				author: { id: "first-editor" },
+				document: newDoc(name),
+				at: FIRST_SAVED,
+			})),
+		),
 	changes: async (tx, { id }, current) => {
 		const row = await rowOf(tx, id);
 		if (row === undefined || row.board === null) return "deleted";

@@ -45,7 +45,7 @@ props:
 | `view`, `onViewChange` | The tab, filters and drill, when you keep them (in your URL, say). `onViewChange(view, { history })` says `push` for a step Back should undo. |
 | `linkFor` | The link Share copies for a view; by default this page's address with the view. Where the clipboard is refused (an iframe without `clipboard-write`, plain http), Share opens a small panel with the link selected in a field to copy by hand, its start in view; Escape, Close, a press outside, focus moving out of it, or Share again closes it. Its words are `messages.linkCopied` and `messages.shareCopyByHand`. |
 | `linkDropped` | What `decodeView` could not read from a link, so the page says it was left out. |
-| `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
+| `onPublish`, `onRestore`, `onRemoved`, `onCopied` | A publish happened; an earlier version was made the newest; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
 
 On an empty tab in edit mode, choose a measure and **Add starter layout** for a headline and supporting tiles. The preview shows the proposed tile arrangement and chart types before querying any data. The suggestions come from the viewer’s available fields. The source's declared default date, or its only eligible date, adds a daily trend, and a boolean or small declared category adds a breakdown. Hosts without the line or bar renderer get a table for that view. The author can also use **Add widget** to start from scratch. When a date field is available, the preview shows the dashboard period, or the widget builder’s seven-day period when the dashboard has none. All the suggested tiles are added in one undoable draft edit. Set `starterLayout={false}` on `Dashboard` to offer only **Add widget**. The first measure belongs to a source with the most available supporting views. Hosts can translate the action and its preview list with `messages.addStarterLayout` and `messages.starterPreview`.
@@ -813,11 +813,15 @@ inside them.
 after an `await` or in a timeout: once the handler returns, the dashboard opens its own panel.
 
 To open the dashboard's own drill in a panel of your page, in place of its modal, give it the
-panel's element: `<Dashboard id="sales" drillIn={panelElement} />`. It is the same drill, its
+panel's element: `<Dashboard id="sales" panelIn={panelElement} />`. It is the same drill, its
 state the view's, with its notes, the arrows along the marks beside it, its link and the mark it
 opened from lit, drawn flush and full height in the element. Pass `null` while the element is not
 mounted. A `<DrillPanel>` placed apart from the dashboard has none of those: they are the
 dashboard's.
+
+The dashboard's other panels (the review, the history, the steps, the filters, Add widget) open in
+the same element, so the page has one side panel. `useDashboardEditor("sales", (e) => e.panel)` says
+when one is open, and `closePanel()` closes it.
 
 A drill's state (`DrillState`, from `derive-dashboards/core`) is plain JSON with its own origin,
 so it opens anywhere: in your drawer, on a page of your own, from a link.
@@ -1196,10 +1200,11 @@ A page whose own filters make the provider's `context` is drawn above the provid
 something to decide (someone else published since, or a change no longer applies) it opens the
 review instead, and resolves to `false`.
 
-`change((doc) => next)` changes the dashboard as a whole: it opens the draft where there is none,
-gives the document as it is now, and saves what differs in the one returned as edits, one step of
-Undo. It suits a page with settings of its own on the document (`ext`). While someone types, pass
-`{ step: "a name" }`: each change is drawn at once and the run of them is one step.
+`apply(commands)` changes the dashboard, one step of Undo, and opens the draft where there is none.
+Give it a function to make the commands of the document as it is by then: `apply((doc) => [...])`.
+It suits a page with settings of its own on the document (`ext.set`). While someone types, pass
+`{ step: "a name" }`: each change is drawn at once and the run of them is one step. `read()` is the
+document at this moment, with edits that are not drawn yet.
 
 | `useReview(id, edit)` | |
 | --- | --- |

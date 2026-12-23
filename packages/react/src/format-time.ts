@@ -268,12 +268,12 @@ export function formatSpan(
 }
 
 /**
- * Whether a range is part of a day rather than whole ones: shorter than a day, and starting
+ * Whether a range is read off the clock rather than by its days: a day long at most, and starting
  * after midnight. A day so far, which starts at midnight, is named by its date.
  */
 function withinDay(range: ResolvedRange, first: Date, timeZone: string | undefined): boolean {
 	const end = instantOf(range.to);
-	if (end === undefined || end.getTime() - first.getTime() >= DAY_MS) return false;
+	if (end === undefined || end.getTime() - first.getTime() > DAY_MS) return false;
 	const wall = dateFormat("en-US", STYLES.wall, timeZone).formatToParts(first);
 	return wall.some(
 		({ type, value }) => (type === "hour" || type === "minute") && Number(value) > 0,

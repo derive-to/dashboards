@@ -444,6 +444,12 @@ function KeepsFilters() {
 function TitleField({ widget, onTitle }: { widget: Widget; onTitle: (title: string) => void }) {
 	const { messages, renderers } = useDashboards();
 	const [typed, setTyped] = useState(widget.title);
+	// Undo changes it too: what is typed shows until the title is another one.
+	const [known, setKnown] = useState(widget.title);
+	if (widget.title !== known) {
+		setKnown(widget.title);
+		if (widget.title !== typed.trim()) setTyped(widget.title);
+	}
 	const kind = viewOf(renderers[widget.kind])?.kind;
 	return (
 		<Input

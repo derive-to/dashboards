@@ -269,6 +269,11 @@ export type DimensionDef = MemberMeta &
 				kind: "string";
 				column: Column;
 				values?: readonly string[] | "lookup";
+				/**
+				 * Every one of its `values` keeps its place on a grid, with a row or without: the hours
+				 * of a day, the days of a week, the stages of a process.
+				 */
+				everyValue?: true;
 				search?: boolean;
 				collation: "binary" | "ci";
 				/**

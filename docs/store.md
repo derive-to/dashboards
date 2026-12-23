@@ -140,6 +140,7 @@ deriveDashboards({
 		moved: async (db, { id }) => (await runOn(db, "SELECT 1 FROM boards WHERE id = $1 AND NOT in_step", [id])).length > 0,
 		waiting: async (db, { org }) => /* ids of the tenant's boards not in step */,
 		lock: async (tx, { id }) => void (await runOn(tx, "SELECT 1 FROM boards WHERE id = $1 FOR UPDATE", [id])),
+		earlier: async (db, { id }) => /* the saves from before, for its history; left out, it starts now */,
 		changes: async (tx, { id }, current) => /* the saves made on it since, as commands or a document */,
 		saved: async (tx, { id, document, from }) => /* write it, and note it is in step */,
 		deleted: async (tx, { id }) => /* delete it */,

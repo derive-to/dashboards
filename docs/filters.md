@@ -270,6 +270,9 @@ reset's element rules, and your own rules on `dd-*` classes win when they come l
 <Dashboard id="default:acme" filterBar={{ shortcuts: false, pinned: 6 }} />
 ```
 
+`filterBar={false}` is for a page with filters and dates of its own: no bar, and no "Filters and
+dates" in the edit bar's menu.
+
 Or, for every dashboard at once and for options that are components, wrap the bar and give it
 to the provider:
 

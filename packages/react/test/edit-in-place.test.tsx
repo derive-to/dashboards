@@ -5,6 +5,8 @@ import {
 	type StoredQuery,
 } from "@derive-to/dashboards-core";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useRef, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -90,7 +92,7 @@ const Build = ({ id, widget, onSave }: WidgetPageProps) => (
 
 /** A field of the page round the dashboard, whose text the dashboard keeps. */
 const NoteField = () => {
-	const { change } = useDashboardEditor(ID);
+	const { apply } = useDashboardEditor(ID);
 	const said = useDashboardEditor(ID, ({ doc: now }) => {
 		const host = now?.ext?.["host"];
 		return host !== undefined && "note" in host ? host.note : undefined;
@@ -101,7 +103,9 @@ const NoteField = () => {
 			value={typeof said === "string" ? said : ""}
 			onChange={(event) => {
 				const typed = event.target.value;
-				void change((now) => ({ ...now, ext: { host: { v: 1, note: typed } } }), { step: "note" });
+				void apply([{ type: "ext.set", app: "host", v: 1, edit: { set: { note: typed } } }], {
+					step: "note",
+				});
 			}}
 		/>
 	);
@@ -245,6 +249,50 @@ describe("a component edited in its tile", () => {
 		await waitFor(() => {
 			expect(screen.queryByRole("textbox", { name: "Note" })).toBeNull();
 		});
+	});
+
+	it("stays entered when a menu of its own opens on the press, elsewhere in the page", async () => {
+		const StyleTile = ({ editing }: { editing?: { active: boolean } | undefined }) => {
+			const [shown, setShown] = useState(false);
+			const option = useRef<HTMLButtonElement>(null);
+			// As a select does: its list is drawn in the page's body and takes focus within the press.
+			const onPointerDown = () => {
+				flushSync(() => {
+					setShown(true);
+				});
+				option.current?.focus();
+			};
+			return (
+				<>
+					<button type="button" disabled={editing?.active !== true} onPointerDown={onPointerDown}>
+						Style
+					</button>
+					{createPortal(
+						<button type="button" ref={option} hidden={!shown}>
+							Heading
+						</button>,
+						document.body,
+					)}
+				</>
+			);
+		};
+		const { client } = draftClient({
+			...doc,
+			controls: [],
+			widgets: { n: { kind: "note", title: "Note", queries: {}, display: { body: "Hello" } } },
+			tabs: [{ id: "main", title: "Main", layout: [{ widget: "n", x: 0, y: 0, w: 4, h: 2 }] }],
+		});
+		render(
+			<DashboardsProvider client={client} kinds={[kindView(note, { Tile: StyleTile })]}>
+				<Dashboard id={ID} startEditing />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Edit Note" }));
+		fireEvent.pointerDown(await screen.findByRole("button", { name: "Style" }));
+		const option = await screen.findByRole("button", { name: "Heading" });
+		expect(document.activeElement).toBe(option);
+		fireEvent.pointerDown(option);
+		expect(screen.getByRole<HTMLButtonElement>("button", { name: "Style" }).disabled).toBe(false);
 	});
 
 	it("is only read where the dashboard is", async () => {
@@ -421,14 +469,11 @@ describe("the page round a dashboard", () => {
 		expect(await screen.findByRole("button", { name: "Edit Renamed" })).toBeTruthy();
 	});
 
-	it("changes the dashboard as a whole, opening its draft first, one step for each change", async () => {
+	it("makes edits of the dashboard as it is by then, opening its draft first, one step for each", async () => {
 		const Above = () => {
-			const { change } = useDashboardEditor(ID);
+			const { apply } = useDashboardEditor(ID);
 			const rename = (title: string) => () => {
-				void change((now) => ({
-					...now,
-					meta: { ...now.meta, title: `${now.meta.title}${title}` },
-				}));
+				void apply(({ meta }) => [{ type: "meta.set", title: `${meta.title}${title}` }]);
 			};
 			return (
 				<button
@@ -456,7 +501,7 @@ describe("the page round a dashboard", () => {
 		]);
 	});
 
-	it("sends a run of typing over the whole dashboard as one step, each key on top of the last", async () => {
+	it("sends a run of typing in the page around it as one step, each key on top of the last", async () => {
 		const { applied } = page({ above: <NoteField /> });
 		await screen.findByRole("button", { name: "Edit Tasks" });
 		const field = screen.getByLabelText<HTMLInputElement>("Note");

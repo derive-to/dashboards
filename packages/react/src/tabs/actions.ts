@@ -7,6 +7,7 @@ import {
 	moveTab,
 	neighbourOf,
 	newTabId,
+	placeTab,
 	removeTab,
 	renameTab,
 } from "./commands";
@@ -56,6 +57,7 @@ export function useTabSteps(props: StripProps, state: StripState) {
 		move: async (tab: Tab, way: -1 | 1) => {
 			if (await send(moveTab(now(), tab.id, way))) state.focusTab(tab.id);
 		},
+		place: (id: string, to: number) => send(placeTab(now(), id, to)),
 		remove: async (tab: Tab) => {
 			const shown = tab.id === current.id ? neighbourOf(now(), tab.id) : current;
 			if (!(await send(removeTab(now(), tab.id))) || shown === undefined) return;

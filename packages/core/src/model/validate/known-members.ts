@@ -101,6 +101,7 @@ export const DIMENSION = byKind("a dimension", {
 			"kind",
 			"column",
 			"values",
+			"everyValue",
 			"search",
 			"collation",
 			"shownAs",

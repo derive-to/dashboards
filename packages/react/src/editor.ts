@@ -45,17 +45,21 @@ export type EditorState = {
 	panel: "review" | "history" | "add" | "steps" | "filters" | undefined;
 };
 
+/** Commands, or what makes them of a dashboard's document. */
+export type Edits = readonly CommandBody[] | ((doc: Doc) => readonly CommandBody[]);
+
 export type EditorActions = {
 	/** Opens the viewer's draft, where they may edit. */
 	start: () => Promise<boolean>;
-	/** Changes the draft by commands: the same ones an agent sends. Resolves to whether it was saved. */
-	apply: (commands: readonly CommandBody[]) => Promise<boolean>;
 	/**
-	 * Changes the dashboard as a whole: `to` is given the draft as it is now, opened where there is
-	 * none, and what differs in the document it returns is saved as edits, one step of Undo. For a
-	 * page that keeps settings of its own on the document, or changes several things at once.
+	 * Changes the draft, opened where there is none, by commands: the same ones an agent sends, and
+	 * one step of Undo. Give a function to make them of the draft as it is by then. `step` names a
+	 * run of typing: its edits are drawn at once and sent when it pauses. Resolves to whether they
+	 * were saved.
 	 */
-	change: (to: (doc: Doc) => Doc, how?: { step?: string }) => Promise<boolean>;
+	apply: (edits: Edits, how?: { step?: string }) => Promise<boolean>;
+	/** The dashboard as it is this moment, with edits made that are not drawn yet. */
+	read: () => Doc | undefined;
 	undo: () => Promise<boolean>;
 	redo: () => Promise<boolean>;
 	discard: () => Promise<boolean>;
@@ -180,8 +184,8 @@ function steady(store: Store): EditorActions {
 	const now = () => store.actions;
 	return {
 		start: () => now()?.start() ?? refused(),
-		apply: (commands) => now()?.apply(commands) ?? refused(),
-		change: (to, how) => now()?.change(to, how) ?? refused(),
+		apply: (edits, how) => now()?.apply(edits, how) ?? refused(),
+		read: () => now()?.read(),
 		undo: () => now()?.undo() ?? refused(),
 		redo: () => now()?.redo() ?? refused(),
 		discard: () => now()?.discard() ?? refused(),
