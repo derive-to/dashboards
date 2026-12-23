@@ -2286,7 +2286,8 @@
 		}
 		/*
 		 * A dashboard that keeps its saved heights holds each tile to them here too, never past
-		 * most of the screen: a long table scrolls inside its tile, not down the page.
+		 * most of the screen: a long table scrolls inside its tile, not down the page. Its chart
+		 * fits the tile too, and names the rows it leaves out: one that grew was cut by the tile.
 		 */
 		.dd-dashboard
 			.dd-cell[data-saved]:not([data-kind="number"], :has(.dd-tile-notes .dd-note, .dd-note-span)) {
@@ -2295,6 +2296,7 @@
 				70svh
 			);
 			min-height: 0;
+			--dd-chart-grow: 0;
 		}
 		/* A number, and a short state (a refusal, no data), is as tall as its few lines. */
 		.dd-cell[data-kind="number"],
