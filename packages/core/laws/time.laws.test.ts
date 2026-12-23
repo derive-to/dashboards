@@ -203,6 +203,43 @@ describe("relative ranges", () => {
 		);
 	});
 
+	it("roll back from the end of this minute, or of today, wherever the unit starts", () => {
+		const now = at("2026-11-11T15:42:30Z");
+		const rolled = (last: number, unit: Grain, includeCurrent = true) =>
+			resolveRange(
+				{ last, unit, includeCurrent, rolling: true },
+				now,
+				calendarIn("America/New_York"),
+			);
+		expect(rolled(1, "hour")).toEqual({ from: at("2026-11-11T14:43:00Z"), to: now });
+		expect(rolled(1, "hour", false)).toEqual({
+			from: at("2026-11-11T14:42:00Z"),
+			to: at("2026-11-11T15:42:00Z"),
+		});
+		expect(rolled(1, "week")?.from).toBe(at("2026-11-05T05:00:00Z"));
+		// Midnight before the clocks fell back on November 1.
+		expect(rolled(1, "month")?.from).toBe(at("2026-10-12T04:00:00Z"));
+	});
+
+	it("roll over days and minutes as the same range that is not rolling", () => {
+		fc.assert(
+			fc.property(
+				instant,
+				fc.constantFrom<Grain>("minute", "day"),
+				fc.integer({ min: 1, max: 60 }),
+				fc.boolean(),
+				calendar,
+				(now, unit, last, includeCurrent, cal) => {
+					const range = { last, unit, includeCurrent };
+					expect(resolveRange({ ...range, rolling: true }, now, cal)).toEqual(
+						resolveRange(range, now, cal),
+					);
+				},
+			),
+			RUNS,
+		);
+	});
+
 	it("read an explicit date end as that day's first instant in the zone", () => {
 		expect(
 			resolveRange({ from: "2026-03-01", to: "2026-04-01" }, 0n, calendarIn("Europe/London")),

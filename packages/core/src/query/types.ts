@@ -17,6 +17,11 @@ export type RelativeRange = {
 	unit: Grain;
 	/** True: the last unit is the current, partial one. False: only complete units. */
 	includeCurrent: boolean;
+	/**
+	 * Counted back from the end of today (of this minute, for a minute or an hour), not from where
+	 * a unit starts: at 10:42 the last hour runs from 9:43, not from 10:00.
+	 */
+	rolling?: true;
 };
 /** `from` is inclusive and `to` is exclusive. */
 export type ExplicitRange = { from: IsoInstant; to: IsoInstant };

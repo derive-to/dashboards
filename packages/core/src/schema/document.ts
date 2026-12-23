@@ -6,7 +6,7 @@ import type { Control, StoredFormulaNode, StoredQuery } from "../query/types";
 import { writtenQuery } from "../query/written";
 import type { Issue } from "../types/primitives";
 import { withNullOpValues } from "./null-ops";
-import { grain, name, op, params, primitive, range, time, viewerRef } from "./query";
+import { name, op, params, primitive, range, relativeRange, time, viewerRef } from "./query";
 import { either, map, open, pathOf, strict } from "./strict";
 
 // Documents. Every node of a stored filter has an id, and every query entry has one, so edits
@@ -125,15 +125,7 @@ const control: z.ZodType<Control> = z.discriminatedUnion("kind", [
 		kind: z.literal("date_range"),
 		min: range.exactOptional(),
 		max: range.exactOptional(),
-		presets: z
-			.array(
-				strict({
-					last: z.number().int().min(1).max(1000),
-					unit: grain,
-					includeCurrent: z.boolean().default(false),
-				}),
-			)
-			.readonly(),
+		presets: z.array(relativeRange).readonly(),
 	}),
 	strict({ id: name, label: z.string(), kind: z.literal("filters") }),
 ]);
