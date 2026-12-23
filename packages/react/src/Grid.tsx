@@ -17,7 +17,7 @@ import { lazyPart } from "./lazy";
 import type { Ghost, Mark } from "./marks";
 import { Drop, Spaces } from "./Spaces";
 import { useSameWidgets, useStable } from "./stable";
-import type { Selection } from "./steps-context";
+import { madeTab, type Selection } from "./steps-context";
 import { useViewGrid } from "./view-grid";
 
 const RowGrips = lazyPart(async () => (await import("./RowGrips")).RowGrips);
@@ -61,11 +61,9 @@ const cellAt = (target: EventTarget) =>
 		: undefined;
 
 /** Stacked on a phone, a tile passes its neighbour in reading order (core's `stepCommands`), in one edit. */
-function useStep(edit: DraftEditor, current: Tab) {
-	const tab = useRef(current);
-	tab.current = current;
+function useStep(edit: DraftEditor, tab: Tab) {
 	return useStable((id: string, by: -1 | 1) => {
-		const moves = stepCommands(tab.current, id, by);
+		const moves = stepCommands(madeTab(edit, tab), id, by);
 		if (moves.length === 0) return;
 		// The tile moves in the page; focus stays on the button that moved it, or its other one at an end.
 		const step = async () => {

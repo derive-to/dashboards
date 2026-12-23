@@ -3702,7 +3702,6 @@
 	.dd-notice,
 	.dd-version-bar {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
 		padding: 8px 12px;
@@ -3711,7 +3710,8 @@
 	}
 	.dd-notice > span:first-child,
 	.dd-version-bar > span:first-child {
-		margin-inline-end: auto;
+		flex: 1;
+		min-width: 0;
 	}
 	.dd-notice {
 		border: 1px solid var(--dd-good);

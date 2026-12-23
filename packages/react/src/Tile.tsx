@@ -28,6 +28,7 @@ import { Input } from "./primitives";
 import { figuresOf, type TileRenderer } from "./renderers";
 import { given } from "./renderers/props";
 import { answerAsShown } from "./renderers/table-columns";
+import { isTotal } from "./renderers/table-scale";
 import { useRoving } from "./roving";
 import { ScopeContext, SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
@@ -86,7 +87,7 @@ function Notes({ result, controlLabels, stale }: Props & { stale: boolean }) {
 				a.status === "truncated" ? (
 					<p key={name} className="dd-tile-note">
 						{name === lead ? null : `${(messages.extraRows ?? ENGLISH.extraRows)(name)} · `}
-						{messages.firstRows(a.rows.length)}
+						{messages.firstRows(a.rows.filter((row) => !isTotal(row)).length)}
 					</p>
 				) : null,
 			)}

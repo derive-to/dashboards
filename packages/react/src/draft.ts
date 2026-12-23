@@ -366,7 +366,14 @@ function useSteps(
 	};
 	// The last step taken, so the bar can say what it was: "Undid: …" or "Redid: …".
 	const [last, setLast] = useState<{ undone: readonly CommandBody[]; redone?: true }>();
+	/** Keeps a step taken back, for Redo and for the words that say what it was. */
+	const tookBack = (commands: readonly CommandBody[], redoable = true) => {
+		if (redoable) redo.set([...redo.current(), commands]);
+		keep();
+		setLast({ undone: commands });
+	};
 	return {
+		tookBack,
 		canRedo: draft.value !== undefined && (redo.value.length > 0 || undoing.value > 0),
 		lastStep:
 			draft.value === undefined || last === undefined
@@ -396,9 +403,7 @@ function useSteps(
 					...(count === 1 ? {} : { count }),
 				});
 				draft.set(back.draft);
-				if (line.current === from) redo.set([...redo.current(), back.undone]);
-				keep();
-				setLast({ undone: back.undone });
+				tookBack(back.undone, line.current === from);
 			});
 			undone.current = step.finally(() => {
 				undoing.set(undoing.current() - 1);
@@ -520,7 +525,9 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 	const undoPublished = (version: number, count = 1) =>
 		run(async () => {
 			const body = { dashboardId, expectedRevision: 0, published: version, count };
-			draft.set((await client.undoDraft(body)).draft);
+			const back = await client.undoDraft(body);
+			draft.set(back.draft);
+			steps.tookBack(back.undone);
 			published.set(undefined);
 		});
 	const opening = useLatest<Promise<boolean> | null>(null);

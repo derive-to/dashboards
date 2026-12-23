@@ -290,6 +290,34 @@ describe("saving edits", () => {
 		expect(result.current.draft?.generation).toBe(2);
 	});
 
+	it("redoes what Undo took back of what was just published", async () => {
+		const made = server();
+		made.client.publishDraft = () => {
+			made.state.generation += 1;
+			return Promise.resolve({ dashboardId: "d", version: 2 });
+		};
+		made.client.undoDraft = async () => {
+			made.change([title("open", "Before")]);
+			return {
+				draft: await made.client.startDraft("d"),
+				undone: [title("open", "Published")],
+			};
+		};
+		const result = await open(made);
+		await act(async () => {
+			await result.current.apply([title("open", "Published")]);
+			await result.current.publish({ head: 1, revision: 1 });
+		});
+		await act(async () => {
+			await result.current.undo();
+		});
+		expect(titleOf(result.current.draft?.doc, "open")).toBe("Before");
+		await act(async () => {
+			await result.current.redo();
+		});
+		expect(titleOf(result.current.draft?.doc, "open")).toBe("Published");
+	});
+
 	it("leaves out what was typed for a draft that has closed since", async () => {
 		const made = server();
 		const first = editor(made, "ana");

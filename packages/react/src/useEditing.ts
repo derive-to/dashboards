@@ -9,6 +9,7 @@ import { useEntry } from "./kinds/entry";
 import { viewOf } from "./kinds/made";
 import { offeredKinds, opensOf, startOf } from "./kinds/opens";
 import { useStable } from "./stable";
+import { madeTab } from "./steps-context";
 import type { Board } from "./useBoard";
 
 /** A widget to edit: one of the draft's, or a new one, of a host's kind where it names one. */
@@ -43,7 +44,8 @@ function useOpen(board: Board, inView: string | undefined) {
 	const addHere = ({ kind, below, w }: Opened) => {
 		const view = kind === undefined ? undefined : viewOf(renderers[kind]);
 		if (view === undefined || shown?.tab === undefined) return;
-		const { tab, doc } = shown;
+		const { doc } = shown;
+		const tab = madeTab(edit, shown.tab);
 		const id = `w${crypto.randomUUID().slice(0, 8)}`;
 		const { widget, size } = startOf(view, { scope: doc.scope, tab: tab.id, context, messages });
 		void edit.apply(addCommands({ tab, id, widget, size, below, w }));
@@ -55,7 +57,8 @@ function useOpen(board: Board, inView: string | undefined) {
 	const place = useStable((made: MadeWidget, below: string | undefined) => {
 		if (shown?.tab === undefined) return;
 		const { id = `w${crypto.randomUUID().slice(0, 8)}`, widget, size, also = [] } = made;
-		void edit.apply([...addCommands({ tab: shown.tab, id, widget, size, below }), ...also]);
+		const tab = madeTab(edit, shown.tab);
+		void edit.apply([...addCommands({ tab, id, widget, size, below }), ...also]);
 		setFresh(id);
 	});
 	const open = useStable((at: Opened) => {

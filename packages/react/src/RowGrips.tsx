@@ -10,6 +10,7 @@ import { type PointerEvent, useRef, useState } from "react";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
 import { placeOf } from "./place";
+import { madeTab } from "./steps-context";
 
 const topOf = (row: readonly LayoutItem[]) => Math.min(...row.map((item) => item.y));
 const bottomOf = (row: readonly LayoutItem[]) => Math.max(...row.map((item) => item.y + item.h));
@@ -41,8 +42,10 @@ export function RowGrips({ tab, edit }: { tab: Tab; edit: DraftEditor }) {
 	const [to, setTo] = useState<number>();
 	const from = useRef<number | undefined>(undefined);
 	const rows = layoutRows(tab.layout);
-	const send = (layout: LayoutItem[]) => {
-		const commands = arrangeCommands(tab, layout);
+	/** A row moved on the tab with every edit made to it, saved yet or not. */
+	const send = (moved: (layout: Tab["layout"]) => LayoutItem[]) => {
+		const now = madeTab(edit, tab);
+		const commands = arrangeCommands(now, moved(now.layout));
 		if (commands.length > 0) void edit.apply(commands);
 	};
 	const over = (event: PointerEvent<HTMLElement>) =>
@@ -76,14 +79,16 @@ export function RowGrips({ tab, edit }: { tab: Tab; edit: DraftEditor }) {
 						}}
 						onPointerUp={(event) => {
 							if (from.current === undefined) return;
-							send(rowPlaced(tab.layout, first.widget, over(event)));
+							const at = over(event);
+							send((layout) => rowPlaced(layout, first.widget, at));
 							end();
 						}}
 						onPointerCancel={end}
 						onKeyDown={(event) => {
 							if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
 							event.preventDefault();
-							send(rowsMoved(tab.layout, [first.widget], event.key === "ArrowUp" ? -1 : 1));
+							const by = event.key === "ArrowUp" ? -1 : 1;
+							send((layout) => rowsMoved(layout, [first.widget], by));
 						}}
 					>
 						<span aria-hidden="true">⠿</span>

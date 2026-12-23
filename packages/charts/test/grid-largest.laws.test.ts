@@ -4,7 +4,7 @@ import { gridChart } from "../src/kinds/grid";
 import { sized, texts, usd } from "./helpers";
 
 // Laws of a grid whose rows are names (`keepLargest`): where they do not all fit, the rows
-// drawn are those with the most in them, in the order given. Without it the first are drawn.
+// drawn are those with the most in them, in the order given. Without it the first with a value are.
 
 const NAMES = Array.from({ length: 24 }, (_v, i) => `Queue ${String.fromCodePoint(65 + i)}`);
 
@@ -53,6 +53,12 @@ const totalOf = (grid: Grid, label: string) =>
 		0,
 	);
 
+/** The names of the rows that hold a value. */
+const withValue = (grid: Grid) =>
+	grid.rows
+		.filter((_row, i) => (grid.values[i] ?? []).some((value) => value !== null))
+		.map((row) => row.label);
+
 describe("a grid of named rows that do not all fit", () => {
 	it("draws as many rows as the first-rows grid, each with at least as much as any left out", () => {
 		fc.assert(
@@ -82,11 +88,13 @@ describe("a grid of named rows that do not all fit", () => {
 		);
 	});
 
-	it("draws the first rows where every row fits or the rows have an order of their own", () => {
+	it("draws the first rows with a value where the rows have an order of their own", () => {
 		fc.assert(
 			fc.property(gridArb, ({ height, ...grid }) => {
 				const first = drawnRows(grid, height, false);
-				expect(first).toEqual(grid.rows.slice(0, first.length).map((row) => row.label));
+				const names = grid.rows.map((row) => row.label);
+				const kept = new Set([...new Set([...withValue(grid), ...names])].slice(0, first.length));
+				expect(first).toEqual(names.filter((name) => kept.has(name)));
 			}),
 		);
 	});
