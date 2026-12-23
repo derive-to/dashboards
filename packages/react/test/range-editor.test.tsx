@@ -35,7 +35,12 @@ describe("a rolling range's count", () => {
 		const changes: DateRange[] = [];
 		render(
 			<DashboardsProvider client={client}>
-				<RangeEditor range={range} onChange={(r) => changes.push(r)} />
+				<RangeEditor
+					range={range}
+					onChange={(r) => {
+						changes.push(r);
+					}}
+				/>
 			</DashboardsProvider>,
 		);
 		return changes;
