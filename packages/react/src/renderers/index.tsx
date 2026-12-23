@@ -12,6 +12,7 @@ import type { TileRenderer, TileRendererProps } from "./props";
 import { TableTile } from "./table";
 
 export { figuresOf, headlineText } from "./figures";
+// oxlint-disable-next-line typescript/no-deprecated -- it works for one more release
 export { drawsItself, fitted } from "./props";
 export { TableTile } from "./table";
 export type { TileRenderer, TileRendererProps };

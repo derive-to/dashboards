@@ -491,6 +491,54 @@
 	.dd-fb-pop.dd-tile-menu-pop {
 		min-width: 120px;
 	}
+	/* A tile's widths, each drawn as the share of the row it is. */
+	.dd-widths {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: 1fr;
+		gap: 4px;
+		padding: 4px 8px 8px;
+	}
+	.dd-widths > button {
+		display: flex;
+		align-items: center;
+		min-inline-size: 32px;
+		block-size: 28px;
+		padding: 0 5px;
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius-small);
+		background: var(--dd-surface);
+		color: var(--dd-muted);
+		cursor: pointer;
+	}
+	.dd-widths > button > span {
+		block-size: 10px;
+		border-radius: var(--dd-radius-mark);
+		background: currentColor;
+	}
+	.dd-widths > button:hover {
+		border-color: var(--dd-muted);
+	}
+	.dd-widths > button:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: 1px;
+	}
+	.dd-fb-pop.dd-column-menu {
+		min-width: 220px;
+	}
+	.dd-column-menu .dd-row {
+		flex-wrap: nowrap;
+		justify-content: space-between;
+		padding: 4px 8px;
+		font-size: 13px;
+	}
+	.dd-column-menu .dd-row > .dd-control {
+		min-width: 0;
+	}
+	/* Wide enough for "Automatic", which says what an empty one does. */
+	.dd-column-menu .dd-row > .dd-places {
+		inline-size: 104px;
+	}
 	.dd-tab-menu-pop .dd-tab-item[aria-disabled="true"] {
 		color: var(--dd-muted);
 		background: none;
@@ -576,7 +624,9 @@
 	.dd-cell,
 	.dd-ghost,
 	.dd-gap,
-	.dd-drop {
+	.dd-drop,
+	.dd-row-move,
+	.dd-row-drop {
 		grid-column: var(--dd-at-column, auto);
 		grid-row: var(--dd-at-row, auto);
 	}
@@ -666,8 +716,68 @@
 		border-style: solid;
 		box-shadow: var(--dd-pop-shadow);
 	}
-	.dd-move:active {
+	.dd-move:active,
+	.dd-row-move:active {
 		cursor: grabbing;
+	}
+	/* A row's grip stands half way down its first tile's edge, under that tile's own at the top. */
+	.dd-row-move {
+		align-self: center;
+		justify-self: start;
+		z-index: 2;
+		inline-size: 16px;
+		block-size: 28px;
+		margin-inline-start: 3px;
+		padding: 0;
+		font-size: 14px;
+		line-height: 1;
+		color: var(--dd-muted);
+		background: none;
+		border: 1px solid transparent;
+		border-radius: var(--dd-radius-small);
+		cursor: grab;
+		touch-action: none;
+	}
+	.dd-row-move:is(:hover, :focus-visible, :active) {
+		color: var(--dd-ink);
+		background: var(--dd-surface);
+		border-color: var(--dd-line);
+	}
+	.dd-row-move:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: 2px;
+	}
+	/* Where a dragged row will stand: between two rows, so it is a line and takes no room. */
+	.dd-row-drop {
+		align-self: start;
+		z-index: 3;
+		block-size: 0;
+		border-block-start: 3px solid var(--dd-accent);
+		pointer-events: none;
+	}
+	/* A tile entered to be edited in place, and the tiles picked to be changed together. */
+	.dd-cell:is([data-active], [data-selected]) .dd-tile {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: -2px;
+	}
+	.dd-cell[data-selected] .dd-tile {
+		background: var(--dd-accent-soft);
+	}
+	/* A tile with no title gives its header no line of its own: its buttons float over its corner. */
+	.dd-tile-header[data-untitled] {
+		position: relative;
+		z-index: 1;
+		margin-bottom: 0;
+		min-block-size: 0;
+	}
+	.dd-tile-header[data-untitled] .dd-tile-actions {
+		margin-inline-start: auto;
+	}
+	@media (hover: hover) and (min-width: 721px) {
+		.dd-dashboard .dd-tile-header[data-untitled] .dd-tile-actions {
+			top: 0;
+			transform: none;
+		}
 	}
 	.dd-tile {
 		height: 100%;
@@ -1378,6 +1488,36 @@
 		--dd-table-pad-x: var(--dd-table-compact-pad-x);
 	}
 	/* A header that sorts its column: the header's own look, with an arrow for the way it is sorted. */
+	/* While editing, a heading opens what can be done to its column, and is dragged to move it. */
+	.dd-column {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: inherit;
+		cursor: pointer;
+	}
+	.dd-column:is(:hover, [aria-expanded="true"]) {
+		color: var(--dd-ink);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.dd-column:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: 2px;
+		border-radius: var(--dd-radius-small);
+	}
+	/* A column of a set width keeps it, whatever its words ask for. */
+	.dd-table :is(th, td)[data-sized] {
+		box-sizing: border-box;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.dd-table :is(th, td)[data-sized] .dd-table-text {
+		min-inline-size: 0;
+		max-inline-size: 100%;
+	}
 	.dd-table-sort {
 		display: inline-flex;
 		align-items: center;
@@ -2104,6 +2244,10 @@
 			order: 1;
 		}
 		/* More specific than the gap's own rule further down, which would otherwise win. */
+		/* One tile to a line: a row has nothing beside it to move with. */
+		:is(.dd-row-move, .dd-row-drop) {
+			display: none;
+		}
 		.dd-grid > .dd-gap {
 			display: none;
 		}
@@ -3060,6 +3204,50 @@
 		border-color: transparent;
 	}
 
+	.dd-description-input {
+		inline-size: 100%;
+		box-sizing: border-box;
+		padding: 2px 6px;
+		margin-inline: -7px;
+		border: 1px dashed transparent;
+		border-radius: var(--dd-radius-small);
+		background: transparent;
+		font: inherit;
+	}
+	.dd-description-input:hover {
+		border-color: var(--dd-line);
+	}
+	.dd-description-input:focus {
+		outline: 2px solid var(--dd-accent);
+	}
+	/* What can be done to the tiles picked, over the foot of the board while there are any. */
+	.dd-select-bar {
+		position: sticky;
+		inset-block-end: 12px;
+		z-index: 6;
+		align-self: center;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		max-inline-size: 100%;
+		overflow-x: auto;
+		padding: 6px 8px 6px 14px;
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius);
+		background: var(--dd-surface);
+		box-shadow: var(--dd-pop-shadow);
+		font-size: 13px;
+		white-space: nowrap;
+	}
+	.dd-select-bar > * {
+		flex: none;
+	}
+	.dd-tabs [data-drop] {
+		outline: 2px dashed var(--dd-accent);
+		outline-offset: -2px;
+		color: var(--dd-ink);
+	}
+
 	/* The side panel: review and history open beside the canvas, never over it. */
 	.dd-dashboard[data-panel="true"] {
 		display: grid;
@@ -3124,6 +3312,80 @@
 		list-style: none;
 		margin: 0;
 		padding: 0;
+	}
+	/* The steps of a draft, each with who took it. */
+	ol.dd-changes li > button {
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+	}
+	/* A value two people changed: what it was, and the choice of whose stays. */
+	.dd-clash {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	.dd-clash > legend {
+		padding: 0;
+		font-weight: 500;
+	}
+	.dd-clash label {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
+		cursor: pointer;
+	}
+	.dd-clash label b {
+		display: block;
+		font-weight: 500;
+		overflow-wrap: anywhere;
+	}
+	/* Every component there is to add, by group. */
+	.dd-add {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+		gap: 6px;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	.dd-add > legend {
+		padding: 0 0 6px;
+		color: var(--dd-muted);
+		font-size: 12px;
+	}
+	.dd-add > button {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-block-size: 36px;
+		padding: 6px 10px;
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius-control);
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.dd-add > button:hover {
+		border-color: var(--dd-muted);
+	}
+	.dd-add > button:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: 1px;
+	}
+	.dd-add-icon {
+		display: inline-flex;
+		flex: none;
+		inline-size: 16px;
+		block-size: 16px;
+		color: var(--dd-muted);
 	}
 	.dd-changes li > button {
 		display: block;
@@ -5934,7 +6196,13 @@
 		.dd-drill-steps button,
 		.dd-item,
 		.dd-drill-bar-row,
-		.dd-drill-see {
+		.dd-drill-see,
+		.dd-widths > button,
+		.dd-add > button,
+		.dd-select-bar .dd-button,
+		.dd-column,
+		.dd-tile-menu-pop .dd-tab-item,
+		.dd-column-menu .dd-tab-item {
 			min-block-size: 44px;
 		}
 		.dd-drill-icon {
@@ -6820,7 +7088,8 @@
 		.dd-drill-chip,
 		.dd-drill-only,
 		.dd-metric-card
-	)[aria-pressed="true"] {
+	)[aria-pressed="true"],
+	.dd-widths > button[aria-checked="true"] {
 		background: var(--dd-chosen);
 		border-color: var(--dd-primary, var(--dd-ink));
 		color: var(--dd-ink);

@@ -5,7 +5,9 @@ import {
 	dashboardKeyIssues,
 	displayOf,
 	documentDisplayIssues,
+	documentKindIssues,
 	type Issue,
+	kindsWith,
 	layoutWidgetIssues,
 	type Model,
 	refuseStart,
@@ -74,6 +76,7 @@ export function checkedDashboards(
 	model: DashOptions["model"],
 ): CheckedDashboard[] {
 	const dashboards = options.dashboards ?? [];
+	const kinds = kindsWith(options.kinds);
 	refuseStart("DASHBOARD_KEY_DUPLICATE", dashboardKeyIssues(dashboards));
 	return dashboards.map((d) => {
 		const loaded = loadDocument(d.document);
@@ -88,6 +91,9 @@ export function checkedDashboards(
 		const wrong = documentDisplayIssues(loaded.doc, model);
 		if (wrong.length > 0)
 			throw new DashboardDocumentError(d.key, "has display options to fix", wrong);
+		const unfit = documentKindIssues(loaded.doc, kinds);
+		if (unfit.length > 0)
+			throw new DashboardDocumentError(d.key, "has widgets their kinds refuse", unfit);
 		// A filter on a field the model does not have narrows nothing and says nothing: a
 		// mistake to fix too. The host wrote the model, so a typo is offered any field it shows.
 		const fields = controlFieldIssues(loaded.doc.controls, model, () => true).map((found) => ({

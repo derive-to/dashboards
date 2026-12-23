@@ -15,10 +15,14 @@ import { isSummary, isTotal } from "./table-scale";
 // One row of a table: its cells, a run of marks that fold dimensions as one heading, and what
 // a click on it opens.
 
-/** Cells as table cells: a run of equal marks is one cell spanning its columns. */
-function spans(cells: readonly ResultCell[]): { cell: ResultCell; at: number; span: number }[] {
+/** The cells of the columns in sight as table cells: a run of equal marks is one cell spanning its columns. */
+function spans(
+	cells: readonly ResultCell[],
+	places: readonly number[],
+): { cell: ResultCell; at: number; span: number }[] {
 	const out: { cell: ResultCell; at: number; span: number }[] = [];
-	for (const [at, cell] of cells.entries()) {
+	for (const at of places) {
+		const cell = cells[at] ?? null;
 		const last = out.at(-1);
 		if (last !== undefined && isMark(cell) && isMark(last.cell) && last.cell.mark === cell.mark)
 			last.span += 1;
@@ -29,10 +33,12 @@ function spans(cells: readonly ResultCell[]): { cell: ResultCell; at: number; sp
 
 export type RowProps = Pick<
 	CellAt,
-	"format" | "measured" | "whole" | "place" | "cards" | "time"
+	"format" | "measured" | "whole" | "place" | "cards" | "time" | "widths"
 > & {
 	cells: readonly ResultCell[];
 	columns: readonly ResultColumn[];
+	/** The places of the columns in sight, in their order. */
+	places: readonly number[];
 	/** Whether the total is the next row: this one's rule is then drawn in full. */
 	ruled: boolean;
 	comparison: ReturnType<typeof useComparisons>;
@@ -91,16 +97,23 @@ export function useComparisons(
 const openOf = (drill: TileDrill | undefined, cells: RowProps["cells"]) =>
 	drill?.isOpen?.(cells) === true ? true : undefined;
 
+/** The place of the column that names a row: the first group in sight, or -1. */
+function headingOf(columns: readonly ResultColumn[], places: readonly number[]): number {
+	const isGroup = (column: ResultColumn | undefined) =>
+		column !== undefined && roleOf(column) === "dimension";
+	return places.find((place) => isGroup(columns[place])) ?? -1;
+}
+
 /** One table row. A row that folds dimensions is a summary, labelled where it folds them. */
 function RowOf(props: RowProps) {
-	const { cells, columns, ruled, drill, ...at } = props;
+	const { cells, columns, places, ruled, drill, ...at } = props;
 	const compare = props.comparison?.(cells);
 	const mark = markOf(cells);
 	// One line: the row opens whole, its heading cell holding the button. Several: each value
 	// cell drills its own line. Either way the button is inside a cell (`rowMark`).
 	const whole = rowMark(compare ? undefined : drill?.props(cells));
-	const placed = spans(cells);
-	const heading = columns.findIndex((column) => roleOf(column) === "dimension");
+	const placed = spans(cells, places);
+	const heading = headingOf(columns, places);
 	const holder = placed.some((s) => s.at === heading) ? heading : (placed[0]?.at ?? 0);
 	const markAt = (place: number, column: ResultColumn | undefined) => {
 		if (whole.button !== undefined) return place === holder ? whole.button : undefined;

@@ -7,14 +7,14 @@ import {
 	type DashAdapter,
 	type Draft,
 	editedDisplayIssues,
-	type Model,
+	editedKindIssues,
 	type Row,
 	reduceAll,
 	type Tenant,
 } from "@derive-to/dashboards-core";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
-import { writeCommands } from "./commands";
+import { keptOf, lastCommand, movedBy, writeCommands } from "./commands";
 import {
 	advanceDraft,
 	draftOf,
@@ -24,6 +24,7 @@ import {
 	now,
 	openDraft,
 } from "./rows";
+import { KIT, type StoreRules } from "./rules";
 
 /** Applying edits to a draft: each batch all or nothing, each command once. */
 
@@ -66,18 +67,43 @@ async function newCommands(
 	return { fresh, acknowledged };
 }
 
-/** The draft row's summary after one more edit: a step more, the widgets it names, the next sequence. */
-function summed(row: Row, current: Draft, fresh: readonly Command[]) {
+/** The draft row's summary after one more edit: a step more unless it joins the last, the widgets it names, the next sequence. */
+function summed(row: Row, at: { current: Draft; joins: boolean }, fresh: readonly Command[]) {
 	const moved = fresh.flatMap((c) => {
 		const body = bodyOf(c);
-		return body.type === "widget.move" ? [body.id] : [];
+		return movedBy(body);
 	});
 	const named = new Set([...namedOf(row), ...moved]);
 	return {
-		steps: current.steps + 1,
+		steps: at.current.steps + (at.joins ? 0 : 1),
 		named: [...named].toSorted(),
 		next_seq: Number(row.next_seq) + fresh.length,
 	};
+}
+
+/** The widget and the name of the step every command of a batch continues; none when they do not. */
+function namedStep(commands: readonly CommandBody[]) {
+	const [first] = commands;
+	if (first?.type !== "widget.update" || first.step === undefined) return;
+	const { id, step } = first;
+	const all = commands.every((c) => c.type === "widget.update" && c.id === id && c.step === step);
+	return all ? { id, step } : undefined;
+}
+
+/**
+ * The step a batch continues: the last one, when it named itself the same on the same widget and
+ * the same person made it. Typing sends an edit at each pause, and is one step to Undo.
+ */
+async function joinedStep(
+	tx: DashAdapter,
+	draftId: unknown,
+	{ fresh, by }: { fresh: readonly Command[]; by: string | undefined },
+): Promise<number | undefined> {
+	const named = namedStep(fresh.map((c) => bodyOf(c)));
+	if (named === undefined) return undefined;
+	const last = await lastCommand(tx, draftId);
+	const before = last === undefined || last.by !== by ? undefined : namedStep([last.body]);
+	return before?.id === named.id && before.step === named.step ? last?.revision : undefined;
 }
 
 /**
@@ -91,11 +117,12 @@ export function applyDraft(
 		tenant: Tenant;
 		id: string;
 		author: Author;
+		by?: Author;
 		expectedRevision: number;
 		expectedGeneration?: number;
 		commands: readonly Command[];
 	},
-	model?: Model,
+	{ model, kinds = KIT }: StoreRules = {},
 ): Promise<{ draft: Draft; acknowledged: readonly CommandId[] }> {
 	return inTransaction(db, async (tx) => {
 		const { row } = await openDraft(tx, a);
@@ -115,21 +142,32 @@ export function applyDraft(
 			});
 		// Checked here, where an edit arrives, and not in the reducer: a draft's stored commands are
 		// replayed through the reducer, and one accepted before options were typed must still replay.
-		const wrong = editedDisplayIssues(current.doc, outcome.doc, model);
+		const wrong = [
+			...editedKindIssues(current.doc, outcome.doc, kinds),
+			...editedDisplayIssues(current.doc, outcome.doc, model),
+		];
 		if (wrong[0] !== undefined)
 			throw new HttpError(400, "EDIT_REFUSED", wrong[0].message, { issues: wrong });
 		const revision = current.revision + 1;
+		const step = await joinedStep(tx, row.id, { fresh, by: a.by?.id });
 		const at = now();
 		const first = Number(row.next_seq);
-		const set = { spec: outcome.doc, revision, ...summed(row, current, fresh), updated_at: at };
+		const set = {
+			spec: outcome.doc,
+			revision,
+			...summed(row, { current, joins: step !== undefined }, fresh),
+			updated_at: at,
+		};
 		await advanceDraft(tx, row, set);
 		const added = await Promise.all(
-			fresh.map(async (c) => ({
-				commandId: c.commandId,
-				body: bodyOf(c),
-				revision,
-				digest: await digestOf(c),
-			})),
+			fresh.map((c) =>
+				keptOf({
+					commandId: c.commandId,
+					body: bodyOf(c),
+					revision: step ?? revision,
+					...(a.by === undefined ? {} : { by: a.by.id }),
+				}),
+			),
 		);
 		await writeCommands(tx, { draftId: row.id, commands: added, first, at });
 		const draft = draftOf({ ...row, ...set });

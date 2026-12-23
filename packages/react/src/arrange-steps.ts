@@ -1,5 +1,14 @@
-import { GRID_COLUMNS, type LayoutItem, placeItem, type Tab } from "@derive-to/dashboards-core";
+import {
+	arrangeCommands,
+	type CommandBody,
+	GRID_COLUMNS,
+	type LayoutItem,
+	placeItem,
+	type Tab,
+	toTabCommands,
+} from "@derive-to/dashboards-core";
 import type { DraftEditor } from "./draft";
+import { type Boxes, type Landing, landed } from "./landing";
 
 export type Mode = "move" | "resize";
 /**
@@ -22,6 +31,8 @@ export type Drag = {
 	last: { clientX: number; clientY: number };
 	/** The smallest the tile's kind reads at, which a resize never goes under. */
 	least: Size;
+	/** Where the other tiles were drawn when it began. */
+	boxes: Boxes;
 };
 
 type Size = { w: number; h: number };
@@ -214,23 +225,36 @@ export function follow(d: Drag, event?: { clientX: number; clientY: number }) {
 }
 
 /**
- * Sends a tile's new place as one `widget.move`, fitted the way the server will fit it, and
- * holds the preview there until the draft has it. A place that did not change sends nothing.
+ * Sends where a tile landed as one edit, and holds the preview there until the draft has it: a
+ * `widget.move` fitted the way the server will fit it, the whole tab where other tiles changed
+ * size with it, or the tile taken to another tab. A place that did not change sends nothing.
  */
 export async function commit(
 	edit: DraftEditor,
 	tab: Tab,
-	wanted: LayoutItem,
-	show: (item?: LayoutItem) => void,
+	wanted: Landing,
+	show: (landing?: Landing) => void,
 ) {
-	const placed = placeItem(tab.layout, wanted).find((i) => i.widget === wanted.widget) ?? wanted;
-	const before = tab.layout.find((i) => i.widget === wanted.widget);
-	if (same(before, placed)) {
+	const commands = landingCommands(edit, tab, wanted);
+	if (commands.length === 0) {
 		show();
 		return;
 	}
-	show(placed);
-	const { widget: id, ...at } = placed;
-	await edit.apply([{ type: "widget.move", id, tab: tab.id, at }]);
+	show(wanted.tab === undefined ? wanted : undefined);
+	await edit.apply(commands);
 	show();
+}
+
+function landingCommands(edit: DraftEditor, tab: Tab, wanted: Landing): CommandBody[] {
+	const { widget } = wanted.item;
+	if (wanted.tab !== undefined)
+		return edit.draft === undefined
+			? []
+			: toTabCommands(edit.draft.doc, tab.id, [widget], wanted.tab);
+	if (wanted.layout !== undefined) return arrangeCommands(tab, wanted.layout);
+	const placed = landed(tab, wanted).find((i) => i.widget === widget) ?? wanted.item;
+	const before = tab.layout.find((i) => i.widget === widget);
+	if (same(before, placed)) return [];
+	const { widget: id, ...at } = placed;
+	return [{ type: "widget.move", id, tab: tab.id, at }];
 }

@@ -38,6 +38,9 @@
 			"node": [
 				"./dist/node/index.d.mts"
 			],
+			"kinds": [
+				"./dist/core/kinds/entry.d.mts"
+			],
 			"core": [
 				"./dist/core/index.d.mts"
 			],
@@ -119,6 +122,10 @@
 			"dev-source": "./src/node/index.ts",
 			"types": "./dist/node/index.d.mts",
 			"default": "./dist/node/index.mjs"
+		},
+		"./kinds": {
+			"types": "./dist/core/kinds/entry.d.mts",
+			"default": "./dist/core/kinds/entry.mjs"
 		},
 		"./core": {
 			"types": "./dist/core/index.d.mts",
@@ -281,6 +288,10 @@
 			"./node": {
 				"types": "./dist/node/index.d.mts",
 				"default": "./dist/node/index.mjs"
+			},
+			"./kinds": {
+				"types": "./dist/core/kinds/entry.d.mts",
+				"default": "./dist/core/kinds/entry.mjs"
 			},
 			"./core": {
 				"types": "./dist/core/index.d.mts",

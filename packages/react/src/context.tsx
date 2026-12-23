@@ -13,13 +13,18 @@ import {
 	type MouseEvent,
 	type ReactNode,
 	useContext,
+	useEffect,
 	useMemo,
 	useState,
 } from "react";
 import { SWRConfig, unstable_serialize } from "swr";
 import { type AnswerMemory, createAnswerMemory } from "./answer-memory";
 import { contextKeyFor, type DashboardsClient } from "./client";
+import { createEditors, EditorsContext } from "./editor";
 import { FilterBar, type FilterBarOptions, type FilterBarProps } from "./FilterBar";
+import { warnOfOldForms } from "./kinds/old-forms";
+import type { KindView } from "./kinds/types";
+import { renderersOf } from "./kinds/view";
 import { modeOf } from "./local-mode";
 import type { LocalOptions } from "./local-tiles";
 import { ENGLISH, type Messages } from "./messages";
@@ -51,6 +56,9 @@ type Value = {
 	client: DashboardsClient;
 	/** The key of the provider's `context` ("absent" for none): every answer that depends on it is kept by it. */
 	contextKey: string;
+	/** The provider's `context` itself, for the views of a host's own kinds. */
+	context: unknown;
+	viewerKey: string | undefined;
 	components: Components;
 	link?: LinkComponent;
 	renderers: Record<string, TileRenderer>;
@@ -101,7 +109,17 @@ export type DashboardsProviderProps = {
 	 * on it reads again in place, an open drill closes and listed records start over.
 	 */
 	context?: unknown;
-	/** Renderers by widget kind, added to the built-in "number" and "table". */
+	/**
+	 * The host's own kinds and how each is drawn (`kindView`), and its own look for a kind of the
+	 * library's: drawn, edited and offered as the library's are. Keep the list outside the
+	 * component, so it is the same one on every draw. Give the server the same kinds.
+	 */
+	kinds?: readonly KindView[];
+	/**
+	 * How the library's own kinds are drawn, by kind, added to the built-in "number" and "table": a
+	 * chart kit's renderers, or your own look for one. A kind of your own goes in `kinds`; one given
+	 * here is still drawn, with a warning while developing.
+	 */
 	renderers?: Record<string, TileRenderer>;
 	locale?: string;
 	/** Words to show instead of the English defaults; any subset. */
@@ -312,7 +330,8 @@ function useMemory(viewerKey: string | undefined, scope: string) {
 }
 
 export function DashboardsProvider(props: DashboardsProviderProps) {
-	const { client, renderers, locale, messages, viewerKey, authorName, link, components } = props;
+	const { client, renderers, kinds, locale, messages, viewerKey, authorName, link, components } =
+		props;
 	const { onError } = props;
 	const motion = useMotionSettings(props.motion);
 	const csv = props.csv !== false;
@@ -330,13 +349,21 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 	if (initial !== undefined && initial.scope !== preloadScope) setInitial(undefined);
 	const served = initial?.scope === preloadScope ? initial : undefined;
 	const cache = useCacheConfig(served === undefined ? undefined : props.dashboards, contextKey);
+	const views = useMemo(() => renderersOf(kinds ?? []), [kinds]);
+	useEffect(() => {
+		warnOfOldForms(renderers);
+	}, [renderers]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the context is read by its key, so an equal one made again is the same.
+	const context = useMemo(() => props.context, [contextKey]);
 	const value = useMemo(
 		() => ({
 			client: bound,
 			contextKey,
+			context,
+			viewerKey,
 			cacheScope,
 			memory,
-			renderers: { ...BUILTIN_RENDERERS, ...renderers },
+			renderers: { ...BUILTIN_RENDERERS, ...renderers, ...views },
 			...(locale === undefined ? {} : { locale }),
 			messages: withDefaultMessages(messages),
 			csv,
@@ -355,6 +382,9 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			cacheScope,
 			memory,
 			renderers,
+			views,
+			context,
+			viewerKey,
 			locale,
 			messages,
 			csv,
@@ -367,10 +397,13 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			onError,
 		],
 	);
+	const [editors] = useState(createEditors);
 	return (
 		<SWRConfig key={cacheScope} value={cache}>
 			<MotionContext.Provider value={motion}>
-				<Context.Provider value={value}>{props.children}</Context.Provider>
+				<Context.Provider value={value}>
+					<EditorsContext.Provider value={editors}>{props.children}</EditorsContext.Provider>
+				</Context.Provider>
 			</MotionContext.Provider>
 		</SWRConfig>
 	);

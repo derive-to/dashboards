@@ -4,6 +4,7 @@ import type { MemberId } from "../model/define";
 import type { TypedQuery } from "../query/types";
 import type { DashInput } from "./options";
 import type { DashEndpoint, DashPlugin } from "./plugin";
+import type { DashboardStore } from "./store";
 import type { Viewer } from "./viewer";
 
 type HasDuplicateId<P, Seen = never> = P extends readonly [
@@ -122,6 +123,13 @@ export type Dash<O extends DashInput, Core = undefined> = {
 	call: (path: string, input?: ServerCallInput) => Promise<unknown>;
 	/** Every endpoint's path and method, the library's and each plugin's. */
 	routes: readonly { path: string; method: "GET" | "POST" }[];
+	/**
+	 * The store behind the endpoints, for the host's own code: saving a whole document (an import,
+	 * a template, its own editor) and following versions out. It checks documents, never who is
+	 * asking: that is the host's to decide first. A host whose `database` is made per request
+	 * passes that request.
+	 */
+	store: (request?: Request) => DashboardStore;
 	options: O;
 };
 

@@ -1,10 +1,13 @@
 import type { HostContext } from "../context/types";
+import type { Doc } from "../document/types";
 import type { CustomSource } from "../engine/custom/request";
 import type { QueryProvider } from "../engine/provider/request";
+import type { WidgetKind } from "../kinds/types";
 import type { Model } from "../model/types";
 import type { CompositionPolicy } from "../query/compose";
 import type { ItemLinks } from "../query/drill/links";
 import type { CodeDashboard } from "./dashboard";
+import type { Mirror } from "./mirror";
 import type { DashPlugin } from "./plugin";
 import type { Awaitable, ConnectionId, IanaZone, WeekStart } from "./primitives";
 import type { QueryConnection } from "./source";
@@ -66,6 +69,21 @@ export type DashOptions = {
 	 * in code need no database.
 	 */
 	database?: DashAdapter | ((request: Request, at: RequestAt<never>) => DashAdapter);
+	/**
+	 * Fills a saved document in for one viewer before it is shown or run: a value the host works
+	 * out per person or per context, such as the site they are at. Editing and saving always use
+	 * the document as saved. It may change titles, options and queries, never which tabs, widgets,
+	 * kinds, controls or lock there are.
+	 */
+	resolveDocument?: (
+		document: Doc,
+		at: { request: Request; viewer: Viewer; context: never },
+	) => Awaitable<Doc>;
+	/**
+	 * A copy of every dashboard kept in step in the same database (`Mirror`): for a product
+	 * moving onto the library while its own dashboard table is still read and written.
+	 */
+	mirror?: Mirror;
 	/** Off by default. Writes one `dd_query_log` row per answered query, for `check --perf`. */
 	queryLog?: boolean;
 	/**
@@ -84,6 +102,11 @@ export type DashOptions = {
 	 * dashboard's widget of any other kind is refused at start, naming the kinds there are.
 	 */
 	widgetKinds?: readonly string[];
+	/**
+	 * Your own kinds of widget (`defineKind`): a widget's options are checked with its kind's
+	 * schema on every write, and a code dashboard may use them with no `widgetKinds`.
+	 */
+	kinds?: readonly WidgetKind[];
 	/** The effective renderer kinds of the paired dashboard UI, for agent discovery. */
 	rendererKinds?: readonly string[];
 	model: Model;

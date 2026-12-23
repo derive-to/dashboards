@@ -1,0 +1,125 @@
+import { canonical, type DateRange, isDateRange } from "@derive-to/dashboards-core";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { exportRows } from "../export/csv";
+import type { CellFormat, Messages } from "../messages";
+import { BoardFactsContext, OwnFileContext } from "./context";
+import { answerFrom, readyOwn } from "./rows";
+import type { BoardFacts, KindView, OwnData, OwnRequest, OwnRows, Ready, SortBy } from "./types";
+
+/** A tile drawn outside a dashboard (in a page that edits one): no filters. */
+const NO_FACTS: Partial<BoardFacts> & Pick<BoardFacts, "scope" | "controls" | "picks"> = {
+	scope: { bySource: {} },
+	controls: [],
+	picks: {},
+};
+
+/** The dates in force: the viewer's pick, else the dashboard's. */
+function datesOf({ controls, picks, scope }: typeof NO_FACTS): DateRange | undefined {
+	const control = controls.find((c) => c.kind === "date_range");
+	const picked = control === undefined ? undefined : picks[control.id];
+	return picked !== undefined && isDateRange(picked) ? picked : scope.dateRange;
+}
+
+/** What the rows are asked for now, one object while nothing they depend on changes. */
+function useRequest(options: unknown, sort: SortBy | undefined): OwnRequest {
+	const facts = useContext(BoardFactsContext) ?? NO_FACTS;
+	const { scope, controls, picks, dashboardId } = facts;
+	const dateRange = datesOf(facts);
+	const key = canonical([options, dashboardId, scope, controls, picks, sort].map((v) => v ?? null));
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the key is all of it as text, so an equal request made again is the same.
+	return useMemo(
+		() => ({
+			key,
+			dashboardId,
+			scope: dateRange === undefined ? scope : { ...scope, dateRange },
+			dateRange,
+			controls,
+			picks,
+			sort,
+		}),
+		[key],
+	);
+}
+
+/** The rows to draw of what a read gave: those asked for, else the last that were, being updated. */
+function drawnOf(data: OwnData, key: string): { rows: OwnRows; updating: boolean } | undefined {
+	if (data.state === "failed") return undefined;
+	const rows = data.state === "ready" ? data.rows : data.before;
+	if (rows === undefined) return undefined;
+	return { rows, updating: data.state !== "ready" || rows.for !== key };
+}
+
+type Failed = Extract<OwnData, { state: "failed" }>;
+
+/**
+ * The rows a kind's view reads itself, as its Tile takes them. The order a person asks for is
+ * part of what is asked, so it is of every row, not of those here. An answer to an earlier
+ * question never takes the place of a later one's: it is drawn as being updated.
+ */
+export function useOwnRows(a: {
+	read: NonNullable<KindView["useData"]>;
+	options: unknown;
+	context: unknown;
+	format: CellFormat & { messages: Messages };
+	widgetId: string;
+}): Ready | Failed | { state: "loading" } {
+	const { read, options, format, widgetId } = a;
+	const [sort, setSort] = useState<SortBy>();
+	const request = useRequest(options, sort);
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `kindView` tied the view to its kind's context; the provider holds the host's own
+	const data = read({ options, request, context: a.context as never });
+	const kept = useRef<OwnRows | undefined>(undefined);
+	const drawn = drawnOf(data, request.key);
+	// The latest rows to what is asked now: what a reader sees while the next question is out.
+	if (drawn !== undefined && !drawn.updating) kept.current = drawn.rows;
+	const rows = drawn !== undefined && !drawn.updating ? drawn.rows : (kept.current ?? drawn?.rows);
+	useOwnFile(rows, format.messages, widgetId);
+	const { locale, messages, timeZone } = format;
+	const ready = useMemo(
+		() =>
+			rows === undefined
+				? undefined
+				: readyOwn(rows, {
+						widgetId,
+						format: {
+							messages,
+							...(locale === undefined ? {} : { locale }),
+							...(timeZone === undefined ? {} : { timeZone }),
+						},
+					}),
+		[rows, widgetId, messages, locale, timeZone],
+	);
+	return useMemo(() => {
+		if (data.state === "failed") return data;
+		if (ready === undefined) return { state: "loading" };
+		const sorts = ready.columns.some((column) => column.sortable);
+		return {
+			...ready,
+			...(rows?.for === request.key ? {} : { updating: true as const }),
+			...(sorts ? { sorted: sort, sort: setSort } : {}),
+		};
+	}, [data, ready, rows, request.key, sort]);
+}
+
+/** Offers the rows as a file in the tile's menu: every row where the view can read them all. */
+function useOwnFile(rows: OwnRows | undefined, messages: Messages, widgetId: string) {
+	const offer = useContext(OwnFileContext);
+	const latest = useRef(rows);
+	latest.current = rows;
+	const any = rows !== undefined && rows.rows.length > 0;
+	useEffect(() => {
+		offer(
+			any
+				? () => {
+						const now = latest.current;
+						if (now === undefined) return Promise.resolve([]);
+						if (now.csv !== undefined) return now.csv();
+						return Promise.resolve(exportRows(answerFrom(now, widgetId), messages));
+					}
+				: undefined,
+		);
+		return () => {
+			offer();
+		};
+	}, [any, offer, messages, widgetId]);
+}

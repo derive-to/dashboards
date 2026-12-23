@@ -17,7 +17,7 @@ function inTurn<T>(answers: readonly (() => Promise<T>)[]) {
 }
 
 describe("the edit queue", () => {
-	it("goes on after a conflict whose reload also failed: the next edit still runs", async () => {
+	it("keeps an edit through a conflict whose reload also failed", async () => {
 		const applies: number[] = [];
 		// The first start opens the draft; the reload after the conflict fails.
 		const start = inTurn([
@@ -42,8 +42,8 @@ describe("the edit queue", () => {
 		);
 		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
 		fireEvent.click(await screen.findByRole("button", { name: "Remove Open tasks" }));
-		expect(await screen.findByText(/changed in another tab/u)).toBeTruthy();
-		fireEvent.click(await screen.findByRole("button", { name: "Remove Open tasks" }));
+		// The edit is kept, and sent again when asked.
+		fireEvent.click(await screen.findByRole("button", { name: "Retry save" }));
 		await expect.poll(() => applies.length).toBe(2);
 		expect(await screen.findByText("1 change")).toBeTruthy();
 	});

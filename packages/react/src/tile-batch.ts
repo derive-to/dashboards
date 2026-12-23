@@ -2,30 +2,41 @@ import {
 	MAX_TILES_PER_REQUEST,
 	type TileAnswer,
 	type TileLine,
+	type TileResult,
 	type TilesRequest,
 } from "@derive-to/dashboards-core";
-import { type Companions, withAnswers } from "./tile-queries";
+import { type Asked, type Companions, withAnswers } from "./tile-queries";
 
 type Entry = readonly [string, string];
 type Line = Extract<TileLine, { i: number }>;
 type Slot = TilesRequest["tiles"][number];
 
+const isRefused = (line: Line) => !line.ok || line.result.unreadable === true;
+
+/** A tile of one query, which is its own. */
+const ALONE: Asked = { lead: "main", others: [] };
+
 /** One collector per widget per request. Publish one complete result, even out of order. */
-function collector(count: number) {
-	const answers = new Map<string, TileAnswer>();
+function collector({ lead, others, optional }: Asked) {
+	const answers = new Map<string, TileResult>();
+	let own: TileAnswer | undefined;
 	let settled = false;
+	// A tile can be drawn without a query its kind does not need: its refusal is that one's alone.
+	const needs = (name: string) => name === lead || optional?.has(name) !== true;
 	return (slot: Slot, line: Line): Line | undefined => {
 		if (settled) return;
-		if (!line.ok || line.result.unreadable === true) {
+		const name = slot.query ?? "main";
+		if (isRefused(line) && needs(name)) {
 			settled = true;
 			return line;
 		}
-		answers.set(slot.query ?? "main", line.result);
-		const main = answers.get("main");
-		if (answers.size !== count || main === undefined) return;
-		answers.delete("main");
+		if (!line.ok) answers.set(name, { widgetId: slot.widgetId, error: line.error });
+		else if (name === lead) own = line.result;
+		else answers.set(name, line.result);
+		if (own === undefined || answers.size !== others.length) return;
 		settled = true;
-		return { ...line, result: withAnswers(main, Object.fromEntries(answers)) };
+		const result = withAnswers(own, Object.fromEntries(answers), lead);
+		return { i: line.i, ok: true, result };
 	};
 }
 
@@ -36,12 +47,16 @@ export function tileBatch(ordered: readonly Entry[], companions: Companions | un
 	const slots: { tile: Slot; entry: Entry; take: ReturnType<typeof collector> | undefined }[] = [];
 	for (const entry of ordered) {
 		const [widgetId] = entry;
-		const names = companions?.get(widgetId) ?? [];
-		const size = names.length + 1;
-		if (slots.length + size > MAX_TILES_PER_REQUEST) break;
+		const asked = companions?.get(widgetId);
+		const { others: names, lead } = asked ?? ALONE;
+		if (slots.length + names.length + 1 > MAX_TILES_PER_REQUEST) break;
 		entries.push(entry);
-		const take = size === 1 ? undefined : collector(size);
-		slots.push({ tile: { widgetId }, entry, take });
+		const take = asked === undefined ? undefined : collector(asked);
+		slots.push({
+			tile: { widgetId, ...(lead === "main" ? {} : { query: lead }) },
+			entry,
+			take,
+		});
 		for (const query of names) slots.push({ tile: { widgetId, query }, entry, take });
 	}
 	const seen = new Set<number>();

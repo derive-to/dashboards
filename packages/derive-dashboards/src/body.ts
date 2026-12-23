@@ -50,6 +50,9 @@ const draftVersion = {
 	expectedRevision: z.int().min(0),
 };
 
+/** An agent's edit goes on the draft of the person it acts for, instead of one of its own. */
+const forPerson = { forPerson: z.literal(true).exactOptional() };
+
 export const bodies = {
 	dashboard: strict({ dashboardId: id }),
 	tile: strict(tileRef),
@@ -117,9 +120,11 @@ export const bodies = {
 		/** Start from a published version of another dashboard, as a copy. */
 		from: strict({ dashboardId: id, version: z.int().min(1) }).exactOptional(),
 	}),
+	draft: strict({ dashboardId: id, ...forPerson }),
 	applyDraft: strict({
 		dashboardId: id,
 		...draftVersion,
+		...forPerson,
 		commands: z.array(commands).min(1).max(100).readonly(),
 	}),
 	publishDraft: strict({
@@ -129,13 +134,26 @@ export const bodies = {
 		/** The version the review was on top of: another one published since refuses it. */
 		head: z.int().min(0),
 	}),
-	undo: strict({ dashboardId: id, ...draftVersion }),
+	undo: strict({
+		dashboardId: id,
+		...draftVersion,
+		/** How many steps to take back: one unless said. */
+		count: z.int().min(1).max(1000).exactOptional(),
+		/** Take them back from this version, the last the caller published, as a new draft. */
+		published: z.int().min(1).exactOptional(),
+	}),
 	rebase: strict({
 		dashboardId: id,
 		...draftVersion,
 		head: z.int().min(0),
 		drop: z.array(id).max(100).readonly().exactOptional(),
 		restore: z.array(id).max(100).readonly().exactOptional(),
+		/** The clashes to take the other person's value of, each by the preview's `at`. */
+		theirs: z
+			.array(z.array(z.string().max(500)).min(1).max(8).readonly())
+			.max(500)
+			.readonly()
+			.exactOptional(),
 	}),
 	version: strict({ dashboardId: id, version: z.int().min(1) }),
 	versions: strict({ dashboardId: id, before: z.int().min(1).exactOptional() }),
@@ -159,7 +177,8 @@ const BODIES_BY_PATH = {
 	"/query/drill": bodies.drill,
 	"/dashboards/control-values": bodies.controlValues,
 	"/dashboards/new": bodies.newDashboard,
-	"/dashboards/draft/start": bodies.dashboard,
+	"/dashboards/draft/start": bodies.draft,
+	"/dashboards/draft/steps": bodies.draft,
 	"/dashboards/draft/apply": bodies.applyDraft,
 	"/dashboards/draft/undo": bodies.undo,
 	"/dashboards/draft/preview": bodies.dashboard,

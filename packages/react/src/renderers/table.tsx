@@ -1,9 +1,12 @@
 import { displayOf, type TileAnswer } from "@derive-to/dashboards-core";
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
+import { TileEditingContext } from "../kinds/context";
+import { columnsOf, namesOf } from "../kinds/rows";
 import { holdsRows, MoreRows, useRowLimit } from "./more-rows";
 import { fitted, type TileRendererProps } from "./props";
+import { type ShownColumns, shownColumns } from "./table-columns";
 import { nameCut, useFit } from "./table-fit";
-import { Head } from "./table-head";
+import { Head, type HeadingEdits } from "./table-head";
 import { drawnOf, measuredOf, partsOf } from "./table-measure";
 import { TableNotes } from "./table-notes";
 import { tableAnswer } from "./table-over";
@@ -62,7 +65,11 @@ function useRows(tile: Drawn, sort: Sort | undefined) {
 const PLAIN_ROWS = "tbody > tr:not(.dd-table-summary):not(.dd-table-more-row)";
 
 /** A table's tile with the answer it draws, and the answer that one is the whole of, when it is one. */
-type Drawn = TileRendererProps & { over: TileAnswer | undefined };
+type Drawn = TileRendererProps & {
+	over: TileAnswer | undefined;
+	/** Its columns as the answer has them, before the widget names them: what a heading edits. */
+	plain: TileAnswer;
+} & Pick<ShownColumns, "places" | "widths">;
 
 /**
  * Every row and column: the groups, then Other and the total under them. Over time and the
@@ -70,14 +77,27 @@ type Drawn = TileRendererProps & { over: TileAnswer | undefined };
  * buckets are what a row's small chart draws (`display.trend`).
  */
 export function TableTile(props: TileRendererProps) {
-	const answer = useMemo(() => tableAnswer(props.answer), [props.answer]);
-	const over = answer === props.answer ? undefined : props.answer;
-	return <Rows {...props} answer={answer} over={over} />;
+	const { widget } = props;
+	const plain = useMemo(() => tableAnswer(props.answer), [props.answer]);
+	const over = plain === props.answer ? undefined : props.answer;
+	const shown = useMemo(() => shownColumns(plain, widget), [plain, widget]);
+	return <Rows {...props} {...shown} plain={plain} over={over} />;
+}
+
+/** What its headings edit, on a dashboard being edited; none where the table is only read. */
+function useHeadingEdits({ plain, widget }: Drawn): HeadingEdits | undefined {
+	const editing = useContext(TileEditingContext) !== undefined;
+	return useMemo(() => {
+		if (!editing) return;
+		const names = namesOf(plain, widget.queries["main"]);
+		return { columns: columnsOf(plain, names), widget };
+	}, [editing, plain, widget]);
 }
 
 /** The table of the answer it is given. */
 function Rows(props: Drawn) {
 	const { columns, rows } = props.answer;
+	const { places, widths } = props;
 	const [sort, setSort] = useState<Sort>();
 	const [table, fit] = useFit(props.answer);
 	const cards = fit === "cards";
@@ -86,11 +106,14 @@ function Rows(props: Drawn) {
 	const comparison = useComparisons(columns, comparisons, props.drill, props);
 	const { answer, widget } = props;
 	const parts = useMemo(() => partsOf({ answer, widget }), [answer, widget]);
+	const edits = useHeadingEdits(props);
 	const row = (place: number, i: number) => (
 		<Row
 			key={place}
 			cells={rows[place] ?? []}
 			columns={columns}
+			places={places}
+			widths={widths}
 			format={props}
 			time={props.answer.time}
 			measured={measured}
@@ -116,6 +139,9 @@ function Rows(props: Drawn) {
 			>
 				<Head
 					columns={columns}
+					places={places}
+					widths={widths}
+					edits={edits}
 					sort={sort}
 					onSort={sortable(rows) ? setSort : undefined}
 					cards={cards}
@@ -127,7 +153,7 @@ function Rows(props: Drawn) {
 					{/* Where the rows not drawn would be, so what is read down the table adds up. */}
 					{holdsRows(more) ? (
 						<tr className="dd-table-more-row" role={cards ? "row" : undefined}>
-							<td colSpan={columns.length} role={cards ? "cell" : undefined}>
+							<td colSpan={places.length} role={cards ? "cell" : undefined}>
 								<MoreRows
 									{...more}
 									rows={table}

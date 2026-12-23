@@ -98,6 +98,7 @@ const REFUSED: Record<string, unknown> = {
 		commands: [{ commandId: "c", type: "meta.set", title: "T" }],
 	},
 	"/dashboards/draft/undo": { dashboardId: D, expectedRevision: 0 },
+	"/dashboards/draft/steps": { dashboardId: D },
 	"/dashboards/draft/preview": { dashboardId: D },
 	"/dashboards/draft/rebase": { dashboardId: D, expectedRevision: 0, head: 0 },
 	"/dashboards/draft/publish": { dashboardId: D, expectedRevision: 0, requestId: "r", head: 0 },

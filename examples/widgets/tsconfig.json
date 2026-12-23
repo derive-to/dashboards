@@ -1,0 +1,15 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"allowImportingTsExtensions": true,
+		"jsx": "react-jsx",
+		"types": ["node", "emscripten"],
+		"lib": ["esnext", "dom", "dom.iterable"],
+		"paths": {
+			"derive-dashboards/core": ["../../packages/core/src/index.ts"],
+			"derive-dashboards/kinds": ["../../packages/core/src/kinds/entry.ts"],
+			"derive-dashboards/react": ["../../packages/react/src/index.ts"]
+		}
+	},
+	"include": ["**/*.ts", "**/*.tsx"]
+}

@@ -1,0 +1,91 @@
+body {
+	margin: 0;
+	padding: 16px;
+	background: var(--dd-bg);
+	color: var(--dd-ink);
+	font-family: var(--dd-font);
+}
+nav {
+	display: flex;
+	gap: 12px;
+	margin-bottom: 16px;
+}
+nav a {
+	color: var(--dd-muted);
+}
+nav a[aria-current] {
+	color: var(--dd-ink);
+	font-weight: 600;
+}
+.ward ul {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+	gap: 8px;
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+}
+.ward li {
+	display: grid;
+	gap: 4px;
+	padding: 12px;
+	border: 1px solid var(--dd-line);
+	border-radius: var(--dd-radius);
+}
+.ward li b {
+	font-size: 24px;
+	justify-self: start;
+}
+.ward li[data-short="true"] {
+	background: var(--dd-bad-soft);
+}
+.goal {
+	display: grid;
+	gap: 6px;
+	justify-items: start;
+}
+.goal b {
+	font-size: 28px;
+}
+.goal progress {
+	width: 100%;
+	accent-color: var(--dd-accent);
+}
+.goal-editor {
+	display: grid;
+	gap: 12px;
+	justify-items: start;
+}
+.words {
+	width: 100%;
+	margin: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	resize: none;
+}
+.stories table,
+.house {
+	width: 100%;
+	border-collapse: collapse;
+}
+.stories th,
+.stories td,
+.house th,
+.house td {
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--dd-line);
+	text-align: start;
+}
+.stories button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+}
+.house [data-type="number"] {
+	text-align: end;
+	font-variant-numeric: tabular-nums;
+}

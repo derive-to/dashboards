@@ -11,7 +11,7 @@ import { modeOf } from "./local-mode";
 import { createLocalTiles } from "./local-tiles";
 import { type TileSource, tileKeys } from "./tile-keys";
 import type { TilePriority } from "./tile-priority";
-import { type Companions, companionsFor } from "./tile-queries";
+import { asksNothing, type Companions, companionsFor } from "./tile-queries";
 import { createTileQueue } from "./tile-queue";
 import { createTileStore, RETRY, type Stale } from "./tile-store";
 
@@ -117,7 +117,7 @@ function collect(
 	const notUpdated = new Map<string, Stale>();
 	let updating = false;
 	for (const [widgetId, key] of keys) {
-		const names = companions.get(widgetId);
+		const names = companions.get(widgetId)?.others;
 		const shown = store.shown(widgetId, key, source, names);
 		if (shown !== undefined) results.set(widgetId, shown);
 		if (!store.answered(key)) {
@@ -220,7 +220,7 @@ export function useTiles(
 						refreshKey: a.refreshKey,
 						contextKey,
 						companions,
-						drawsItself: (kind) => renderers[kind]?.drawsItself === true,
+						asksNothing: (widget) => asksNothing(renderers[widget.kind], widget),
 					}),
 		[dashboardId, doc, tab, picks, sourceText, renderers, companions, a.refreshKey, contextKey],
 	);

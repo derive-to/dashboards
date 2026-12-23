@@ -7,8 +7,14 @@ import { type Ghost, type Mark, marksOf, versionMarks } from "./marks";
 import type { Review } from "./review";
 import type { TileSource } from "./tile-keys";
 
-/** Which side panel is open: the review, or the history timeline. */
-export type PanelName = "review" | "history" | undefined;
+/** Which side panel is open: the review, the history timeline, or one of those a draft has. */
+export type PanelName = "review" | "history" | DraftPanel | undefined;
+
+/** What can be added, the steps taken, and the dashboard's filters and dates: they go with the draft. */
+type DraftPanel = "add" | "steps" | "filters";
+
+const ofDraft = (panel: PanelName): panel is DraftPanel =>
+	panel === "add" || panel === "steps" || panel === "filters";
 
 /** The side panel, the version previewed from history, and the tile a review row points at. */
 export function usePanels(dashboardId: string, edit: DraftEditor, review: Review) {
@@ -32,6 +38,7 @@ export function usePanels(dashboardId: string, edit: DraftEditor, review: Review
 		void review.open();
 	};
 	useReviewFollowsDraft(panel === "review", edit, review, close);
+	if (edit.draft === undefined && ofDraft(panel)) setPanel(undefined);
 	return {
 		panel,
 		previewing,
@@ -42,6 +49,15 @@ export function usePanels(dashboardId: string, edit: DraftEditor, review: Review
 		openReview,
 		openHistory: () => {
 			setPanel("history");
+		},
+		openAdd: () => {
+			setPanel("add");
+		},
+		openSteps: () => {
+			setPanel("steps");
+		},
+		openFilters: () => {
+			setPanel("filters");
 		},
 		toggleHistory: () => {
 			if (panel === "history") close();
@@ -140,11 +156,16 @@ export function showing(a: {
 	edit: DraftEditor;
 	review: Review;
 	panels: ReturnType<typeof usePanels>;
+	/** The draft as its readers will see it: nothing marked, and nothing to arrange. */
+	asReader?: boolean;
 }): Shown {
 	const { previewDoc, previewing } = a.panels;
 	if (previewDoc !== undefined && previewing !== undefined)
 		return versionShown(a.live, previewDoc, previewing, a.tabId);
-	return draftShown({ ...a, reviewing: a.panels.panel === "review" });
+	const shown = draftShown({ ...a, reviewing: a.panels.panel === "review" });
+	return a.asReader === true
+		? { ...shown, marks: new Map(), ghosts: [], arrangeable: false }
+		: shown;
 }
 
 /** Whether a key went to a field the person is typing in. */
@@ -168,6 +189,14 @@ function boardEscape(event: KeyboardEvent, typing: boolean): boolean {
 	return event.key === "Escape" && !typing && !event.defaultPrevented;
 }
 
+/** The step a key takes with Ctrl or Cmd held: Z back, Shift+Z or Ctrl+Y forward again. */
+function stepKey(event: KeyboardEvent): "undo" | "redo" | undefined {
+	const key = event.key.toLowerCase();
+	if (key === "y" && event.ctrlKey) return "redo";
+	if (key !== "z") return undefined;
+	return event.shiftKey ? "redo" : "undo";
+}
+
 /** The keys a draft listens for: Undo, Redo, Review and publish, and Escape to close a panel. */
 export function useShortcuts(a: { edit: DraftEditor; onReview: () => void; onEscape: () => void }) {
 	const latest = useRef(a);
@@ -177,11 +206,14 @@ export function useShortcuts(a: { edit: DraftEditor; onReview: () => void; onEsc
 			const { edit, onReview, onEscape } = latest.current;
 			const typing = isTyping(event);
 			if (boardEscape(event, typing)) onEscape();
-			if (edit.draft === undefined || typing || !(event.metaKey || event.ctrlKey)) return;
-			if (event.key.toLowerCase() === "z") {
+			// Undo works after a publish too: it opens a draft without the last step.
+			const idle = edit.draft === undefined && !edit.canUndo;
+			if (idle || typing || !(event.metaKey || event.ctrlKey)) return;
+			const step = stepKey(event);
+			if (step !== undefined) {
 				event.preventDefault();
-				void (event.shiftKey ? edit.redo() : edit.undo());
-			} else if (event.key === "Enter") {
+				void edit[step]();
+			} else if (event.key === "Enter" && edit.draft !== undefined) {
 				event.preventDefault();
 				reviewOrPublish(onReview);
 			}

@@ -15,6 +15,10 @@
 			]
 		},
 		"examples/cutback": { "entry": ["screen.tsx"] },
+		"examples/widgets": {
+			"entry": ["page.tsx"],
+			"ignoreDependencies": ["@derive-to/dashboards-core", "@derive-to/dashboards-react"]
+		},
 		"examples/acme": {
 			"entry": ["derive-dashboards.config.ts", "test/**/*.test-d.ts"],
 			"project": [

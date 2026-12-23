@@ -79,6 +79,8 @@ export const TABLES = {
 			based_on: { type: "integer", nullable: true },
 			restored_from: { type: "integer", nullable: true },
 			message: optionalText,
+			/** The steps it was made in on the version before, so its author can take one back after. */
+			edits: { type: "json", nullable: true },
 			created_at: at,
 		},
 		primaryKey: ["id"],
@@ -148,8 +150,11 @@ export const TABLES = {
 			command_id: text,
 			digest: text,
 			body: json,
+			/** The step the command is part of: the revision its first command was applied at. */
 			revision: integer,
 			seq: integer,
+			/** Who made it, when not the draft's author: an agent on the draft of its person. */
+			by_id: optionalText,
 			created_at: at,
 		},
 		primaryKey: ["draft_id", "command_id"],

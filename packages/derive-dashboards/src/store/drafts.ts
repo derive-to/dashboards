@@ -81,6 +81,69 @@ async function targetRow(
 }
 
 /**
+ * A new draft of a dashboard for an author who has none open, from a document and the version it
+ * is: the row they have, opened again as its next generation, or their first.
+ */
+export async function openFresh(
+	tx: DashAdapter,
+	a: { tenant: Tenant; author: Author; id: string; doc: Doc; version: number },
+): Promise<Row> {
+	const existing = await draftRow(tx, a.id, a.author);
+	const fresh = {
+		state: "open",
+		closed_by: null,
+		revision: 0,
+		base_version: a.version,
+		spec: a.doc,
+		base_spec: a.doc,
+		for_id: a.author.kind === "agent" ? (a.author.for ?? null) : null,
+		steps: 0,
+		named: [],
+		next_seq: 0,
+		updated_at: now(),
+	};
+	if (existing === null) {
+		const data = {
+			id: crypto.randomUUID(),
+			dashboard_id: a.id,
+			tenant_hash: await tenantHash(a.tenant),
+			author_id: draftAuthorId(a.author),
+			author_kind: a.author.kind ?? "user",
+			generation: 1,
+			...fresh,
+		};
+		await tx.create({ table: "dd_dashboard_draft", data });
+		return data;
+	}
+	const generation = Number(existing.generation) + 1;
+	const reopened = await tx.updateMany({
+		table: "dd_dashboard_draft",
+		where: [
+			{ field: "id", value: existing.id },
+			{ field: "generation", value: existing.generation },
+			{ field: "revision", value: existing.revision },
+			{ field: "state", value: "closed" },
+		],
+		set: { ...fresh, generation },
+	});
+	if (reopened !== 1) throw draftConflict();
+	return { ...existing, ...fresh, generation };
+}
+
+/** An open draft, or the refusal that lets its author still list its steps and discard it. */
+function readable(row: Row): Draft {
+	try {
+		return draftOf(row);
+	} catch (cause) {
+		throw new HttpError(
+			409,
+			"DRAFT_UNREADABLE",
+			`Your draft of "${String(row.dashboard_id)}" cannot be opened: ${cause instanceof Error ? cause.message : String(cause)}`,
+		);
+	}
+}
+
+/**
  * The author's open draft of the target, or a new one from its current document: the latest
  * published version, else the built-in's code document or the new dashboard's first one.
  */
@@ -92,49 +155,11 @@ export function startDraft(
 		const { row, base } = await targetRow(tx, a);
 		const id = String(row.id);
 		const existing = await draftRow(tx, id, a.author);
-		if (existing?.state === "open") return draftOf(existing);
+		if (existing?.state === "open") return readable(existing);
 		const head = await headDoc(tx, row);
 		const doc = head.doc ?? base;
 		if (doc === undefined)
 			throw new HttpError(404, "NOT_FOUND", `The dashboard "${id}" has no document to edit.`);
-		const fresh = {
-			state: "open",
-			closed_by: null,
-			revision: 0,
-			base_version: head.version,
-			spec: doc,
-			base_spec: doc,
-			for_id: a.author.kind === "agent" ? (a.author.for ?? null) : null,
-			steps: 0,
-			named: [],
-			next_seq: 0,
-			updated_at: now(),
-		};
-		if (existing === null) {
-			const data = {
-				id: crypto.randomUUID(),
-				dashboard_id: id,
-				tenant_hash: await tenantHash(a.tenant),
-				author_id: draftAuthorId(a.author),
-				author_kind: a.author.kind ?? "user",
-				generation: 1,
-				...fresh,
-			};
-			await tx.create({ table: "dd_dashboard_draft", data });
-			return draftOf(data);
-		}
-		const generation = Number(existing.generation) + 1;
-		const reopened = await tx.updateMany({
-			table: "dd_dashboard_draft",
-			where: [
-				{ field: "id", value: existing.id },
-				{ field: "generation", value: existing.generation },
-				{ field: "revision", value: existing.revision },
-				{ field: "state", value: "closed" },
-			],
-			set: { ...fresh, generation },
-		});
-		if (reopened !== 1) throw draftConflict();
-		return draftOf({ ...existing, ...fresh, generation });
+		return draftOf(await openFresh(tx, { ...a, id, doc, version: head.version }));
 	});
 }

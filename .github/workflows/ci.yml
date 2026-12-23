@@ -80,7 +80,7 @@ jobs:
           - { name: core, filter: "@derive-to/dashboards-core" }
           - { name: server, filter: derive-dashboards }
           - { name: cli, filter: "@derive-to/dashboards-cli" }
-          - { name: react, filter: "@derive-to/dashboards-react", also: "@derive-to/dashboards-recharts example-acme" }
+          - { name: react, filter: "@derive-to/dashboards-react", also: "@derive-to/dashboards-recharts example-acme example-widgets" }
           - { name: charts, filter: "@derive-to/dashboards-charts", also: "@derive-to/dashboards-charts-react @derive-to/dashboards-vue @derive-to/dashboards-page" }
     steps:
       - uses: actions/checkout@v4

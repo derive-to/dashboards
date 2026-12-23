@@ -2,7 +2,7 @@ import { createDashEndpoint, type Doc, newDoc } from "@derive-to/dashboards-core
 import { bodies, parseWith } from "../body";
 import { checkCommands, checkCommitted, checkDocument, versionDoc } from "../checks";
 import { servedAs, servedDraft } from "../dashboard-id";
-import { committedOver, editorOf, rowId, storeFor, targetOf } from "../editing";
+import { committedOver, draftEditorOf, editorOf, rowId, storeFor, targetOf } from "../editing";
 import type { Runtime } from "../execute";
 import { HttpError } from "../http";
 import { dashboardResource } from "../owner";
@@ -39,11 +39,13 @@ function startEndpoints(rt: Runtime) {
 		startDraft: createDashEndpoint("/dashboards/draft/start", {
 			method: "POST",
 			access: editDashboard,
-			parse: (input) => parseWith(bodies.dashboard, input),
+			parse: (input) => parseWith(bodies.draft, input),
 			handler: async ({ body, principal, request }) => {
 				const user = userOf(principal);
+				const { tenant, author } = draftEditorOf(user, body);
 				const draft = await storeFor(rt, request).startDraft({
-					...editorOf(user),
+					tenant,
+					author,
 					target: await targetOf(rt, request, user, body.dashboardId),
 				});
 				return servedDraft(draft, body.dashboardId);
@@ -88,7 +90,7 @@ function applyEndpoint(rt: Runtime) {
 			const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
 			await checkCommands(rt, user.viewer, resource, body.commands);
 			const applied = await storeFor(rt, request).applyDraft({
-				...editorOf(user),
+				...draftEditorOf(user, body),
 				id: await rowId(rt, request, user, body.dashboardId),
 				expectedRevision: body.expectedRevision,
 				...(body.expectedGeneration === undefined

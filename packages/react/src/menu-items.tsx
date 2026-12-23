@@ -11,7 +11,9 @@ export function moveInMenu(event: KeyboardEvent<HTMLDivElement>, leave: () => vo
 		leave();
 		return;
 	}
-	const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]")];
+	const items = [
+		...event.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem], [role=menuitemradio]"),
+	];
 	const at = items.findIndex((item) => item === document.activeElement);
 	const last = items.length - 1;
 	const to: Record<string, number> = {

@@ -1,5 +1,6 @@
 import { ENGLISH_BUILDER } from "./builder/words";
 import { ENGLISH_DRILL } from "./drill/words";
+import { ENGLISH_EDIT } from "./edit-words";
 import { ENGLISH_EXPLORE } from "./explore/words";
 import { relativeLabel } from "./filters/days";
 import { ENGLISH_CELL } from "./format";
@@ -32,10 +33,12 @@ export const ENGLISH: Messages & {
 	starterPreview: string;
 	mainOnly: string;
 	missingQuery: (name: string) => string;
+	optionsUnread: (kind: string) => string;
 	extraRows: (name: string) => string;
 	mainCsv: string;
 } = {
 	...ENGLISH_REVIEW,
+	...ENGLISH_EDIT,
 	...ENGLISH_DRILL,
 	...ENGLISH_BUILDER,
 	...ENGLISH_EXPLORE,
@@ -228,6 +231,7 @@ export const ENGLISH: Messages & {
 	discard: "Discard",
 	doneEditing: "Done",
 	addWidget: "+ Add widget",
+	addWidgetTitle: "Add widget",
 	addToDashboard: "Add to dashboard",
 	editWidget: (title) => `Edit ${title}`,
 	removeWidget: (title) => `Remove ${title}`,
@@ -273,6 +277,7 @@ export const ENGLISH: Messages & {
 	tileServerFailed: "The server couldn't load this tile.",
 	tileFailed: "This tile could not be drawn.",
 	missingQuery: (name) => `Missing query: ${name}`,
+	optionsUnread: (kind) => `Cannot show this ${kind.toLowerCase()}: its options do not fit.`,
 	mainOnly: "Preview shows the main query. Open the dashboard to see all queries together.",
 	extraRows: (name) => `Query “${name}”`,
 	mainCsv: "CSV · main query",

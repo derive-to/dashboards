@@ -1,3 +1,4 @@
+import type { At } from "../document/clashes";
 import type { Command, CommandBody, Doc } from "../document/types";
 import type { Slice } from "../local/slice";
 import type { Unfit } from "../local/unfit";
@@ -7,7 +8,7 @@ import type { Calendar, Cell, Picks, WireQuery } from "../query/types";
 import type { Receipt, RecordColumn, Result, ResultColumn } from "../result/types";
 import type { AnswerDrill, DrillAnswer, DrillBody } from "./drill-api";
 import type { Issue, Primitive } from "./primitives";
-import type { Draft, Preview, Published, VersionEntry } from "./store";
+import type { Draft, EditSteps, Preview, Published, VersionEntry } from "./store";
 
 /** The HTTP contract between the handler and its clients. */
 
@@ -85,7 +86,10 @@ export type DashboardListResponse = {
 export type DashboardResponse = {
 	id: string;
 	version: number;
+	/** The dashboard as saved: what is edited. */
 	document: Doc;
+	/** The dashboard as this viewer reads it, when the host fills it in (`resolveDocument`). */
+	shown?: Doc;
 	/** What this viewer may do: edit opens a draft (only with a store); manage changes the lock. */
 	can: { edit: boolean; manage: boolean };
 	/** The caller's own new dashboard, served from their draft until its first publish. */
@@ -293,7 +297,16 @@ export type CoreContract = {
 	"/query/run": { body: { query: WireQuery }; answer: QueryAnswer };
 	/** The rows behind a mark of a free query, as `/dashboards/drill`. */
 	"/query/drill": { body: DrillBody; answer: DrillAnswer };
-	"/dashboards/draft/start": { body: { dashboardId: string }; answer: DraftResponse };
+	"/dashboards/draft/start": {
+		/** `forPerson`: an agent opens the draft of the person it acts for, not one of its own. */
+		body: { dashboardId: string; forPerson?: true };
+		answer: DraftResponse;
+	};
+	/** The steps Undo can take back: of the open draft, or of the caller's last publish. */
+	"/dashboards/draft/steps": {
+		body: { dashboardId: string; forPerson?: true };
+		answer: EditSteps;
+	};
 	"/dashboards/new": {
 		body: { title: string; requestId?: string; from?: { dashboardId: string; version: number } };
 		answer: DraftResponse;
@@ -303,12 +316,19 @@ export type CoreContract = {
 			dashboardId: string;
 			expectedGeneration?: number;
 			expectedRevision: number;
+			forPerson?: true;
 			commands: readonly Command[];
 		};
 		answer: { draft: DraftResponse; acknowledged: readonly string[] };
 	};
 	"/dashboards/draft/undo": {
-		body: { dashboardId: string; expectedGeneration?: number; expectedRevision: number };
+		body: {
+			dashboardId: string;
+			expectedGeneration?: number;
+			expectedRevision: number;
+			count?: number;
+			published?: number;
+		};
 		answer: { draft: DraftResponse; undone: readonly CommandBody[] };
 	};
 	"/dashboards/draft/preview": { body: { dashboardId: string }; answer: Preview };
@@ -320,6 +340,7 @@ export type CoreContract = {
 			head: number;
 			drop?: readonly string[];
 			restore?: readonly string[];
+			theirs?: readonly At[];
 		};
 		answer: DraftResponse;
 	};
@@ -363,4 +384,4 @@ export type CoreContract = {
  * the additive optional fields that older readers already accept and excludes them
  * from its hash.
  */
-export const CONTRACT_VERSION = "243db6e5525e030f";
+export const CONTRACT_VERSION = "752fea0d1a7881be";

@@ -12,6 +12,7 @@ import type { Execution, Runtime } from "../execute";
 import { HttpError } from "../http";
 import { executeRecords } from "../records-read";
 import { nowOf, userOf } from "../request";
+import { shownDoc } from "../shown-doc";
 import { readSlices } from "../slices";
 import { docFor, type TileCtx } from "../tile-doc";
 import { type Ctx, runTile, streamTiles, tileExecution } from "../tiles";
@@ -29,12 +30,13 @@ function documentOf(a: TileCtx): Pick<Ctx, "document"> {
 export async function tileContext(rt: Runtime, a: TileCtx): Promise<Ctx> {
 	const principal = userOf(a.principal);
 	const loaded = await docFor(rt, a, principal);
+	const at = { request: a.request, viewer: principal.viewer };
 	return {
 		rt,
 		request: a.request,
 		principal,
 		dashboardId: loaded.id,
-		doc: loaded.document,
+		doc: await shownDoc(rt, at, loaded.document),
 		picks: a.picks ?? {},
 		now: nowOf(rt.options),
 		asked: new Map(),

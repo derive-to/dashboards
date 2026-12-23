@@ -31,6 +31,7 @@ function runner(options: PostgresStoreOptions, run: RunRows, depth: number): Sql
 	const self: SqlRunner = {
 		dialect: "postgres",
 		run: async (statement) => objectRows(await run(textOf(statement), statement.values)),
+		raw: async (text, params) => objectRows(await run(text, params)),
 		async execute(ddl) {
 			await run(ddl, []);
 		},

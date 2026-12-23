@@ -16,6 +16,7 @@ import { formatCell, plotValue } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { ValueIcon } from "../value-icon";
 import type { Moved } from "./moved";
+import { sized } from "./table-columns";
 import type { Course } from "./table-over";
 import { depthOf, dotReach, reachOf, sideDepthOf } from "./table-scale";
 import { Trend } from "./table-trend";
@@ -115,6 +116,8 @@ export type CellAt = {
 	measured: ReadonlyMap<string, Measured>;
 	/** The value columns written in whole units, by column id (`wholeColumns`). */
 	whole: ReadonlySet<string>;
+	/** The widths set for columns, by column id (`display.columnSettings`). */
+	widths: ReadonlyMap<string, number>;
 	/** The row's place in the answer. */
 	place: number;
 	/** Whether the table is drawn as cards: each cell then says it is one, and is led by its column's name. */
@@ -328,6 +331,10 @@ function fullOn(text: string, props: { cell: ResultCell; column: ResultColumn; a
 	};
 }
 
+/** The width set for a cell's column; none in a card, where a cell has a line to itself. */
+const boxOf = (column: ResultColumn, at: CellAt) =>
+	at.cards ? {} : sized(at.widths.get(column.id));
+
 /** A cell of a column of values: its number, with its bar or its shade when the column draws one. */
 function ValueCell(props: {
 	cell: ResultCell;
@@ -343,6 +350,7 @@ function ValueCell(props: {
 	const text = measured?.texts.get(at.place) ?? valueText(cell, column, at);
 	const shade = at.total ? undefined : shadeOf(cell, how);
 	const went = wentOf(cell, column);
+	const box = boxOf(column, at);
 	return (
 		<Tag
 			data-numeric="true"
@@ -351,7 +359,8 @@ function ValueCell(props: {
 			data-empty={cell === null ? "true" : undefined}
 			data-heat={shade === undefined ? undefined : "true"}
 			data-below={shade?.below === true ? "true" : undefined}
-			style={shade?.style}
+			{...box}
+			style={{ ...box.style, ...shade?.style }}
 			{...semantics(at)}
 		>
 			<Marked mark={mark} label={<Label column={column} at={at} />}>
@@ -371,9 +380,10 @@ function WordCell(props: {
 }) {
 	const { cell, column, at, mark } = props;
 	const Tag = at.heading ? "th" : "td";
+	const box = boxOf(column, at);
 	if (typeof cell === "boolean") {
 		return (
-			<Tag {...semantics(at)}>
+			<Tag {...box} {...semantics(at)}>
 				<Marked mark={mark} label={<Label column={column} at={at} />}>
 					<span className="dd-badge" data-tone={cell ? "accent" : "neutral"}>
 						{formatCell(cell, column, at.format)}
@@ -392,6 +402,7 @@ function WordCell(props: {
 			data-empty={cell === null ? "true" : undefined}
 			data-numeric={isNumeric(column) ? "true" : undefined}
 			title={none ? text : undefined}
+			{...box}
 			{...semantics(at)}
 		>
 			<Marked mark={mark} label={<Label column={column} at={at} />}>

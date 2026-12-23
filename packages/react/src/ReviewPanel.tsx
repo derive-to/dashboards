@@ -4,6 +4,7 @@ import {
 	type Doc,
 	type Refusal,
 } from "@derive-to/dashboards-core";
+import { ClashList } from "./ClashList";
 import { ConfirmButton } from "./ConfirmButton";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
@@ -179,8 +180,10 @@ const hasNothing = (preview: Review["preview"]) =>
 	isEmptyFirst(preview);
 
 /** Why Publish waits, when it does: a change to decide, or a new dashboard with nothing on it. */
-function WhyHeld({ waiting, preview }: { waiting: boolean; preview: Review["preview"] }) {
+function WhyHeld(props: { waiting: boolean; picking: boolean; preview: Review["preview"] }) {
 	const { messages } = useDashboards();
+	const { waiting, picking, preview } = props;
+	if (picking) return <p className="dd-tile-note">{messages.pickFirst}</p>;
 	if (waiting) return <p className="dd-tile-note">{messages.decideFirst}</p>;
 	if (preview !== undefined && isEmptyFirst(preview))
 		return <p className="dd-tile-note">{messages.addWidgetFirst}</p>;
@@ -191,6 +194,7 @@ function PublishFoot({ review, busy }: { review: Review; busy: boolean }) {
 	const { messages } = useDashboards();
 	const { preview } = review;
 	const waiting = (preview?.refused.length ?? 0) > 0;
+	const picking = !review.settled && review.choices.left > 0;
 	const nothing = hasNothing(preview);
 	return (
 		<footer className="dd-panel-foot">
@@ -199,18 +203,33 @@ function PublishFoot({ review, busy }: { review: Review; busy: boolean }) {
 					{review.error}
 				</p>
 			)}
-			<WhyHeld waiting={waiting} preview={preview} />
+			<WhyHeld waiting={waiting} picking={picking} preview={preview} />
 			<button
 				type="button"
 				className="dd-button dd-primary"
 				aria-keyshortcuts="Meta+Enter Control+Enter"
 				data-publish=""
-				disabled={busy || nothing || waiting}
+				disabled={busy || nothing || waiting || picking}
 				onClick={() => void review.publish()}
 			>
 				{preview === undefined ? messages.publish : messages.publishVersion(preview.head + 1)}
 			</button>
 		</footer>
+	);
+}
+
+/** Every change in the draft, or that there is nothing to publish. */
+function YourChanges({ preview, onPoint }: { preview: Review["preview"] } & Pointing) {
+	const { messages } = useDashboards();
+	const changes = preview?.changes ?? [];
+	return (
+		<section>
+			<h4>{messages.yourChanges}</h4>
+			{preview !== undefined && changes.length === 0 && hasNothing(preview) ? (
+				<p className="dd-tile-note">{messages.nothingToPublish}</p>
+			) : null}
+			<ChangeList changes={changes} onPoint={onPoint} />
+		</section>
 	);
 }
 
@@ -228,18 +247,15 @@ export function ReviewPanel(
 	const { review, edit, onPoint } = props;
 	const { preview } = review;
 	const busy = edit.busy || edit.retrying || review.loading || review.deciding;
+	// A decision writes the picks with it, so they are all made first.
+	const undecided = busy || (!review.settled && review.choices.left > 0);
 	return (
 		<Panel title={messages.reviewTitle} onClose={props.onClose}>
 			<Merged review={review} onPoint={onPoint} />
-			<RefusedList review={review} edit={edit} busy={busy} />
-			<OverlapList review={review} busy={busy} />
-			<section>
-				<h4>{messages.yourChanges}</h4>
-				{preview !== undefined && preview.changes.length === 0 && hasNothing(preview) ? (
-					<p className="dd-tile-note">{messages.nothingToPublish}</p>
-				) : null}
-				<ChangeList changes={preview?.changes ?? []} onPoint={onPoint} />
-			</section>
+			<RefusedList review={review} edit={edit} busy={undecided} />
+			<ClashList review={review} busy={busy} />
+			<OverlapList review={review} busy={undecided} />
+			<YourChanges preview={preview} onPoint={onPoint} />
 			<GapsLine doc={preview?.doc} edit={edit} busy={busy} onDone={() => void review.open()} />
 			<PublishFoot review={review} busy={busy} />
 		</Panel>

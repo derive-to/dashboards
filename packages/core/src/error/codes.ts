@@ -200,11 +200,17 @@ export const DOCUMENT_REFUSALS = {
 	CONTROL_UNKNOWN: "The edit names a control that does not exist.",
 	DISPLAY_INVALID:
 		"An edit sets a widget's display option to the wrong type for its kind (a line's colors that is not a map of colours). Named in the issues of EDIT_REFUSED; the reducer itself applies any display, so a draft's stored commands replay.",
+	KIND_OPTIONS_INVALID:
+		"An edit gives a widget options its kind's schema refuses. Named in the issues of EDIT_REFUSED, each at its path; moving, renaming, copying or removing a widget never checks them.",
+	KIND_QUERY_MISSING:
+		'An edit leaves a widget without a query its kind needs (defineKind\'s queries, "required").',
+	KIND_QUERY_UNKNOWN: "An edit gives a widget a query its kind does not ask for.",
 	LOCK_UNKNOWN: "The edit names a lock that does not exist.",
 	TAB_UNKNOWN: "The edit names a tab that does not exist.",
 	TAB_EXISTS: "A tab with that id already exists.",
 	TAB_LAST: "The edit would remove the dashboard's last tab.",
-	TITLE_EMPTY: "The dashboard title is empty.",
+	TITLE_EMPTY:
+		"The dashboard title is empty, or a widget's whose kind needs one (defineKind's title).",
 	WIDGET_EXISTS: "A widget with that id already exists.",
 	WIDGET_UNKNOWN: "The edit names a widget that does not exist.",
 } as const;
@@ -225,6 +231,8 @@ export const START_REFUSALS = {
 	OPTIONS_INVALID:
 		"An option that does not exist at any depth, or of the wrong type or value: a secret under 32 bytes, a cache quantum that is not a whole number of seconds.",
 	PLUGIN_ID_INVALID: "Two plugins have one id, or a plugin's id is a name the library uses.",
+	KIND_INVALID:
+		"A kind given to the server has a name used twice or the library's, or a schema that answers with a promise.",
 	WIDGET_KIND_UNKNOWN: "A code dashboard's widget is of a kind no renderer draws.",
 } as const;
 
@@ -248,6 +256,8 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 		"Someone changed or removed this note since it was read. Read the note again, then save.",
 	DRAFT_CONFLICT: "The draft changed since this edit was made. Reload the draft and try again.",
 	DRAFT_CLOSED: "The draft was published or discarded. Start a new edit.",
+	DRAFT_UNREADABLE:
+		"The draft was kept in a form this server cannot read. Its steps can still be listed, and it can be discarded.",
 	DUPLICATE_COMMAND_ID: "A command id was reused with different contents.",
 	REQUEST_REUSED: "A request id already made something else; a new request needs a new id.",
 	BODY_INVALID: "The request body is not well formed; the message says where and why.",
@@ -257,6 +267,10 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 		"Some of the draft's changes no longer apply to the newer version. Drop them or put their widgets back, then publish.",
 	HEAD_MOVED:
 		"Someone published while you were reviewing. Review the result on top of their version, then publish.",
+	DASHBOARD_ID_TAKEN:
+		"A document was saved under the id of a dashboard that was deleted, or is another tenant's.",
+	MIRROR_REFUSED:
+		"A save made on the host's copy of a dashboard (mirror) does not apply to the library's document, so it was not taken in.",
 	NOTHING_TO_UNDO: "The draft has no edits left to undo.",
 	ARCHIVE_REFUSED: "A built-in dashboard cannot be deleted: its code document would come back.",
 	QUERY_TIMEOUT: "The query ran past its deadline.",

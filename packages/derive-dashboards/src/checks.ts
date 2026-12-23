@@ -126,6 +126,14 @@ async function checkLocks(
 	for (const entry of entries) await checkReads(rt, viewer, filterRead(entry), asked);
 }
 
+/** The filters a scope edit brings: one for each source it sets, none for one it takes out. */
+const scopeFilters = (c: Command): StoredLockEntry[] =>
+	c.type === "scope.set"
+		? Object.entries(c.bySource ?? {}).flatMap(([on, filter]) =>
+				filter === null ? [] : [{ id: on, on, filter }],
+			)
+		: [];
+
 /**
  * Every query a batch adds or changes, each named query of a new widget included, must resolve against the model and be one the
  * editor may read: nobody builds a widget over data they cannot see. A lock needs `manage`.
@@ -146,6 +154,9 @@ export async function checkCommands(
 	const asked: Asked = new Map();
 	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
 	for (const query of queries) await checkQuery(rt, viewer, query, asked);
+	const filters = commands.flatMap((c) => scopeFilters(c));
+	// oxlint-disable-next-line no-await-in-loop -- one check per source's filter, in order
+	for (const entry of filters) await checkFilter(rt, viewer, entry, asked);
 	await checkLocks(
 		rt,
 		viewer,
@@ -156,7 +167,9 @@ export async function checkCommands(
 		rt,
 		viewer,
 		commands.flatMap((c, at) =>
-			c.type === "control.add" ? [{ control: c.control, path: ["commands", at, "control"] }] : [],
+			c.type === "control.add" || c.type === "control.update"
+				? [{ control: c.control, path: ["commands", at, "control"] }]
+				: [],
 		),
 		asked,
 	);

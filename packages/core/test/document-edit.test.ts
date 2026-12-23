@@ -139,15 +139,14 @@ describe("updating and moving widgets", () => {
 		expect(cleared.widgets.a?.description).toBeUndefined();
 	});
 
-	it("refuse an empty title, an unknown widget and an unknown tab with their reasons", () => {
+	it("refuse an unknown widget and an unknown tab with their reasons", () => {
 		const doc = run([COMMANDS[0]].filter((c) => c !== undefined));
 		const refused: CommandBody[] = [
-			{ type: "widget.update", id: "a", title: "" },
 			{ type: "widget.update", id: "z", title: "Z" },
 			{ type: "widget.move", id: "a", tab: "gone", at: { x: 0, y: 0, w: 1, h: 1 } },
 		];
 		const codes = refused.map((command) => codeOf(doc, command));
-		expect(codes).toEqual(["TITLE_EMPTY", "WIDGET_UNKNOWN", "TAB_UNKNOWN"]);
+		expect(codes).toEqual(["WIDGET_UNKNOWN", "TAB_UNKNOWN"]);
 	});
 
 	it("place a new widget in the first free spot that fits, from the top", () => {

@@ -2,14 +2,14 @@ import { createDashEndpoint } from "@derive-to/dashboards-core";
 import { bodies, parseWith } from "../body";
 import { checkCommitted, checkWidgets } from "../checks";
 import { servedDraft } from "../dashboard-id";
-import { editorOf, rebasedDraft, rowId, storeFor } from "../editing";
+import { draftEditorOf, editorOf, rebasedDraft, rowId, storedId, storeFor } from "../editing";
 import type { Runtime } from "../execute";
 import { dashboardResource } from "../owner";
 import { userOf } from "../request";
 import { expectDraftGeneration, expectDraftRevision } from "../store/rows";
 import { editDashboard } from "./access";
 
-/** Stepping back an edit, and seeing what publishing would do now. */
+/** Stepping back edits, the steps there are, and seeing what publishing would do now. */
 function stepEndpoints(rt: Runtime) {
 	return {
 		undoDraft: createDashEndpoint("/dashboards/draft/undo", {
@@ -25,8 +25,22 @@ function stepEndpoints(rt: Runtime) {
 					...(body.expectedGeneration === undefined
 						? {}
 						: { expectedGeneration: body.expectedGeneration }),
+					...(body.count === undefined ? {} : { count: body.count }),
+					...(body.published === undefined ? {} : { published: body.published }),
 				});
 				return { ...back, draft: servedDraft(back.draft, body.dashboardId) };
+			},
+		}),
+		draftSteps: createDashEndpoint("/dashboards/draft/steps", {
+			method: "POST",
+			access: editDashboard,
+			parse: (input) => parseWith(bodies.draft, input),
+			handler: async ({ body, principal, request }) => {
+				const user = userOf(principal);
+				const { tenant, author } = draftEditorOf(user, body);
+				const id = await storedId(rt, request, user, body.dashboardId);
+				if (id === null) return { steps: [] };
+				return storeFor(rt, request).editSteps({ tenant, author, id });
 			},
 		}),
 		previewDraft: createDashEndpoint("/dashboards/draft/preview", {
@@ -80,6 +94,7 @@ function rebaseEndpoint(rt: Runtime) {
 					head: body.head,
 					drop: body.drop ?? [],
 					restore,
+					theirs: body.theirs ?? [],
 				};
 				// The draft as it would stand on the newer version changes nothing its author may
 				// not read now, a change made before they lost access included: worked out first,

@@ -1,7 +1,9 @@
 import {
+	type At,
 	type Author,
+	type Clash,
 	type CommandBody,
-	canonical,
+	clashesOf,
 	type DashAdapter,
 	type Doc,
 	type Draft,
@@ -13,10 +15,10 @@ import {
 	reduceAll,
 	replay,
 	type Tenant,
+	takeTheirs,
 } from "@derive-to/dashboards-core";
-import { sha256 } from "../cache";
 import { HttpError } from "../http";
-import { type Kept, keptColumns, keptCommands, rewriteCommands } from "./commands";
+import { type Kept, keptColumns, keptCommands, keptOf, rewriteCommands } from "./commands";
 import { overlapsOf, refusalsOf } from "./conflicts";
 import {
 	advanceDraft,
@@ -88,6 +90,7 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 			since: [],
 			refused: [],
 			overlaps: both,
+			clashes: [],
 			...(by === null ? {} : { publishedBy: by }),
 		};
 	}
@@ -106,6 +109,7 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 		// Named as it was when the draft started: the name both sides last agreed on.
 		refused: refusalsOf(kept, merged, [base, doc]),
 		overlaps: overlapsOf(kept, merged, since, head.doc),
+		clashes: clashesOf(base, doc, head.doc),
 		...(by === null ? {} : { publishedBy: by }),
 	};
 }
@@ -161,7 +165,7 @@ export function expectHead(head: number, expected: number): void {
  * edits are already in it, so replaying them changes nothing more. Only the draft's own
  * widgets come back, so the endpoint's check of them is a check of everything restored.
  */
-async function putBack(row: Row, head: Doc, widgetId: string, revision: number): Promise<Kept> {
+function putBack(row: Row, head: Doc, widgetId: string, revision: number): Promise<Kept> {
 	const source = draftDoc(row);
 	const widget = source.widgets[widgetId];
 	const place = placementOf(source, widgetId);
@@ -177,8 +181,7 @@ async function putBack(row: Row, head: Doc, widgetId: string, revision: number):
 		: firstTab.id;
 	const at = place?.at ?? { x: 0, y: 0, w: 6, h: 4 };
 	const body: CommandBody = { type: "widget.add", tab, id: widgetId, widget, at };
-	const commandId = crypto.randomUUID();
-	return { commandId, body, revision, digest: await sha256(canonical(body)) };
+	return keptOf({ commandId: crypto.randomUUID(), body, revision });
 }
 
 /** What a rebase is asked: the draft as its author last saw it, the version to move onto, and each decision. */
@@ -188,7 +191,34 @@ type Rebase = ByAuthor & {
 	head: number;
 	drop: readonly string[];
 	restore: readonly string[];
+	theirs?: readonly At[];
 };
+
+const sameAt = (a: At, b: At) => a.length === b.length && a.every((key, i) => key === b[i]);
+
+/** The clashes a person decided the other's way; one that is not there now is refused, never ignored. */
+function picked(clashes: readonly Clash[], theirs: readonly At[]): Clash[] {
+	return theirs.map((at) => {
+		const clash = clashes.find((c) => sameAt(c.at, at));
+		if (clash !== undefined) return clash;
+		throw new HttpError(
+			400,
+			"EDIT_REFUSED",
+			`Nothing clashes at "${at.join(".")}". The preview names each clash by its at.`,
+		);
+	});
+}
+
+/** The clashes decided the other's way as one last step, on top of the edits that replayed. */
+function choices(row: Row, onto: Doc, at: { merged: Doc; theirs: readonly At[] }) {
+	if (at.theirs.length === 0) return Promise.resolve([]);
+	const clashes = clashesOf(baseDoc(row), draftDoc(row), onto);
+	const revision = Number(row.revision) + 1;
+	const commands = takeTheirs(at.merged, onto, picked(clashes, at.theirs));
+	return Promise.all(
+		commands.map((body) => keptOf({ commandId: crypto.randomUUID(), body, revision })),
+	);
+}
 
 /**
  * A rebase worked out, nothing written: the author's open draft at the revision named, the
@@ -222,7 +252,13 @@ async function rebasing(tx: DashAdapter, a: Rebase) {
 		throw new HttpError(409, "REPLAY_REFUSED", outcome.issue.message, {
 			issues: [outcome.issue],
 		});
-	return { row, head, onto, next, doc: outcome.doc };
+	const chosen = await choices(row, onto, { merged: outcome.doc, theirs: a.theirs ?? [] });
+	const decided = reduceAll(
+		outcome.doc,
+		chosen.map((k) => k.body),
+	);
+	const doc = decided.ok ? decided.doc : outcome.doc;
+	return { row, head, onto, next: [...next, ...chosen], doc };
 }
 
 /**

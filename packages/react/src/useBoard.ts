@@ -46,6 +46,13 @@ function boardDoc(doc: Doc | undefined, shell: DashboardShell | undefined) {
 /** What tiles are asked for on: the document read, never the shell. */
 const askedOn = (shell: boolean, shown: Shown | undefined) => (shell ? undefined : shown);
 
+/** Whether the draft is shown as its readers will see it: over with the draft. */
+function useDraftPreview(editing: boolean) {
+	const [on, set] = useState(false);
+	if (on && !editing) set(false);
+	return { on: on && editing, set };
+}
+
 /** Everything the dashboard shows at once, gathered from its hooks. */
 export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement | null>) {
 	const { id, editable = true } = props;
@@ -55,6 +62,7 @@ export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement |
 			setNotice({ version: closed.published.version, changes: closed.changes });
 	});
 	const { edit } = loaded;
+	const preview = useDraftPreview(edit.draft !== undefined);
 	useOpenOnce(props.startEditing === true && loaded.canEdit, edit.start);
 	const review = useReview(id, edit);
 	const panels = usePanels(id, edit, review);
@@ -62,7 +70,9 @@ export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement |
 	// A view is judged against the document read: the shell has no filters, so it drops none.
 	const view = useView(loaded.doc, props.view, props.onViewChange, props.linkDropped);
 	const shown =
-		live === undefined ? undefined : showing({ live, tabId: view.tab, edit, review, panels });
+		live === undefined
+			? undefined
+			: showing({ live, tabId: view.tab, edit, review, panels, asReader: preview.on });
 	const asked = askedOn(shell, shown);
 	useTabInView(props.inView, shown, view.setTab);
 	const tiles = useTiles({
@@ -83,6 +93,7 @@ export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement |
 		edit,
 		onReview: panels.openReview,
 		onEscape: () => {
+			preview.set(false);
 			panels.close();
 			if (view.drill !== undefined) view.setDrill(undefined, "push");
 		},
@@ -95,6 +106,8 @@ export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement |
 		signedOut: loaded.signedOut || tiles.signedOut,
 		review,
 		panels,
+		/** The draft shown as its readers will see it. */
+		preview,
 		view,
 		shown,
 		tiles,

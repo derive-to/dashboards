@@ -52,12 +52,14 @@ describe("the props a host gave, as React takes them", () => {
 describe("how the props are declared", () => {
 	it("gives every boolean an undefined default, so Vue does not read one left out as false", () => {
 		const all = { ...dashboardProps, ...listProps, ...exploreProps, ...settingsProps };
-		const booleans = Object.entries(all).filter(([, prop]) => prop.type === Boolean);
+		const booleans = Object.entries(all).filter(([, prop]) => [prop.type].flat().includes(Boolean));
 		expect(booleans.map(([name]) => name).toSorted()).toEqual([
+			"context",
 			"csv",
 			"drill",
 			"editable",
 			"header",
+			"local",
 			"notes",
 			"startEditing",
 			"starterLayout",

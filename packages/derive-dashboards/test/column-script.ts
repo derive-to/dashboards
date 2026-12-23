@@ -613,6 +613,7 @@ async function editing(s: Session) {
 	await apply({ commandId: "title", type: "meta.set", title: "Desk, edited" });
 	await s.call("/dashboards/get", "get the dashboard with a draft open", { dashboardId: CODE });
 	await draftReads(s);
+	await s.call("/dashboards/draft/steps", "the draft's steps", { dashboardId: CODE });
 	await s.call("/dashboards/draft/preview", "preview", { dashboardId: CODE });
 	const undone = await s.call("/dashboards/draft/undo", "undo", {
 		dashboardId: CODE,
@@ -938,6 +939,7 @@ export async function afterRevoked(server: Server, built: Built): Promise<Reply[
 				...drafted,
 				controlId: `mine_${kind}_${short(first)}`,
 			});
+		await s.call("/dashboards/draft/steps", "temp's steps", { dashboardId });
 		await s.call("/dashboards/draft/preview", "temp's preview", { dashboardId });
 	}
 	const preview = await s.call("/dashboards/draft/preview", "temp's preview of the stored one", {

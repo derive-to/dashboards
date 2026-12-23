@@ -1,0 +1,32 @@
+{
+	"name": "example-widgets",
+	"private": true,
+	"type": "module",
+	"description": "Four small apps, each with widgets of its own: a ward map, a sales goal, a newsroom's text and stories, and a billing table.",
+	"scripts": {
+		"start": "node server.ts",
+		"test": "vitest run",
+		"typecheck": "tsc --project tsconfig.json"
+	},
+	"dependencies": {
+		"@electric-sql/pglite": "catalog:",
+		"@hono/node-server": "catalog:",
+		"derive-dashboards": "workspace:*",
+		"esbuild": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@derive-to/dashboards-core": "workspace:*",
+		"@derive-to/dashboards-react": "workspace:*",
+		"@testing-library/react": "catalog:",
+		"@types/emscripten": "catalog:",
+		"@types/node": "catalog:",
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"happy-dom": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}

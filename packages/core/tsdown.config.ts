@@ -10,6 +10,7 @@ export default defineConfig({
 		"./src/engine/index.ts",
 		"./src/local/index.ts",
 		"./src/conformance/index.ts",
+		"./src/kinds/entry.ts",
 		"./src/query/drill/internal.ts",
 	],
 	unbundle: true,

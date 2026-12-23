@@ -3,15 +3,35 @@ import { type ReactNode, useContext } from "react";
 import { useDashboards } from "../context";
 import { ENGLISH } from "../english";
 import { isTotal } from "../format";
+import type { Messages } from "../messages";
 import { useDashboardMotion } from "../motion";
 import { TableTile } from "../renderers/index";
+import { given } from "../renderers/props";
 import { SeriesSlotsContext } from "../scope";
 import { Loading, queryProblem, Refused, rendererOf, Unrendered } from "../TileState";
 import { TileBoundary } from "../tile-boundary";
-import { queryNames } from "../tile-queries";
+import { askedOf, missingQuery, queryNames, withAnswers } from "../tile-queries";
 import { KindSketch } from "./KindSketch";
+import { type BuiltSlots, SlotsContext } from "./slots";
 import { type Builder, useBuilder } from "./useBuilder";
 import { kindLine } from "./words";
+
+/** Why an answer has no rows to draw, if it has none. */
+function nothingToDraw(tile: TileAnswer, messages: Messages): string | undefined {
+	if (tile.unreadable === true) return messages.noAccess;
+	return tile.rows.length === 0 ? messages.noData : undefined;
+}
+
+/** This editor runs one free query. A saved dashboard may have different picks and access. */
+function MainOnly(props: { tile: TileAnswer; widget: Widget }) {
+	const { messages } = useDashboards();
+	return (
+		<>
+			<p className="dd-tile-note">{messages.mainOnly ?? ENGLISH.mainOnly}</p>
+			<Data {...props} />
+		</>
+	);
+}
 
 /** What the preview's tile shows: the chart, or why there is none. Explore draws it too. */
 export function Body({
@@ -25,29 +45,49 @@ export function Body({
 }): ReactNode {
 	const { renderers, locale, messages } = useDashboards();
 	// The dashboard's book, so a value wears here the colour it wears on the board's tiles.
-	const slots = useContext(SeriesSlotsContext);
-	const error = queryProblem(renderers[widget.kind], widget, messages, b.preview.error);
+	const colours = useContext(SeriesSlotsContext);
+	const slots = useContext(SlotsContext);
+	// A kind of named queries is asked about one at a time: the rest are its page's to miss.
+	const failed = b.preview.error;
+	const error =
+		slots === undefined ? queryProblem(renderers[widget.kind], widget, messages, failed) : failed;
 	if (error !== undefined) return <Refused message={error} />;
 	if (tile === undefined) return <Loading />;
-	if (tile.unreadable === true) return <div className="dd-tile-state">{messages.noAccess}</div>;
-	if (tile.rows.length === 0) return <div className="dd-tile-state">{messages.noData}</div>;
+	const none = nothingToDraw(tile, messages);
+	if (none !== undefined) return <div className="dd-tile-state">{none}</div>;
 	const Renderer = rendererOf(renderers, widget.kind);
 	if (Renderer === undefined) return <Unrendered kind={widget.kind} />;
-	// This editor runs one free query. A saved dashboard may have different picks and access.
-	if (queryNames(Renderer) !== undefined)
-		return (
-			<>
-				<p className="dd-tile-note">{messages.mainOnly ?? ENGLISH.mainOnly}</p>
-				<Data tile={tile} widget={widget} />
-			</>
-		);
+	if (slots !== undefined) return <SlotTile slots={slots} b={b} tile={tile} widget={widget} />;
+	if (queryNames(Renderer) !== undefined) return <MainOnly tile={tile} widget={widget} />;
+	const { timezone } = tile.receipt.calendar;
 	return (
 		<Renderer
-			answer={tile}
+			{...{ answer: tile, widget, messages, timeZone: timezone }}
+			{...given({ slots: colours, locale })}
+		/>
+	);
+}
+
+/**
+ * The preview of a kind with named queries: drawn by its view with the one being edited, where
+ * that is all it needs, else that query's rows.
+ */
+function SlotTile(a: { slots: BuiltSlots; b: Builder; tile: TileAnswer; widget: Widget }) {
+	const { renderers, locale, messages } = useDashboards();
+	const { slots, b, tile } = a;
+	const { query } = b.state;
+	const Renderer = rendererOf(renderers, a.widget.kind);
+	if (query === undefined || Renderer === undefined) return null;
+	const widget = { ...a.widget, title: b.state.title, queries: { [slots.slot]: query } };
+	if (missingQuery(renderers[widget.kind], widget) !== undefined)
+		return <Data tile={tile} widget={a.widget} />;
+	const lead = askedOf(renderers[widget.kind], widget)?.lead;
+	return (
+		<Renderer
+			answer={withAnswers(tile, {}, lead)}
 			widget={widget}
 			messages={messages}
 			timeZone={tile.receipt.calendar.timezone}
-			{...(slots === undefined ? {} : { slots })}
 			{...(locale === undefined ? {} : { locale })}
 		/>
 	);

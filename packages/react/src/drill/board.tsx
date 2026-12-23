@@ -498,7 +498,7 @@ export function DrillScope(props: {
 										data-dd-motion={mode}
 										data-editing={board.edit.draft !== undefined}
 										data-tiles={props.tiles}
-										data-panel={panel !== undefined}
+										data-panel={panel !== undefined || board.edit.unreadable}
 										data-drill-open={panel === undefined && drilling}
 									>
 										{props.children}

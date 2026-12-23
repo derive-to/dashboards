@@ -1,11 +1,7 @@
-import {
-	entryAliases,
-	nearestQuotient,
-	type StoredQuery,
-	type TileAnswer,
-} from "derive-dashboards/core";
-import { fitted, type TileRendererProps, withQueries } from "derive-dashboards/react";
+import { nearestQuotient } from "derive-dashboards/core";
+import { fitted, kindView, type Ready, type TileProps } from "derive-dashboards/react";
 import { integer, population, splitOf } from "./counts.ts";
+import { breakdown, comparison } from "./kinds.ts";
 
 const metrics = [
 	["Players", "players"],
@@ -18,27 +14,23 @@ const metrics = [
 ] as const;
 
 // Look up each measure in the query that produced this answer. Editor order and
-// translated labels are not reliable identifiers.
-function read(answer: TileAnswer, query: StoredQuery | undefined) {
+// translated labels are not reliable identifiers. The cells are read as they came, so a count
+// past what a number holds stays exact.
+function read({ answer, columns, query }: Ready) {
 	if (
 		query === undefined ||
 		answer.status !== "complete" ||
 		answer.receipt.coverage.dropped.length > 0
 	)
 		return [];
-	const aliases = entryAliases(query);
-	const positions = new Map(
-		query.measures.map((m) => [
-			m.measure,
-			answer.columns.findIndex((c) => c.role === "measure" && c.id === aliases.get(m.id)),
-		]),
-	);
-	const dim = (name: string) =>
-		answer.columns.findIndex((c) => c.role === "dimension" && c.member === name);
+	const at = (id: string | undefined) => columns.findIndex((column) => column.id === id);
+	const measure = (field: string) =>
+		at(query.measures.find((m) => m.measure === `plays.${field}`)?.id);
+	const dim = (name: string) => at(query.dimensions?.find((d) => d.member === name)?.id);
 	return answer.rows.map((row) => ({
 		mode: row[dim("plays.mode")],
 		period: row[dim("plays.slot")] ?? row[dim("plays.day")],
-		get: (field: string) => integer(row[positions.get(`plays.${field}`) ?? -1]),
+		get: (field: string) => integer(row[measure(field)]),
 	}));
 }
 type Row = ReturnType<typeof read>[number];
@@ -131,13 +123,13 @@ function reachOf(daily: Row, free: Row, total: Row | undefined) {
 	return { players, daily: d, free: f };
 }
 
-export const Comparison = withQueries(["audience"], ({ answer, answers, widget, fit }) => {
-	const group = population(widget.queries.main, answer.receipt);
-	const total = population(widget.queries["audience"], answers.audience.receipt);
+function Comparison({ data, fit }: TileProps<typeof comparison>) {
+	const group = population(data.main.query, data.main.answer.receipt);
+	const total = population(data.audience.query, data.audience.answer.receipt);
 	if (group === undefined || group !== total)
 		return <p>Use the same filters and dates for both player counts.</p>;
-	const rows = read(answer, widget.queries.main);
-	const audience = read(answers.audience, widget.queries["audience"]);
+	const rows = read(data.main);
+	const audience = read(data.audience);
 	const daily = rows.find((r) => r.mode === "Daily");
 	const free = rows.find((r) => r.mode === "Free Play");
 	if (rows.length !== 2 || daily === undefined || free === undefined || audience.length !== 1)
@@ -158,10 +150,10 @@ export const Comparison = withQueries(["audience"], ({ answer, answers, widget, 
 			</p>
 		</div>
 	);
-});
+}
 
-export function Breakdown({ answer, widget, fit }: TileRendererProps) {
-	const rows = read(answer, widget.queries.main).toSorted((a, b) =>
+function Breakdown({ data, fit }: TileProps<typeof breakdown>) {
+	const rows = read(data.main).toSorted((a, b) =>
 		JSON.stringify([a.period, a.mode]).localeCompare(JSON.stringify([b.period, b.mode])),
 	);
 	if (rows.length === 0) return <p>Breakdown unavailable</p>;
@@ -198,3 +190,8 @@ export function Breakdown({ answer, widget, fit }: TileRendererProps) {
 		</div>
 	);
 }
+
+export const views = [
+	kindView(comparison, { Tile: Comparison }),
+	kindView(breakdown, { Tile: Breakdown }),
+];

@@ -62,7 +62,20 @@ export type TileRenderer = ((props: TileRendererProps) => ReactNode) & {
 	readonly drawsItself?: true;
 };
 
-/** A renderer that draws its widget from the widget alone (`TileRenderer.drawsItself`). */
+/**
+ * A renderer that draws its widget from the widget alone (`TileRenderer.drawsItself`).
+ *
+ * @deprecated Define the kind with no queries (`defineKind`) and draw it with `kindView`.
+ */
 export function drawsItself(renderer: (props: TileRendererProps) => ReactNode): TileRenderer {
 	return Object.assign(renderer, { drawsItself: true as const });
+}
+
+/** The props that are set: a renderer is given no name with nothing under it. */
+export function given(
+	props: {
+		[K in keyof TileRendererProps]?: TileRendererProps[K] | undefined;
+	},
+): Partial<TileRendererProps> {
+	return Object.fromEntries(Object.entries(props).filter(([, value]) => value !== undefined));
 }

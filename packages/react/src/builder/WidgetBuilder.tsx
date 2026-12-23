@@ -8,7 +8,7 @@ import {
 	TITLE_MOST,
 	type Widget,
 } from "@derive-to/dashboards-core";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
 import { useDashboardMotion } from "../motion";
 import { Input, Textarea } from "../primitives";
@@ -23,6 +23,7 @@ import { MeasureSection } from "./Measures";
 import { Preview } from "./Preview";
 import { Chip, KeptNote, OpenSection } from "./Sections";
 import { SortSection } from "./Sort";
+import { type BuiltSlots, SlotsContext, useBuilt } from "./slots";
 import { TimeSection } from "./Time";
 import { type Builder, type HeldBuilder, useBuilder, useEscapeToLeave } from "./useBuilder";
 import { kindLine } from "./words";
@@ -121,7 +122,7 @@ type HeaderProps = { b: Builder } & Pick<
 /** Cancel and Save, each only where the host gave one. */
 function HeaderActions({ b, onSave, onCancel, saveLabel, saving, retrySave }: HeaderProps) {
 	const { messages, renderers } = useDashboards();
-	const widget = b.widget;
+	const widget = useBuilt(b);
 	const missing = missingQuery(renderers[b.state.kind], widget);
 	return (
 		<>
@@ -205,12 +206,37 @@ function Description({ b }: { b: Builder }) {
 	);
 }
 
+/** The queries of a kind that asks more than one, to pick which is edited. */
+function Slots({ names, slot, pick }: BuiltSlots) {
+	const { messages } = useDashboards();
+	if (names.length < 2) return null;
+	return (
+		<fieldset className="dd-chips dd-kinds" aria-label={messages.queries}>
+			{names.map((name) => (
+				<Chip
+					key={name}
+					on={name === slot}
+					label={sentence(name)}
+					onClick={() => {
+						pick(name);
+					}}
+				/>
+			))}
+		</fieldset>
+	);
+}
+
+/** A query's name as a word: "Target". */
+const sentence = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+
 /**
  * The chart kinds the provider can draw, over the preview, from the first screen on: what can
  * be made is in sight before a measure is picked, and a kind picked first is kept.
  */
 function Kinds({ b }: { b: Builder }) {
 	const { messages, renderers } = useDashboards();
+	const slots = useContext(SlotsContext);
+	if (slots !== undefined) return <Slots {...slots} />;
 	return (
 		<fieldset className="dd-chips dd-kinds" aria-label={messages.chartKinds}>
 			{kindsOf(availableKinds(renderers, b.state.base)).map((k) => (

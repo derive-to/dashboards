@@ -88,11 +88,12 @@ export function layoutWidgetIssues(doc: Doc): Issue[] {
 }
 
 /**
- * Each code dashboard's widget whose kind no renderer draws: neither the library's nor one of
- * `widgetKinds`. Left alone it would be drawn as a table, with no word.
+ * Each code dashboard's widget whose kind no renderer draws: not the library's, nor one of
+ * `kinds` or `widgetKinds`. Left alone it would be drawn as a table, with no word.
  */
 export function widgetKindIssues(options: DashOptions): StartIssue[] {
-	const kinds = [...LIBRARY_WIDGET_KINDS, ...(options.widgetKinds ?? [])];
+	const own = (options.kinds ?? []).map((kind) => kind.name);
+	const kinds = [...new Set([...LIBRARY_WIDGET_KINDS, ...own, ...(options.widgetKinds ?? [])])];
 	return (options.dashboards ?? []).flatMap(({ key, document: doc }, at) =>
 		Object.entries(doc.widgets)
 			.filter(([, widget]) => !kinds.includes(widget.kind))

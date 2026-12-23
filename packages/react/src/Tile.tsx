@@ -6,28 +6,32 @@ import {
 	type TileResult,
 	type Widget,
 } from "@derive-to/dashboards-core";
-import { memo, type ReactNode, useContext, useId, useMemo, useState } from "react";
+import { memo, type ReactNode, useCallback, useContext, useId, useMemo, useState } from "react";
 import { useDashboards } from "./context";
 import { EVERY_DATE, spanKey, wasRead } from "./dates-shown";
 import { DrillWaiting, useTileDrill } from "./drill/host";
 import { describedBy, isLine, type TileDrill } from "./drill/props";
 import { ENGLISH } from "./english";
 import { useTileExplore } from "./explore-action";
-import { csvOf, exportRows } from "./export/csv";
+import { csvLines, csvOf, exportRows } from "./export/csv";
 import { downloadCsv } from "./export/download";
 import { formatPeriod } from "./format-time";
+import { type OwnFile, OwnFileContext } from "./kinds/context";
+import { viewOf } from "./kinds/made";
 import type { Messages } from "./messages";
 import { useDashboardMotion } from "./motion";
 import { useTileNotes } from "./notes";
 import { TileNotes } from "./notes/TileNotes";
-import { figuresOf } from "./renderers";
+import { figuresOf, type TileRenderer } from "./renderers";
+import { given } from "./renderers/props";
+import { answerAsShown } from "./renderers/table-columns";
 import { useRoving } from "./roving";
 import { ScopeContext, SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
 import { queryProblem, Refused, rendererOf, TileState, Unrendered } from "./TileState";
 import { type TileAction, TileActions } from "./tile-actions";
 import { TileBoundary } from "./tile-boundary";
-import { answersOf } from "./tile-queries";
+import { answeredWith, answersOf, asksNothing, leadOf } from "./tile-queries";
 import {
 	BoardHeadedContext,
 	BoardZoneContext,
@@ -63,7 +67,8 @@ type Props = {
 function Notes({ result, controlLabels, stale }: Props & { stale: boolean }) {
 	const { messages } = useDashboards();
 	if (result === undefined || "error" in result) return null;
-	const group = { main: result, ...answersOf(result) };
+	const lead = leadOf(result);
+	const group = { [lead]: result, ...answeredWith(result) };
 	const dropped = stale
 		? []
 		: [...new Set(Object.values(group).flatMap((a) => a.receipt.coverage.dropped))].map(
@@ -77,7 +82,7 @@ function Notes({ result, controlLabels, stale }: Props & { stale: boolean }) {
 			{Object.entries(group).map(([name, a]) =>
 				a.status === "truncated" ? (
 					<p key={name} className="dd-tile-note">
-						{name === "main" ? null : `${(messages.extraRows ?? ENGLISH.extraRows)(name)} · `}
+						{name === lead ? null : `${(messages.extraRows ?? ENGLISH.extraRows)(name)} · `}
 						{messages.firstRows(a.rows.length)}
 					</p>
 				) : null,
@@ -146,6 +151,25 @@ function rowsEntry(widget: Widget, answer: TileResult | undefined) {
 const emptyText = (widget: Widget, fallback: string) =>
 	sharedDisplay(widget.display).empty ?? fallback;
 
+/** A kind's view draws an answer with no rows too: "none yet" is its own to say. */
+const readable = (
+	result: TileResult | undefined,
+): result is Extract<TileResult, { rows: unknown }> =>
+	result !== undefined && !("error" in result) && result.unreadable !== true;
+
+/** What a tile is drawn from and the zone it was read in; undefined while there is nothing to draw. */
+function answerFor(a: {
+	made: TileRenderer | undefined;
+	widget: Widget;
+	widgetId: string;
+	result: TileResult | undefined;
+}): { answer: TileAnswer; timeZone?: string } | undefined {
+	const { made, result } = a;
+	if (asksNothing(made, a.widget)) return { answer: nothingRead(a.widgetId) };
+	const draws = viewOf(made) === undefined ? drawable : readable;
+	return draws(result) ? { answer: result, timeZone: result.receipt.calendar.timezone } : undefined;
+}
+
 /** The answer drawn: a memo of its own, so a change to the tile's buttons or badge never draws the chart again. */
 const Body = memo(function Body({ widgetId, widget, result, loading, drill, fit }: BodyProps) {
 	const { renderers, locale, messages, link } = useDashboards();
@@ -155,38 +179,40 @@ const Body = memo(function Body({ widgetId, widget, result, loading, drill, fit 
 	const shared = useContext(SeriesSlotsContext);
 	const [own] = useState(seriesSlots);
 	const slots = shared ?? own;
-	const problem = queryProblem(renderers[widget.kind], widget, messages);
+	const zone = useContext(BoardZoneContext);
+	const made = renderers[widget.kind];
+	const problem = queryProblem(made, widget, messages);
 	if (problem !== undefined) return <Refused message={problem} />;
-	if (!drawable(result)) {
+	const read = answerFor({ made, widget, widgetId, result });
+	if (read === undefined) {
 		const empty = emptyText(widget, messages.noData);
 		return <TileState result={result} loading={loading} empty={empty} />;
 	}
 	const Renderer = rendererOf(renderers, widget.kind);
+	const { answer, timeZone = zone } = read;
 	return Renderer === undefined ? (
 		<Unrendered kind={widget.kind} />
 	) : (
 		<Renderer
-			answer={result}
+			answer={answer}
 			widget={widget}
 			messages={messages}
-			{...(locale === undefined ? {} : { locale })}
-			{...(drill === undefined ? {} : { drill })}
-			{...(link === undefined ? {} : { link })}
-			{...(fit === true ? { fit } : {})}
-			timeZone={result.receipt.calendar.timezone}
 			slots={slots}
-			{...(notes === undefined ? {} : { notes })}
+			{...given({ locale, drill, link, fit, timeZone, notes })}
 		/>
 	);
 });
 
-/** The answer a self-drawn tile's renderer gets: no rows, and nothing read. */
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a self-drawn renderer reads no answer
-const NOTHING_READ = { widgetId: "", rows: [], columns: [] } as unknown as TileAnswer;
+/** The answer a renderer gets for a tile that asks for none: no rows, and nothing read. */
+const nothingRead = (widgetId: string) =>
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what draws a tile that asks for nothing reads no receipt
+	({ widgetId, rows: [], columns: [] }) as unknown as TileAnswer;
 
 /** Whether any query of a widget reads over time buckets: its notes can then be on a span. */
 const overTime = (widget: BodyProps["widget"]) =>
 	Object.values(widget.queries).some((query) => query.time?.grain !== undefined);
+
+const NOTHING_READ = nothingRead("");
 
 /** A widget whose renderer draws it from the widget alone (`drawsItself`). */
 function SelfDrawn({ widget }: { widget: BodyProps["widget"] }) {
@@ -261,7 +287,7 @@ export function Span({ result, shared }: { result: Props["result"]; shared?: str
 export const Tile = memo(function Tile(props: Props) {
 	const { renderers } = useDashboards();
 	return renderers[props.widget.kind]?.drawsItself === true ? (
-		<BareTile widgetId={props.widgetId} widget={props.widget} />
+		<BareTile widgetId={props.widgetId} widget={props.widget} actions={props.actions} />
 	) : (
 		<FramedTile {...props} />
 	);
@@ -269,10 +295,11 @@ export const Tile = memo(function Tile(props: Props) {
 
 /**
  * A widget its renderer draws (`drawsItself`): it brings its own frame, so the kit adds no card,
- * title or actions around it, only its notes under it. Its host says when it is a chart over time
- * (`display.spans`), so its notes can be on spans of time too.
+ * or title around it, only its notes under it, and while it is edited what moves and removes it.
+ * Its host says when it is a chart over time (`display.spans`), so its notes can be on spans of
+ * time too.
  */
-function BareTile({ widgetId, widget }: Pick<Props, "widgetId" | "widget">) {
+function BareTile({ widgetId, widget, actions }: Pick<Props, "widgetId" | "widget" | "actions">) {
 	const { messages, renderers, onError } = useDashboards();
 	const { mode } = useDashboardMotion();
 	const zone = useContext(BoardZoneContext);
@@ -284,6 +311,11 @@ function BareTile({ widgetId, widget }: Pick<Props, "widgetId" | "widget">) {
 			data-kind={widget.kind}
 			data-widget={widgetId}
 		>
+			{actions === undefined ? null : (
+				<header className="dd-tile-header" data-untitled="">
+					<span className="dd-tile-actions">{actions}</span>
+				</header>
+			)}
 			<div className="dd-bare-body">
 				<TileBoundary
 					of={[widget, renderers]}
@@ -340,54 +372,83 @@ function rowsAndCsv(a: {
 			name: grouped ? `${widget.title} · ${label}` : messages.csvLabel(widget.title),
 			disabled: a.reading,
 			run: () => {
-				downloadCsv(widget.title, csvOf(answer, messages));
+				downloadCsv(widget.title, csvOf(answerAsShown(answer, widget), messages));
 			},
 		},
 	];
+}
+
+/** The CSV of rows a kind's view read itself: every row, read again when the file is asked for. */
+function ownCsv(a: {
+	title: string;
+	file: OwnFile | undefined;
+	messages: Messages;
+	failed: (error: unknown) => void;
+}): TileAction[] {
+	const { file, title, messages, failed } = a;
+	if (file === undefined) return [];
+	const run = () => {
+		const save = async () => {
+			downloadCsv(title, csvLines(await file()));
+		};
+		save().catch(failed);
+	};
+	return [{ id: "csv", label: messages.csv, name: messages.csvLabel(title), disabled: false, run }];
+}
+
+type HeaderProps = Props & {
+	actionList: readonly TileAction[];
+	exportRows: (() => string[][]) | undefined;
+};
+
+/** The host's own menu on a tile: given every action where it takes them. */
+function HostMenu({ widgetId, widget, exportRows: rows, actionList }: HeaderProps) {
+	const { TileMenu, TileActionsMenu } = useDashboards().components;
+	const menu = { widgetId, widget, ...(rows === undefined ? {} : { exportRows: rows }) };
+	if (TileActionsMenu) return <TileActionsMenu {...menu} actions={actionList} />;
+	return TileMenu ? <TileMenu {...menu} /> : null;
+}
+
+/** The lock on a tile that keeps its own filters. */
+function KeepsFilters() {
+	const { messages } = useDashboards();
+	return (
+		<span
+			className="dd-tile-keeps"
+			role="img"
+			aria-label={messages.tileKeepsFilters}
+			title={messages.tileKeepsFilters}
+		>
+			<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+				<path
+					fill="currentColor"
+					d="M5 7V5a3 3 0 0 1 6 0v2h.5A1.5 1.5 0 0 1 13 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 13.5v-5A1.5 1.5 0 0 1 4.5 7H5Zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2Z"
+				/>
+			</svg>
+		</span>
+	);
 }
 
 /**
  * A framed tile's title, its mark, its actions (its own, the page's, the host's menu) and the line
  * under its title.
  */
-function TileHeader(
-	props: Props & {
-		actionList: readonly TileAction[];
-		exportRows: (() => string[][]) | undefined;
-	},
-) {
-	const { components, messages } = useDashboards();
-	const { TileMenu, TileActionsMenu, TileMark } = components;
-	const menu = {
-		widgetId: props.widgetId,
-		widget: props.widget,
-		...(props.exportRows === undefined ? {} : { exportRows: props.exportRows }),
-	};
+function TileHeader(props: HeaderProps) {
+	const { components } = useDashboards();
+	const { TileActionsMenu, TileMark } = components;
 	const { widget } = props;
 	// Under the board's own title a tile's is the third level; under the host's page title, the second.
 	const Title = useContext(BoardHeadedContext) ? "h3" : "h2";
 	return (
 		<>
-			<header className="dd-tile-header">
-				<Title className="dd-tile-title" title={widget.title} tabIndex={-1}>
-					{widget.title}
-				</Title>
+			<header className="dd-tile-header" {...(widget.title === "" ? { "data-untitled": "" } : {})}>
+				{widget.title === "" ? null : (
+					<Title className="dd-tile-title" title={widget.title} tabIndex={-1}>
+						{widget.title}
+					</Title>
+				)}
 				{props.badge}
-				{widget.display?.keepFilters === true ? (
-					<span
-						className="dd-tile-keeps"
-						role="img"
-						aria-label={messages.tileKeepsFilters}
-						title={messages.tileKeepsFilters}
-					>
-						<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
-							<path
-								fill="currentColor"
-								d="M5 7V5a3 3 0 0 1 6 0v2h.5A1.5 1.5 0 0 1 13 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 13.5v-5A1.5 1.5 0 0 1 4.5 7H5Zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2Z"
-							/>
-						</svg>
-					</span>
-				) : null}
+				{widget.display?.keepFilters === true ? <KeepsFilters /> : null}
 				{TileMark ? <TileMark widgetId={props.widgetId} widget={widget} /> : null}
 				<span className="dd-tile-actions" data-roving-actions="">
 					<TileActions
@@ -396,11 +457,7 @@ function TileHeader(
 						hosted={TileActionsMenu !== undefined}
 					/>
 					{props.actions}
-					{TileActionsMenu ? (
-						<TileActionsMenu {...menu} actions={props.actionList} />
-					) : TileMenu ? (
-						<TileMenu {...menu} />
-					) : null}
+					<HostMenu {...props} />
 				</span>
 			</header>
 			{(widget.description ?? "") === "" ? null : (
@@ -433,15 +490,23 @@ const busyMarks = (loading: boolean, asking: boolean | undefined, waiting: boole
 function useTileActions(
 	props: Props,
 	opened: Extract<TileResult, { rows: unknown }> | undefined,
-	drill: ReturnType<typeof useTileDrill>,
+	{ drill, file }: { drill: ReturnType<typeof useTileDrill>; file: OwnFile | undefined },
 ) {
-	const { messages, csv } = useDashboards();
+	const { messages, csv, onError } = useDashboards();
+	const { widgetId, widget } = props;
 	const explore = useTileExplore(props.widgetId, props.widget);
 	// An answer to the picks before is not saved as if it were to these.
 	const earlier = useContext(NotUpdatedContext).has(props.widgetId);
 	const own =
 		opened === undefined
-			? []
+			? ownCsv({
+					title: widget.title,
+					file: csv ? file : undefined,
+					messages,
+					failed: (error) => {
+						onError?.({ error, widgetId, kind: widget.kind, componentStack: undefined });
+					},
+				})
 			: rowsAndCsv({
 					widget: props.widget,
 					answer: opened,
@@ -453,7 +518,10 @@ function useTileActions(
 	const saves = own.some((action) => action.id === "csv" && !action.disabled);
 	return {
 		actions: explore === undefined ? own : [...own, explore],
-		saved: saves && opened !== undefined ? () => exportRows(opened, messages) : undefined,
+		saved:
+			saves && opened !== undefined
+				? () => exportRows(answerAsShown(opened, props.widget), messages)
+				: undefined,
 	};
 }
 
@@ -484,7 +552,12 @@ function FramedTile(props: Props) {
 	const roving = useRoving<HTMLElement>();
 	// What it stands for opens only when it has a value: Rows, CSV and its marks.
 	const opened = opensRows(props.result) ? props.result : undefined;
-	const { actions, saved } = useTileActions(props, opened, drill);
+	// Rows a kind's view read itself, which it offers here as a file.
+	const [file, setFile] = useState<{ read: OwnFile }>();
+	const offer = useCallback((read: OwnFile | undefined) => {
+		setFile(read === undefined ? undefined : { read });
+	}, []);
+	const { actions, saved } = useTileActions(props, opened, { drill, file: file?.read });
 	return (
 		<section
 			{...roving}
@@ -503,15 +576,17 @@ function FramedTile(props: Props) {
 					{stale === "signedOut" ? messages.tileNotUpdated : messages.tileNotUpdatedYet}
 				</p>
 			) : null}
-			<TileBody
-				widgetId={props.widgetId}
-				widget={props.widget}
-				result={props.result}
-				loading={props.result === undefined && props.loading}
-				// A number with no value has nothing behind it to open.
-				drill={opened === undefined ? undefined : drill}
-				fit={props.fit}
-			/>
+			<OwnFileContext.Provider value={offer}>
+				<TileBody
+					widgetId={props.widgetId}
+					widget={props.widget}
+					result={props.result}
+					loading={props.result === undefined && props.loading}
+					// A number with no value has nothing behind it to open.
+					drill={opened === undefined ? undefined : drill}
+					fit={props.fit}
+				/>
+			</OwnFileContext.Provider>
 			<Notes {...props} stale={notUpdated} />
 			<TileNotes
 				widgetId={props.widgetId}

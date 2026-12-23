@@ -60,6 +60,7 @@ function shared(
 const OVERLAP_PARTS: ReadonlySet<string> = new Set([
 	"title",
 	"kind",
+	"description",
 	"display",
 	"query",
 	"place",

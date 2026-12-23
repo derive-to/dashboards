@@ -32,7 +32,7 @@ describe("a widget whose renderer draws itself", () => {
 			tab,
 			picks: {},
 			source: { version: 1 },
-			drawsItself: (kind) => kind === "host-note",
+			asksNothing: (widget) => widget.kind === "host-note",
 		});
 		expect([...keys.keys()]).toEqual(["chart"]);
 	});

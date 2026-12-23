@@ -1,6 +1,7 @@
+import type { DraftResponse } from "@derive-to/dashboards-core";
 import { SWRConfig } from "swr";
 import { ownCache, useDashboards } from "./context";
-import type { DashboardProps } from "./Dashboard";
+import type { AddWidgetProps, DashboardProps } from "./Dashboard";
 import { DrillSide } from "./drill/board";
 import { lazyPart } from "./lazy";
 import { PublishedNotice } from "./Notice";
@@ -11,7 +12,12 @@ import { useWriteRetry } from "./write-retry";
 // The parts an editor opens: a viewer who only reads never downloads them. The package exports
 // these, so a bundler keeps them out of the first load.
 export const EditBar = lazyPart(async () => (await import("./EditBar")).EditBar);
+const UnsavedBar = lazyPart(async () => (await import("./EditBar")).UnsavedBar);
 export const ReviewPanel = lazyPart(async () => (await import("./ReviewPanel")).ReviewPanel);
+export const StepsPanel = lazyPart(async () => (await import("./StepsPanel")).StepsPanel);
+const BrokenDraft = lazyPart(async () => (await import("./BrokenDraft")).BrokenDraft);
+const FiltersPanel = lazyPart(async () => (await import("./FiltersPanel")).FiltersPanel);
+const AddPanel = lazyPart(async () => (await import("./AddPanel")).AddPanel);
 export const HistoryPanel = lazyPart(async () => (await import("./History")).HistoryPanel);
 export const VersionBar = lazyPart(async () => (await import("./History")).VersionBar);
 
@@ -46,29 +52,66 @@ function Published({ board, props }: { board: Board; props: DashboardProps }) {
 	);
 }
 
+/** The bar over a draft shown as its readers will see it: only the way back to editing. */
+function PreviewBar({ onBack }: { onBack: () => void }) {
+	const { messages } = useDashboards();
+	return (
+		<div className="dd-draft-bar" role="toolbar" aria-label={messages.previewDraft}>
+			<span className="dd-draft-who">{messages.previewDraft}</span>
+			<button type="button" className="dd-button dd-primary" onClick={onBack}>
+				{messages.keepEditing}
+			</button>
+		</div>
+	);
+}
+
+/** A built-in's code document would come back, so only a dashboard made here can be deleted. */
+const isDeletable = (board: Board, id: string) =>
+	board.canManage && board.version > 0 && !id.startsWith("default:");
+
+type SideProps = { board: Board; props: DashboardProps; onAdd: AddWidgetProps["onAdd"] };
+
+/** The bar over a draft: a host's own header says what editing is at, so only what needs an answer. */
+function DraftBar({ board, props }: { board: Board; props: DashboardProps }) {
+	const { client } = useDashboards();
+	const { edit, panels, preview } = board;
+	if (edit.draft === undefined) return null;
+	if (typeof props.header === "function") return <UnsavedBar edit={edit} />;
+	if (preview.on)
+		return (
+			<PreviewBar
+				onBack={() => {
+					preview.set(false);
+				}}
+			/>
+		);
+	return (
+		<EditBar
+			edit={edit}
+			doc={board.shown?.doc ?? edit.draft.doc}
+			firstPublish={board.version === 0}
+			unpublished={board.unpublished}
+			deletable={client.archive !== undefined && isDeletable(board, props.id)}
+			onReview={panels.openReview}
+			tab={board.shown?.arrangeable === true ? board.shown.tab : undefined}
+			opens={{
+				onSteps: panels.openSteps,
+				onFilters: panels.openFilters,
+				onPreview: () => {
+					preview.set(true);
+				},
+			}}
+		/>
+	);
+}
+
 /** The bars over the canvas: the publish notice, the edit bar, an earlier version's bar. */
 export function Bars({ board, props }: { board: Board; props: DashboardProps }) {
-	const { client } = useDashboards();
-	const { edit, panels } = board;
-	// A built-in's code document would come back, so only a dashboard made here can be deleted.
-	const deletable =
-		board.canManage &&
-		board.version > 0 &&
-		!props.id.startsWith("default:") &&
-		client.archive !== undefined;
+	const { panels } = board;
 	return (
 		<>
 			<Published board={board} props={props} />
-			{edit.draft === undefined ? null : (
-				<EditBar
-					edit={edit}
-					doc={board.shown?.doc ?? edit.draft.doc}
-					firstPublish={board.version === 0}
-					unpublished={board.unpublished}
-					deletable={deletable}
-					onReview={panels.openReview}
-				/>
-			)}
+			<DraftBar board={board} props={props} />
 			{panels.previewing === undefined ? null : (
 				<VersionBar
 					key={panels.previewing}
@@ -92,13 +135,38 @@ export function Bars({ board, props }: { board: Board; props: DashboardProps }) 
 	);
 }
 
-/** The side panel: the review, the history timeline, or the drill open. */
-export function Side({ board, props }: { board: Board; props: DashboardProps }) {
+/** A panel of the draft: its review, what can be added, its steps, or its filters. */
+function DraftSide(
+	a: SideProps & { draft: DraftResponse; panel: Exclude<Board["panels"]["panel"], undefined> },
+) {
+	const { board, draft } = a;
 	const { panels, review, edit } = board;
-	if (panels.panel === "review")
+	const { close } = panels;
+	const Add = a.props.addWidget ?? AddPanel;
+	switch (a.panel) {
+		case "review":
+			return <ReviewPanel review={review} edit={edit} onClose={close} onPoint={panels.setPoint} />;
+		case "add":
+			return <Add onAdd={a.onAdd} onClose={close} />;
+		case "steps":
+			return <StepsPanel edit={edit} doc={draft.doc} onClose={close} />;
+		case "filters":
+			return <FiltersPanel edit={edit} doc={draft.doc} onClose={close} />;
+		case "history":
+			return null;
+	}
+}
+
+/** The side panel: the review, the history timeline, or the drill open. */
+export function Side(a: SideProps) {
+	const { board, props } = a;
+	const { panels, edit } = board;
+	if (edit.unreadable)
 		return (
-			<ReviewPanel review={review} edit={edit} onClose={panels.close} onPoint={panels.setPoint} />
+			<BrokenDraft dashboardId={props.id} board={board} edit={edit} onCopied={props.onCopied} />
 		);
+	if (edit.draft !== undefined && panels.panel !== undefined && panels.panel !== "history")
+		return <DraftSide {...a} draft={edit.draft} panel={panels.panel} />;
 	if (panels.panel === "history")
 		return (
 			<HistoryPanel

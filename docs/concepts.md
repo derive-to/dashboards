@@ -552,11 +552,13 @@ Nobody edits the live dashboard:
 - **A draft per person.** Edit opens the caller's own draft, which only they see. It keeps
   the document it started from and the commands applied to it, in order, so each answer can
   list what changed (`changes`) and **undo** steps back one edit at a time by replaying the
-  rest. Commands carry their own ids, so a retried edit applies once.
+  rest, or several at once, and after a publish too. Commands carry their own ids, so a retried edit applies once.
 - **Review, then publish.** A **preview** shows what publishing would do on the current
   version. If someone published since the draft started, the draft's commands replay on
   their version: most apply as they are, and each that no longer applies (its widget was
-  removed) is named, to **drop** or to **put its widget back** (`rebase`). Publish sends the
+  removed) is named, to **drop** or to **put its widget back** (`rebase`). Edits of different widgets, or
+  different options of one, are all kept; where both changed the same thing, the review shows both
+  and asks. Publish sends the
   version and the draft revision the review showed, so nothing goes live that was not seen;
   another publish in between is `HEAD_MOVED`, and the person reviews again.
 - **History never loses anything.** Every publish is a new version. An earlier version can be

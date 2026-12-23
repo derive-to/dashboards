@@ -1,6 +1,7 @@
 import type { Compare, Grain, RelativeRange } from "@derive-to/dashboards-core";
 import type { BuilderMessages } from "./builder/words";
 import type { DrillMessages } from "./drill/words";
+import type { EditMessages } from "./edit-words";
 import type { ExploreMessages } from "./explore/words";
 import type { FilterWords } from "./filters/words";
 import type { ReviewMessages } from "./review-words";
@@ -27,6 +28,7 @@ export type ChartKind =
  * provider to change any of them, for another language or another house style.
  */
 export type Messages = ReviewMessages &
+	EditMessages &
 	DrillMessages &
 	BuilderMessages &
 	ExploreMessages & {
@@ -296,6 +298,8 @@ export type Messages = ReviewMessages &
 		/** Leaving edit mode with no changes: nothing to discard, so nothing is asked. */
 		doneEditing: string;
 		addWidget: string;
+		/** The heading of the panel it opens. */
+		addWidgetTitle: string;
 		addToDashboard: string;
 		/** Screen-reader names of a tile's Edit and Remove, which say which tile. */
 		editWidget: (title: string) => string;
@@ -363,6 +367,8 @@ export type Messages = ReviewMessages &
 		tileFailed: string;
 		mainOnly?: string;
 		missingQuery?: (name: string) => string;
+		/** In place of a tile whose saved options its kind can no longer read, by the kind's name. */
+		optionsUnread?: (kind: string) => string;
 		extraRows?: (name: string) => string;
 		mainCsv?: string;
 		/** A list (a field's values, the history) that could not be read; with drillRetry beside it. */

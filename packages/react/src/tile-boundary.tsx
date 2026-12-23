@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { Refused } from "./TileState";
+import { Refused } from "./StateSaid";
 
 // What a tile does when what draws its answer throws: a host's renderer refusing an answer of a
 // shape it does not draw, or failing for a reason of its own. The tile says it could not be

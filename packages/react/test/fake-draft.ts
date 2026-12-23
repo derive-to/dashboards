@@ -65,11 +65,13 @@ export function draftClient(start: Doc = base) {
 			applied.push([...request.commands]);
 			return Promise.resolve({ draft: draft(), acknowledged: [] });
 		},
-		undoDraft: () => {
-			now = before.pop() ?? start;
-			const undone = applied.pop() ?? [];
+		undoDraft: ({ count = 1 }) => {
+			now = before.at(-count) ?? start;
+			before.splice(-count);
+			const undone = applied.splice(-count).flat();
 			return Promise.resolve({ draft: draft(), undone });
 		},
+		draftSteps: () => Promise.resolve({ steps: applied.map((commands) => ({ commands })) }),
 	};
 	return { client, tiles, applied };
 }

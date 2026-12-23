@@ -1,3 +1,4 @@
+import type { At, Clash } from "../document/clashes";
 import type { Change, WidgetPart } from "../document/diff";
 import type { Command, CommandBody, CommandId, Doc } from "../document/types";
 import type { StoreDialect } from "../store/ddl";
@@ -57,6 +58,11 @@ export interface DashAdapter {
 	deleteMany(a: { table: TableName; where: readonly Where[] }): Promise<number>;
 	count(a: { table: TableName; where?: readonly Where[] }): Promise<number>;
 	transaction<T>(fn: (tx: DashAdapter) => Promise<T>): Promise<T>;
+	/**
+	 * A statement of the host's own, on this connection and in this transaction: how a `mirror`
+	 * reads and writes the host's tables (`runOn`). Optional: a store without it has no mirror.
+	 */
+	run?(text: string, params: readonly unknown[]): Promise<readonly Row[]>;
 	classifyError(error: unknown): "unique" | "serialization" | "other";
 	readonly schema: SchemaDriver;
 }
@@ -128,6 +134,12 @@ export type VersionEntry = {
 export type OverlapPart = WidgetPart | "place" | "removed";
 
 export type Preview = {
+	/**
+	 * The values both the person and someone since gave one of their own, each with what it was
+	 * and what each made it. A publish keeps the person's; a rebase that names one in `theirs`
+	 * takes the other. Older servers can omit it.
+	 */
+	clashes?: readonly Clash[];
 	/** The generation whose edits this preview shows. Older hosts can omit it. */
 	generation?: number;
 	/** The current version the preview is on top of; a publish sends it back as `head`. */
@@ -166,6 +178,19 @@ export type Refusal = {
 	issue: { code: string; message: string };
 	/** The widget it touched, and its title in the draft, so a person can put it back. */
 	widget?: { id: string; title: string };
+};
+
+/** One step of a draft's editing: the edits made as one, which Undo takes back as one. */
+export type EditStep = { commands: readonly CommandBody[]; by?: Author };
+
+/** The steps behind the author's open draft, or behind the version they published last. */
+export type EditSteps = {
+	/** Oldest first. */
+	steps: readonly EditStep[];
+	/** The published version they made, once published; Undo names it to go back on it. */
+	published?: number;
+	/** The open draft they are of, as a write on it names it. */
+	draft?: { generation: number; revision: number };
 };
 
 type ByAuthor = Ref & { author: Author };
@@ -208,6 +233,8 @@ export interface DashboardStore extends DashboardReader {
 	startDraft(a: { tenant: Tenant; author: Author; target: DraftTarget }): Promise<Draft>;
 	applyDraft(
 		a: ByAuthor & {
+			/** Who made the edits, when not the draft's author: an agent on the draft of its person. */
+			by?: Author;
 			expectedGeneration?: number;
 			expectedRevision: number;
 			commands: readonly Command[];
@@ -219,10 +246,21 @@ export interface DashboardStore extends DashboardReader {
 	): Promise<{ removed: boolean }>;
 	/** The author's open drafts of dashboards nobody has published yet. */
 	unpublished(a: { tenant: Tenant; author: Author }): Promise<UnpublishedDraft[]>;
-	/** Steps back the draft's last edit; the edit's commands come back so Redo can apply them again. */
+	/**
+	 * Steps back the draft's last `count` steps (one unless said); their commands come back so
+	 * Redo can apply them again. With `published`, the version the author published last, which
+	 * must still be current: it opens a new draft with those steps of it taken back.
+	 */
 	undo(
-		a: ByAuthor & { expectedGeneration?: number; expectedRevision: number },
+		a: ByAuthor & {
+			expectedGeneration?: number;
+			expectedRevision: number;
+			count?: number;
+			published?: number;
+		},
 	): Promise<{ draft: Draft; undone: readonly CommandBody[] }>;
+	/** The steps Undo can take back, of the open draft or of the author's last publish. */
+	editSteps(a: ByAuthor): Promise<EditSteps>;
 	/** What publishing would do now, without writing anything. */
 	preview(a: ByAuthor): Promise<Preview>;
 	/**
@@ -237,6 +275,8 @@ export interface DashboardStore extends DashboardReader {
 			head: number;
 			drop: readonly CommandId[];
 			restore: readonly string[];
+			/** The clashes to take the other person's value of, each as the preview names it (`at`). */
+			theirs?: readonly At[];
 		},
 	): Promise<Draft>;
 	/**
@@ -251,9 +291,27 @@ export interface DashboardStore extends DashboardReader {
 			head: number;
 		},
 	): Promise<Published>;
-	/** The dashboard's published versions, newest first. */
 	/** A page of the dashboard's published versions, newest first, before a version when given (at most 50). */
 	versions(a: Ref & { before?: number; limit?: number }): Promise<VersionEntry[]>;
+	/**
+	 * The published versions after `after`, oldest first: every one once and in order, for a copy
+	 * kept outside this database that remembers the last it took. Asked again, it goes on from there.
+	 */
+	versionsSince(a: Ref & { after: number; limit?: number }): Promise<StoredVersion[]>;
+	/**
+	 * Saves a whole document as the next version, or makes the dashboard with this id: how an app
+	 * with its own editor, an import or a template saves. What is stored is the edits it amounts
+	 * to, so open drafts merge onto it as onto any publish. The same `requestId` saves once, and a
+	 * document that changes nothing makes no version.
+	 */
+	saveDocument(
+		a: ByAuthor & {
+			document: unknown;
+			requestId: string;
+			/** Refused with VERSION_CONFLICT when another version is current. */
+			expectedHead?: number;
+		},
+	): Promise<Published>;
 	/**
 	 * Publishes an old version's document as the next version, for everyone. Nothing is lost:
 	 * the versions between stay in the history. A retry with the same `requestId` returns it.

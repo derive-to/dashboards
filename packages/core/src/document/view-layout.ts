@@ -1,34 +1,16 @@
+import { type Kinds, kindsWith } from "../kinds/registry";
+import type { KindSize } from "../kinds/types";
 import { closeGaps, compact, GRID_COLUMNS, layoutGaps, overlaps, packInto } from "./layout";
 import type { LayoutItem } from "./types";
 
-/** The smallest each kind of tile reads at: a chart needs room for its axes, a table for rows. */
-const SMALLEST: Readonly<Record<string, { w: number; h: number }>> = {
-	number: { w: 2, h: 2 },
-	line: { w: 4, h: 3 },
-	bar: { w: 4, h: 3 },
-	area: { w: 4, h: 3 },
-	multiples: { w: 4, h: 3 },
-	heatmap: { w: 4, h: 3 },
-	funnel: { w: 4, h: 3 },
-	// A ring fits a quarter of the board, as a host's donut card does.
-	parts: { w: 3, h: 2 },
-	density: { w: 4, h: 3 },
-	scatter: { w: 4, h: 3 },
-	slope: { w: 4, h: 3 },
-	interval: { w: 4, h: 3 },
-	calendar: { w: 4, h: 3 },
-	chord: { w: 4, h: 3 },
-	loom: { w: 4, h: 3 },
-	table: { w: 3, h: 3 },
-	list: { w: 3, h: 3 },
-};
+const KIT: Kinds = kindsWith();
 
 /**
- * The smallest a tile of this kind can be. A kind the kit does not know is the host's own (it
- * draws itself, at the size the host gave it), so it is held to no least size of the kit's.
+ * The smallest a tile of this kind can be, as the kind says (`defineKind`'s `smallest`). One that
+ * says nothing, or that is not known here, is its host's own and is held to no size of the kit's.
  */
-export const smallestFor = (kind: string | undefined): { w: number; h: number } =>
-	(kind === undefined ? undefined : SMALLEST[kind]) ?? { w: 1, h: 1 };
+export const smallestFor = (kind: string | undefined, kinds: Kinds = KIT): KindSize =>
+	(kind === undefined ? undefined : kinds.get(kind)?.smallest) ?? { w: 1, h: 1 };
 
 /**
  * The tiles of one row band: items that start on the same row, are the same height and nothing
@@ -128,9 +110,10 @@ function gapless(layout: readonly LayoutItem[]): LayoutItem[] {
 export function viewLayout(
 	layout: readonly LayoutItem[],
 	kindOf: (widget: string) => string | undefined,
+	kinds?: Kinds,
 ): LayoutItem[] {
 	const sized = layout.map((item) => {
-		const least = smallestFor(kindOf(item.widget));
+		const least = smallestFor(kindOf(item.widget), kinds);
 		return { ...item, w: Math.max(item.w, least.w), h: Math.max(item.h, least.h) };
 	});
 	const closed = gapless(packInto([], sized));

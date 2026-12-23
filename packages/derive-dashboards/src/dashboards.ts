@@ -13,6 +13,7 @@ import type { Runtime } from "./execute";
 import { HttpError } from "./http";
 import { requestDashboardRow } from "./request-rows";
 import { forHost, scopeOf } from "./scope";
+import { allInStep } from "./store/mirror";
 import { createReader, storedHead } from "./store/reader";
 import { documentOf } from "./store/rows";
 
@@ -74,7 +75,9 @@ export async function listDashboards(
 	principal: Principal,
 ): Promise<Listed[]> {
 	const adapter = adapterFor(rt.options, request);
-	const stored = adapter === undefined ? [] : await allStored(adapter, principalTenant(principal));
+	const tenant = principalTenant(principal);
+	if (adapter !== undefined) await allInStep(adapter, rt.options.mirror, tenant);
+	const stored = adapter === undefined ? [] : await allStored(adapter, tenant);
 	const customized = new Set(
 		stored.flatMap((d) => (d.defaultOf === undefined ? [] : [d.defaultOf])),
 	);
@@ -130,7 +133,11 @@ async function find(
 	const stored =
 		adapter === undefined
 			? null
-			: await storedHead(adapter, await requestDashboardRow(request, adapter, tenant, ref), tenant);
+			: await storedHead(
+					adapter,
+					await requestDashboardRow(request, { adapter, mirror: rt.options.mirror }, tenant, ref),
+					tenant,
+				);
 	// A built-in's copy answers only to its built-in id, never to its stored one.
 	if (stored !== null && ("key" in ref || stored.defaultOf === undefined))
 		return { id, version: stored.currentVersion, document: stored.doc };

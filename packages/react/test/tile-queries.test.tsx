@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-deprecated -- the older way is kept working for one more release, and this is what holds it to that */
 import type {
 	Doc,
 	StoredQuery,
@@ -17,7 +18,7 @@ import {
 	withQueries,
 } from "../src/index";
 import { tileBatch } from "../src/tile-batch";
-import { answersOf, withAnswers } from "../src/tile-queries";
+import { answeredWith, answersOf, withAnswers } from "../src/tile-queries";
 import { createTileStore } from "../src/tile-store";
 import { type TileSource, useTiles } from "../src/useTiles";
 import { client as builderClient } from "./builder-client";
@@ -137,7 +138,7 @@ function Read({ source }: { source: TileSource }) {
 	});
 	const result = tiles.results.get("open");
 	if (result === undefined || "error" in result) return null;
-	return <p>{JSON.stringify(answersOf(result)?.["other"]?.rows[0]?.[0])}</p>;
+	return <p>{JSON.stringify(answeredWith(result)["other"]?.rows[0]?.[0])}</p>;
 }
 it.each([{ draft: true }, { merged: true }, { at: 2 }, { version: 7 }] as const)(
 	"keeps picks and document source %o together",
@@ -194,7 +195,7 @@ function lineAnswers(line: TileLine | undefined) {
 }
 it("keeps complete groups within the 50-reference limit and ignores duplicate lines", () => {
 	const many = Array.from({ length: 18 }, (_, i) => [String(i), String(i)] as const);
-	const groups = new Map(many.map(([id]) => [id, ["b", "c"]]));
+	const groups = new Map(many.map(([id]) => [id, { lead: "main", others: ["b", "c"] }]));
 	const batch = tileBatch(many, groups);
 	expect(batch.tiles).toHaveLength(48);
 	expect(tileBatch(many.slice(batch.entries.length), groups).tiles).toHaveLength(6);
@@ -334,7 +335,10 @@ it("counts every companion against both cache limits and evicts whole groups", (
 	expect(small.get("b")).toEqual(answer(4));
 });
 it("keeps the server's transient code when the widget disappears", () => {
-	const batch = tileBatch([["open", "key"]], new Map([["open", ["other"]]]));
+	const batch = tileBatch(
+		[["open", "key"]],
+		new Map([["open", { lead: "main", others: ["other"] }]]),
+	);
 	const line = { i: 0, ok: false, error: { code: "TILE_UNKNOWN", message: "Gone" } } as const;
 	expect(batch.accept(line)?.line).toEqual(line);
 });

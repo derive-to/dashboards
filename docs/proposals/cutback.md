@@ -1,6 +1,6 @@
 # Cutback as a test of custom analytics
 
-> **Implementation update.** The [React helper](../react.md#several-saved-answers-in-one-react-widget) and [local example](../../examples/cutback/README.md) implement the required-query case. This proposal describes the earlier baseline. Optional detail still uses a separate tile.
+> **Implementation update.** The [React helper](../react.md#a-widget-of-your-own) and [local example](../../examples/cutback/README.md) implement the required-query case. This proposal describes the earlier baseline. Optional detail still uses a separate tile.
 
 [Decision and developer paths](custom-analytics.md) · [Executable fixture](cutback-reads.md)
 

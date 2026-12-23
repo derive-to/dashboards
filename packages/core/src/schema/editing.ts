@@ -20,6 +20,8 @@ const place = z.looseObject({
 
 const widgetChange = { widget: z.string(), title: z.string() };
 
+const scopePart = z.enum(["filters", "dates", "timezone"]);
+
 const change = z.union([
 	z.looseObject({
 		kind: z.enum(["widget.added", "widget.removed"]),
@@ -29,7 +31,7 @@ const change = z.union([
 	z.looseObject({
 		kind: z.literal("widget.edited"),
 		...widgetChange,
-		parts: z.array(z.enum(["title", "kind", "display", "query"])).readonly(),
+		parts: z.array(z.enum(["title", "kind", "description", "display", "query"])).readonly(),
 	}),
 	z.looseObject({
 		kind: z.literal("widget.moved"),
@@ -44,7 +46,7 @@ const change = z.union([
 		description: z.literal(true).exactOptional(),
 	}),
 	z.looseObject({
-		kind: z.enum(["control.added", "control.removed", "control.changed"]),
+		kind: z.enum(["control.added", "control.removed", "control.changed", "control.moved"]),
 		control: z.string(),
 		label: z.string(),
 	}),
@@ -54,6 +56,8 @@ const change = z.union([
 		title: z.string(),
 	}),
 	z.looseObject({ kind: z.literal("lock") }),
+	z.looseObject({ kind: z.literal("scope"), parts: z.array(scopePart).readonly() }),
+	z.looseObject({ kind: z.literal("ext"), app: z.string() }),
 ]) satisfies z.ZodType<Change>;
 const changes = z.array(change).readonly();
 
@@ -107,16 +111,29 @@ const preview = z.looseObject({
 				commandId: z.string(),
 				widget: z.looseObject({ id: z.string(), title: z.string() }),
 				parts: z
-					.array(z.enum(["title", "kind", "display", "query", "place", "removed"]))
+					.array(z.enum(["title", "kind", "description", "display", "query", "place", "removed"]))
 					.readonly(),
 			}),
 		)
 		.readonly(),
+	clashes: z
+		.array(
+			z.looseObject({
+				at: z.array(z.string()).readonly(),
+				was: z.unknown(),
+				yours: z.unknown(),
+				theirs: z.unknown(),
+				widget: z.looseObject({ id: z.string(), title: z.string() }).exactOptional(),
+			}),
+		)
+		.readonly()
+		.exactOptional(),
 	publishedBy: z.looseObject({ author: author.exactOptional(), at: z.string() }).exactOptional(),
 }) satisfies z.ZodType<Preview>;
 
 type Editing =
 	| "/dashboards/draft/start"
+	| "/dashboards/draft/steps"
 	| "/dashboards/new"
 	| "/dashboards/draft/apply"
 	| "/dashboards/draft/undo"
@@ -132,6 +149,17 @@ type Editing =
 export const editingAnswers = {
 	"/dashboards/draft/start": draft,
 	"/dashboards/new": draft,
+	"/dashboards/draft/steps": z.looseObject({
+		steps: z
+			.array(
+				z.looseObject({
+					commands: z.array(commandBodySchema).readonly(),
+					by: author.exactOptional(),
+				}),
+			)
+			.readonly(),
+		published: z.number().exactOptional(),
+	}),
 	"/dashboards/draft/apply": z.looseObject({ draft, acknowledged: z.array(z.string()).readonly() }),
 	"/dashboards/draft/undo": z.looseObject({ draft, undone: z.array(commandBodySchema).readonly() }),
 	"/dashboards/draft/preview": preview,
