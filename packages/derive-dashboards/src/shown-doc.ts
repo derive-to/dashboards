@@ -18,13 +18,18 @@ const frame = (doc: Doc) =>
  */
 export async function shownDoc(
 	rt: Runtime,
-	at: { request: Request; viewer: Viewer },
+	at: { request: Request; viewer: Viewer; widgets?: readonly string[] | undefined },
 	doc: Doc,
 ): Promise<Doc> {
 	const resolve = rt.options.resolveDocument;
 	if (resolve === undefined) return doc;
+	const { widgets, ...who } = at;
 	const context = forHost(scopeOf(at.request).context);
-	const shown = await resolve(doc, { ...at, context });
+	const shown = await resolve(doc, {
+		...who,
+		context,
+		...(widgets === undefined ? {} : { widgets }),
+	});
 	if (frame(shown) !== frame(doc))
 		throw new Error(
 			"resolveDocument changed the dashboard's tabs, widgets, controls or lock. It fills in values; the dashboard stays the one that was saved.",

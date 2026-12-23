@@ -74,11 +74,12 @@ export type DashOptions = {
 	 * out per person or per context, such as the site they are at. Editing and saving always use
 	 * the document as saved. It may change titles, options, queries and what a widget is drawn as
 	 * (a kind that says a viewer may not see it), never which tabs, widgets, controls or lock
-	 * there are.
+	 * there are. `widgets` names the ones this read runs, when it runs only some: the others may
+	 * stay as saved.
 	 */
 	resolveDocument?: (
 		document: Doc,
-		at: { request: Request; viewer: Viewer; context: never },
+		at: { request: Request; viewer: Viewer; context: never; widgets?: readonly string[] },
 	) => Awaitable<Doc>;
 	/**
 	 * A copy of every dashboard kept in step in the same database (`Mirror`): for a product
