@@ -25,7 +25,7 @@ export function useTabDrag(
 	strip: RefObject<HTMLElement | null>,
 	onDrop: (id: string, to: number) => void,
 ) {
-	const press = useRef<{ id: string; x: number }>(undefined);
+	const press = useRef<{ id: string; x: number } | undefined>(undefined);
 	const [drag, setDrag] = useState<{ id: string; to: number }>();
 	const end = () => {
 		press.current = undefined;
