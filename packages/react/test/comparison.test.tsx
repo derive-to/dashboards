@@ -56,7 +56,9 @@ describe("a tile that draws other queries beside its own", () => {
 			answer: both,
 			origin: { kind: "dashboard", dashboardId: "d", widgetId: "w", picks: {} },
 			format: { messages: ENGLISH },
-			onDrill: (state) => opened.push(state),
+			onDrill: (state) => {
+				opened.push(state);
+			},
 		});
 		drill?.open(1, "before_m1");
 		drill?.open(1, "m1");

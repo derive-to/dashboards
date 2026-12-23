@@ -205,6 +205,7 @@ export type { TileAction } from "./tile-actions";
 export type { TileError } from "./tile-boundary";
 // oxlint-disable-next-line typescript/no-deprecated -- it works for one more release
 export { firstVisibleTiles } from "./tile-priority";
+// oxlint-disable-next-line typescript/no-deprecated -- it works for one more release
 export { withQueries } from "./tile-queries";
 export { tapOpens, useTapPreview } from "./touch";
 // The layers <Dashboard> is made of, for a view of a host's own: the dashboard and its

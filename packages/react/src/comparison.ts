@@ -29,7 +29,12 @@ function join({ columns, groups, origins }: Join, answer: TileAnswer, query?: st
 	const lines = answer.columns.flatMap((column, from) => {
 		if (!isValue(column)) return [];
 		const id = query === undefined ? column.id : `${query}_${column.id}`;
-		origins.set(id, { ...(query && { query }), answer, entry: column.id, positions });
+		origins.set(id, {
+			...(query === undefined ? {} : { query }),
+			answer,
+			entry: column.id,
+			positions,
+		});
 		return [{ from, to: columns.push({ ...column, id }) - 1 }];
 	});
 	for (const [index, cells] of answer.rows.entries()) {
@@ -44,14 +49,15 @@ function join({ columns, groups, origins }: Join, answer: TileAnswer, query?: st
 
 /** A tile's answer with the lines of the queries drawn beside it; as it is where it has none. */
 export function joined(main: TileResult | undefined): Joined | TileResult | undefined {
-	if (main === undefined || "error" in main || !main.comparisonSeries?.length) return main;
+	if (main === undefined || "error" in main || (main.comparisonSeries ?? []).length === 0)
+		return main;
 	const made: Join = {
 		columns: main.columns.filter((column) => !isValue(column)),
 		groups: new Map(),
 		origins: new Map(),
 	};
 	join(made, main);
-	for (const { query, answer } of main.comparisonSeries) join(made, answer, query);
+	for (const { query, answer } of main.comparisonSeries ?? []) join(made, answer, query);
 	// A group one of the queries has no row of has no value of it.
 	const rows = [...made.groups.values()];
 	for (const row of rows) for (const i of made.columns.keys()) row[i] ??= null;

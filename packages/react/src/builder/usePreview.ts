@@ -71,7 +71,8 @@ export function usePreview(state: BuilderState) {
 	);
 	const last = asked.data;
 	const own = last !== undefined && last.text === sent ? last.answer : undefined;
-	const shown = waiting ? NOTHING : { answer: own, error: asked.error };
+	const failed: unknown = asked.error;
+	const shown = waiting ? NOTHING : { answer: own, error: failed };
 	return {
 		answer: shown.answer,
 		/** The last answer in and the query it is for: how a value reads while the next one loads. */

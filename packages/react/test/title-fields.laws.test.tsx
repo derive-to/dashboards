@@ -27,6 +27,7 @@ describe("law: one limit for a title", () => {
 			.map(({ path }) => path);
 		expect(stops.toSorted()).toEqual([
 			"Header.tsx",
+			"Tile.tsx",
 			"builder/WidgetBuilder.tsx",
 			"explore/Explore.tsx",
 			"kinds/EditPages.tsx",

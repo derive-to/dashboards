@@ -56,6 +56,7 @@ describe("how the props are declared", () => {
 		expect(booleans.map(([name]) => name).toSorted()).toEqual([
 			"context",
 			"csv",
+			"deferTiles",
 			"drill",
 			"editable",
 			"header",

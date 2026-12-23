@@ -9,7 +9,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { memo, type ReactNode, useCallback, useContext, useId, useMemo, useState } from "react";
 import { joined } from "./comparison";
-import { useDashboards } from "./context";
+import { type Components, useDashboards } from "./context";
 import { EVERY_DATE, spanKey, wasRead } from "./dates-shown";
 import { DrillWaiting, useTileDrill } from "./drill/host";
 import { describedBy, isLine, type TileDrill } from "./drill/props";
@@ -406,13 +406,15 @@ type HeaderProps = Props & {
 	exportRows: (() => string[][]) | undefined;
 };
 
-/**
- * The host's own menu on a tile: given every action where it takes them. It is for reading: a tile
- * being edited has the kit's menu in its place, never two.
- */
+/** The host's menus of a tile, for reading: one being edited has the kit's in their place, never two. */
+function useHostMenus(): Pick<Components, "TileMenu" | "TileActionsMenu"> {
+	const { components } = useDashboards();
+	return useContext(TileEditingContext) === undefined ? components : {};
+}
+
+/** The host's own menu on a tile: given every action where it takes them. */
 function HostMenu({ widgetId, widget, exportRows: rows, actionList }: HeaderProps) {
-	const { TileMenu, TileActionsMenu } = useDashboards().components;
-	if (useContext(TileEditingContext) !== undefined) return null;
+	const { TileMenu, TileActionsMenu } = useHostMenus();
 	const menu = { widgetId, widget, ...(rows === undefined ? {} : { exportRows: rows }) };
 	if (TileActionsMenu) return <TileActionsMenu {...menu} actions={actionList} />;
 	return TileMenu ? <TileMenu {...menu} /> : null;
@@ -480,7 +482,8 @@ function TileTitle(props: { widget: Widget; retitle: ((title: string) => void) |
  */
 function TileHeader(props: HeaderProps) {
 	const { components } = useDashboards();
-	const { TileActionsMenu, TileMark } = components;
+	const { TileActionsMenu } = useHostMenus();
+	const { TileMark } = components;
 	const { widget } = props;
 	const editing = useContext(TileEditingContext);
 	const retitle = editing?.active === true ? editing.retitle : undefined;
@@ -496,7 +499,7 @@ function TileHeader(props: HeaderProps) {
 					<TileActions
 						widget={widget}
 						actions={props.actionList}
-						hosted={TileActionsMenu !== undefined && editing === undefined}
+						hosted={TileActionsMenu !== undefined}
 					/>
 					{props.actions}
 					<HostMenu {...props} />
