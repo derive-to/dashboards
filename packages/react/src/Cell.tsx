@@ -103,6 +103,9 @@ function useActions(props: CellProps) {
 		const step = (by: -1 | 1) => () => {
 			onStep(item.widget, by);
 		};
+		const remove = () => {
+			onRemove(item.widget);
+		};
 		return editing ? (
 			<TileActions
 				busy={busy && !active}
@@ -112,12 +115,10 @@ function useActions(props: CellProps) {
 					if (active) leave();
 					else onEdit(item.widget);
 				}}
-				onRemove={() => {
-					onRemove(item.widget);
-				}}
+				onRemove={remove}
 				onUp={first ? undefined : step(-1)}
 				onDown={last ? undefined : step(1)}
-				menu={<TileMenu widgetId={item.widget} title={title} />}
+				menu={<TileMenu widgetId={item.widget} title={title} onRemove={remove} />}
 			/>
 		) : null;
 	}, [editing, active, busy, title, item.widget, onEdit, onRemove, onStep, leave, first, last]);

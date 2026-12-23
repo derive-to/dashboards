@@ -540,13 +540,16 @@ function useTileActions(
 	const { messages, csv, onError } = useDashboards();
 	const { widgetId, widget } = props;
 	const explore = useTileExplore(props.widgetId, props.widget);
+	// A file of the answer is for a reader: a tile being edited has its editor's buttons instead.
+	const editing = useContext(TileEditingContext) !== undefined;
+	const saves = csv && !editing;
 	// An answer to the picks before is not saved as if it were to these.
 	const earlier = useContext(NotUpdatedContext).has(props.widgetId);
 	const own =
 		opened === undefined
 			? ownCsv({
 					title: widget.title,
-					file: csv ? file : undefined,
+					file: saves ? file : undefined,
 					messages,
 					failed: (error) => {
 						onError?.({ error, widgetId, kind: widget.kind, componentStack: undefined });
@@ -557,14 +560,14 @@ function useTileActions(
 					answer: opened,
 					drill,
 					reading: props.loading || earlier,
-					csv,
+					csv: saves,
 					messages,
 				});
-	const saves = own.some((action) => action.id === "csv" && !action.disabled);
+	const saved = own.some((action) => action.id === "csv" && !action.disabled);
 	return {
 		actions: explore === undefined ? own : [...own, explore],
 		saved:
-			saves && opened !== undefined
+			saved && opened !== undefined
 				? () => exportRows(answerAsShown(opened, props.widget), messages)
 				: undefined,
 	};

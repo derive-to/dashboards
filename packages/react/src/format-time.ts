@@ -36,6 +36,7 @@ const STYLES = {
 	year: { year: "numeric" },
 	minute: { dateStyle: "medium", timeStyle: "short" },
 	hour: { dateStyle: "medium", timeStyle: "short" },
+	clock: { hour: "numeric", minute: "numeric" },
 	zone: { timeZoneName: "short" },
 	wall: {
 		year: "numeric",
@@ -267,8 +268,22 @@ export function formatSpan(
 }
 
 /**
+ * Whether a range is part of a day rather than whole ones: shorter than a day, and starting
+ * after midnight. A day so far, which starts at midnight, is named by its date.
+ */
+function withinDay(range: ResolvedRange, first: Date, timeZone: string | undefined): boolean {
+	const end = instantOf(range.to);
+	if (end === undefined || end.getTime() - first.getTime() >= DAY_MS) return false;
+	const wall = dateFormat("en-US", STYLES.wall, timeZone).formatToParts(first);
+	return wall.some(
+		({ type, value }) => (type === "hour" || type === "minute") && Number(value) > 0,
+	);
+}
+
+/**
  * The included calendar days in a receipt, shared by tiles and every drill view: its first day
- * to its last, or the one day when it is one ("Nov 1", not "Nov 1 to Nov 1").
+ * to its last, or the one day when it is one ("Nov 1", not "Nov 1 to Nov 1"). A window of the
+ * last hours or minutes is named by its times ("Nov 1, 10:20 AM to 11:20 AM").
  */
 export function formatPeriod(
 	range: ResolvedRange,
@@ -282,5 +297,13 @@ export function formatPeriod(
 	const crossesYear = year.format(first) !== year.format(last);
 	const day = dateFormat(format.locale, styleFor("day", crossesYear), timeZone);
 	const [from, to] = [day.format(first), day.format(last)];
+	if (withinDay(range, first, timeZone)) {
+		const timed = { ...styleFor("day", crossesYear), ...STYLES.clock };
+		const end = dateFormat(format.locale, from === to ? STYLES.clock : timed, timeZone);
+		return format.messages.drillRange(
+			dateFormat(format.locale, timed, timeZone).format(first),
+			end.format(instantOf(range.to)),
+		);
+	}
 	return from === to ? from : format.messages.drillRange(from, to);
 }

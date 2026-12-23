@@ -293,10 +293,11 @@
 			opacity: 0;
 		}
 		/* A narrow tile's title has no room to fade under them: they keep a line of their own
-		   under it, so hovering covers no word and moves nothing. */
+		   under it, so hovering covers no word and moves nothing. One being edited has two short
+		   buttons, which the title has room beside. */
 		@container dd-tile-head (max-width: 240px) {
-			.dd-dashboard .dd-tile-actions,
-			[dir="rtl"] .dd-dashboard .dd-tile-actions {
+			.dd-dashboard:not([data-editing="true"]) .dd-tile-actions,
+			[dir="rtl"] .dd-dashboard:not([data-editing="true"]) .dd-tile-actions {
 				position: static;
 				transform: none;
 				padding-inline-start: 0;
@@ -951,7 +952,8 @@
 		container: dd-tile-head / inline-size;
 	}
 	@container dd-tile-head (max-width: 260px) {
-		.dd-tile-rows[data-folds] {
+		.dd-tile-rows[data-folds],
+		.dd-tile-rows.dd-tile-remove {
 			display: none;
 		}
 		.dd-tile-rows.dd-tile-more {
@@ -7354,7 +7356,17 @@
 			align-items: center;
 			block-size: var(--dd-gap, 16px);
 		}
-		.dd-tile[data-bare] .dd-tile-notes:not(:has(.dd-note, .dd-note-span)) .dd-note-add {
+		/* Under a card's own answer it waits in the card's bottom margin, so a chart or a table
+		   has the room down to it. */
+		.dd-tile:not([data-bare]) {
+			position: relative;
+		}
+		.dd-tile:not([data-bare]) > .dd-tile-notes:not(:has(> :not(.dd-note-add))) {
+			position: absolute;
+			inset-block-end: 0;
+			margin: 0;
+		}
+		.dd-tile .dd-tile-notes:not(:has(.dd-note, .dd-note-span)) .dd-note-add {
 			padding-block: 0;
 			line-height: 14px;
 			font-size: 12px;

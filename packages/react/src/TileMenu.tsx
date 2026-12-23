@@ -6,7 +6,12 @@ import { type TileSteps, TileStepsContext } from "./steps-context";
 import { offersOf, stepOf, type TileStep } from "./tile-steps";
 import { Widths } from "./Widths";
 
-function Items(props: { widgetId: string; steps: TileSteps; close: () => void }) {
+function Items(props: {
+	widgetId: string;
+	steps: TileSteps;
+	close: () => void;
+	onRemove: () => void;
+}) {
 	const { messages } = useDashboards();
 	const { widgetId, steps } = props;
 	const now = steps.now();
@@ -70,12 +75,17 @@ function Items(props: { widgetId: string; steps: TileSteps; close: () => void })
 					onPick={step({ do: "tab", to: id })}
 				/>
 			))}
+			<MenuItem label={messages.remove} off={false} onPick={pick(props.onRemove)} />
 		</>
 	);
 }
 
-/** What can be done to a tile beyond editing and removing it, behind one button. */
-export function TileMenu({ widgetId, title }: { widgetId: string; title: string }) {
+/**
+ * What can be done to a tile beyond editing it, behind one button. Remove is here too: a narrow
+ * tile has no room for a button of it.
+ */
+export function TileMenu(props: { widgetId: string; title: string; onRemove: () => void }) {
+	const { widgetId, title, onRemove } = props;
 	const { messages } = useDashboards();
 	const steps = useContext(TileStepsContext);
 	const [open, setOpen] = useState(false);
@@ -126,7 +136,9 @@ export function TileMenu({ widgetId, title }: { widgetId: string; title: string 
 						});
 					}}
 				>
-					{steps === undefined ? null : <Items widgetId={widgetId} steps={steps} close={close} />}
+					{steps === undefined ? null : (
+						<Items widgetId={widgetId} steps={steps} close={close} onRemove={onRemove} />
+					)}
 				</div>
 			</Popover>
 		</>
