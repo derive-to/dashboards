@@ -21,13 +21,19 @@ export const weekday = (d: Date) => (d.getDay() + 6) % 7;
 export const monthStart = (d: Date, by = 0) => new Date(d.getFullYear(), d.getMonth() + by, 1, 12);
 export const monthEnd = (d: Date) => new Date(d.getFullYear(), d.getMonth() + 1, 0, 12);
 
-/** A relative range in words: "This month" runs to now, "Last month" is the whole one before. */
+/** One whole unit in words: "This month" runs to now, "Last month" is the whole one before. */
+const oneUnit = ({ unit, includeCurrent }: RelativeRange) =>
+	unit === "day"
+		? includeCurrent
+			? "Today"
+			: "Yesterday"
+		: `${includeCurrent ? "This" : "Last"} ${unit}`;
+
+/** A relative range in words. One rolling hour is "Last 1 hour": it reaches back past this one. */
 export function relativeLabel(r: RelativeRange): string {
-	const units = `${String(r.last)} ${r.unit}s`;
-	if (r.includeCurrent)
-		return r.last === 1 ? (r.unit === "day" ? "Today" : `This ${r.unit}`) : `Last ${units}`;
-	if (r.last === 1) return r.unit === "day" ? "Yesterday" : `Last ${r.unit}`;
-	return `Previous ${units}`;
+	if (r.last === 1 && (r.rolling !== true || r.unit === "day")) return oneUnit(r);
+	const units = `${String(r.last)} ${r.unit}${r.last === 1 ? "" : "s"}`;
+	return `${r.includeCurrent ? "Last" : "Previous"} ${units}`;
 }
 
 /** An explicit range of plain days, the excluded end shown as the last day included. */

@@ -1,4 +1,4 @@
-import { COMPARE_BACK_MOST, type Grain } from "@derive-to/dashboards-core";
+import { COMPARE_BACK_MOST } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
 import { ChoiceMenu } from "../filters/choice-menu";
@@ -7,19 +7,10 @@ import { Input } from "../primitives";
 import { fieldOptions } from "./options";
 import { Picker, unhinted } from "./Picker";
 import { RangeEditor } from "./RangeEditor";
-import { RANGES } from "./ranges";
+import { grainsOf, RANGES } from "./ranges";
 import { Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
 
-export const GRAINS: readonly Grain[] = [
-	"minute",
-	"hour",
-	"day",
-	"week",
-	"month",
-	"quarter",
-	"year",
-];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 type Time = NonNullable<NonNullable<Builder["state"]["query"]>["time"]>;
 
@@ -126,7 +117,7 @@ function GrainSelect({ b, time }: { b: Builder; time: Time }) {
 	return (
 		<ChoiceMenu
 			label={messages.breakdown}
-			items={(["total", ...GRAINS] as const).map((g) => ({
+			items={(["total", ...grainsOf(time.range, time.grain)] as const).map((g) => ({
 				id: g,
 				label: title(g === "total" ? messages.allTime : messages.grains[g]),
 			}))}

@@ -101,7 +101,7 @@ export function useOwnRows(a: {
 	const request = useRequest({ options, display }, sort);
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `kindView` tied the view to its kind's context; the provider holds the host's own
 	const data = read({ options, request, context: a.context as never });
-	const kept = useRef<{ rows: OwnRows; sort: SortBy | undefined }>(undefined);
+	const kept = useRef<{ rows: OwnRows; sort: SortBy | undefined } | undefined>(undefined);
 	const drawn = drawnOf(data, request.key);
 	// The latest rows to what is asked now: what a reader sees while the next question is out.
 	if (drawn !== undefined && !drawn.updating) kept.current = { rows: drawn.rows, sort };

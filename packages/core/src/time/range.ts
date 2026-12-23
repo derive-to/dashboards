@@ -1,8 +1,9 @@
 import { EngineError } from "../error/refusal";
-import type { Calendar, DateRange } from "../query/types";
+import type { Calendar, DateRange, RelativeRange } from "../query/types";
 import { bucketStart, shiftBucket } from "./bucket";
+import { shiftInstant } from "./compare";
 import { MICROS_PER_SECOND, type Micros, parseDate } from "./instant";
-import { type Moment, momentMicros } from "./temporal";
+import { type Moment, momentMicros, zonedAt } from "./temporal";
 import { parseRangeEnd } from "./text-time";
 import { startOfDate } from "./zone";
 
@@ -15,6 +16,20 @@ function rangeEnd(text: string, calendar: Calendar): Micros | undefined {
 	return date === undefined ? parseRangeEnd(text) : startOfDate(date, calendar.timezone);
 }
 
+/** A rolling range's instants: whole minutes for a minute or an hour, else whole days. */
+function rolledSpan(range: RelativeRange, now: Micros, calendar: Calendar): Span {
+	const step = range.unit === "minute" || range.unit === "hour" ? "minute" : "day";
+	const current = bucketStart(now, step, calendar);
+	const end = range.includeCurrent ? shiftBucket(current, step, 1, calendar) : current;
+	const back = shiftInstant(end, range.unit, -range.last, calendar);
+	// A date can hold two midnights (clocks that fall back at 00:01): it starts at its own first instant.
+	const zone = calendar.timezone;
+	return {
+		from: step === "minute" ? back : startOfDate(zonedAt(back, zone).toPlainDate(), zone),
+		to: range.includeCurrent ? now : current,
+	};
+}
+
 /**
  * The instants a date range covers for one request.
  *
@@ -22,6 +37,9 @@ function rangeEnd(text: string, calendar: Calendar): Micros | undefined {
  * - Relative, `includeCurrent: false`: the last `n` complete units before the current one.
  * - Relative, `includeCurrent: true`: `n` units, the last of them the current, partial one,
  *   ending at `now`, the request's instant (`requestInstant`), which the cache keys by too.
+ *
+ * - Relative, `rolling`: `n` units back from the end of today, or of this minute for a unit
+ *   shorter than a day, wherever units start. A month back keeps the day, or its month's last.
  *
  * Units start where buckets of that grain start, in the calendar's zone, week start and
  * fiscal year. Undefined when an explicit end is not valid.
@@ -32,6 +50,7 @@ export function resolveRange(range: DateRange, now: Micros, calendar: Calendar):
 		const to = rangeEnd(range.to, calendar);
 		return from === undefined || to === undefined ? undefined : { from, to };
 	}
+	if (range.rolling === true) return rolledSpan(range, now, calendar);
 	const current = bucketStart(now, range.unit, calendar);
 	const back = range.includeCurrent ? range.last - 1 : range.last;
 	return {

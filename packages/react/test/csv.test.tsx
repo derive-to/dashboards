@@ -133,6 +133,19 @@ describe("an answer as CSV", () => {
 		]);
 	});
 
+	it("writes an hour in the clock it was counted in, a repeated one told apart", () => {
+		const hour = { id: "time", role: "time", label: "Hour", grain: "hour" } as const;
+		const answer = {
+			columns: [{ ...reason, ...hour }],
+			rows: [["2026-11-01T06:00:00.000000Z"], ["2026-11-01T07:00:00.000000Z"]],
+			receipt: { calendar: { timezone: "America/Chicago" } },
+		};
+		expect(exportRows(answer, ENGLISH).slice(1)).toEqual([
+			["2026-11-01T01:00-05:00"],
+			["2026-11-01T01:00-06:00"],
+		]);
+	});
+
 	it("writes a number as its own digits, every one, and puts what formatting would have said in the heading", () => {
 		const columns = [reason, sessions, revenue, wait];
 		const rows: ResultCell[][] = [

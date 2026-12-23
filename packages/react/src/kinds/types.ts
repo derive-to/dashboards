@@ -72,7 +72,7 @@ type ReadyRows = {
 	more?: () => void;
 	/**
 	 * How the rows are ordered, and how to ask for another order of all of them: of rows a tile
-	 * reads itself. A query's answer is all here, so `useTable` orders it.
+	 * reads itself. `useTable` orders the rows of a query's answer that came.
 	 */
 	sorted?: SortBy | undefined;
 	sort?: (by: SortBy | undefined) => void;

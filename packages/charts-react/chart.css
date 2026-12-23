@@ -230,9 +230,7 @@
 	button.dd-c-tip-hint:dir(rtl)::after {
 		rotate: -45deg;
 	}
-}
 
-@layer derive-dashboards {
 	.dd-metric-card {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);

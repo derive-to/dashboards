@@ -1,3 +1,4 @@
+import { MAX_DRILL_ROWS } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { open, tile } from "./drill-more-fixture";
 
@@ -81,8 +82,8 @@ describe("fields with many values", () => {
 		const t = await tile("paths");
 		expect(t.drill?.reason).toMatch(/Only the first rows/u);
 		// The answer is sealed once, compact: far smaller than a selection sealed per row.
-		expect(t.rows?.length).toBeGreaterThan(1000);
-		expect(t.drill?.answer.length).toBeLessThan(1000 * 80);
+		expect(t.rows?.length).toBeGreaterThan(MAX_DRILL_ROWS);
+		expect(t.drill?.answer.length).toBeLessThan(MAX_DRILL_ROWS * 80);
 	});
 });
 

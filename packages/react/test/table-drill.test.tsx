@@ -1,3 +1,4 @@
+import { MAX_DRILL_ROWS } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type TileDrill, tileDrill } from "../src/drill/props";
@@ -203,13 +204,13 @@ it("opens the first original row in its own period, even when equal rows are reu
 });
 
 it.each([
-	[false, "answer#999"],
-	[true, "answer#p999"],
+	[false, "answer#1499"],
+	[true, "answer#p1499"],
 ] as const)(
 	"only offers rows the server sealed, including at the row cap (previous %s)",
 	(previous, expected) => {
 		const sealed = { answer: "answer" };
-		expect(rowEntry(sealed, 999, previous)).toBe(expected);
-		expect(rowEntry(sealed, 1000, previous)).toBeUndefined();
+		expect(rowEntry(sealed, MAX_DRILL_ROWS - 1, previous)).toBe(expected);
+		expect(rowEntry(sealed, MAX_DRILL_ROWS, previous)).toBeUndefined();
 	},
 );

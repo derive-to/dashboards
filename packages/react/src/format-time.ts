@@ -95,6 +95,17 @@ function offsetAt(date: Date, timeZone?: string): number {
 	return wall - Math.floor(date.getTime() / 1000) * 1000;
 }
 
+/** An instant as data: its date and time in a zone, with the offset that tells a repeated hour apart. */
+export function zonedText(text: string, timeZone: string): string {
+	const date = hourInstant(text);
+	if (date === undefined) return text;
+	const offset = Math.round(offsetAt(date, timeZone) / 60_000);
+	const wall = new Date(date.getTime() + offset * 60_000).toISOString().slice(0, 16);
+	const two = (n: number) => String(n).padStart(2, "0");
+	const away = Math.abs(offset);
+	return `${wall}${offset < 0 ? "-" : "+"}${two(Math.floor(away / 60))}:${two(away % 60)}`;
+}
+
 /** Whether each UTC day asked of a zone is steady (`steady`), kept: every hour of a day asks the same. */
 const STEADY = new Map<string, Map<number, boolean>>();
 const DAYS_KEPT = 4096;

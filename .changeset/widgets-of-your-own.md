@@ -10,3 +10,6 @@ Widgets of your own, and editing that keeps every change.
 - An agent may work on its person's open draft (`forPerson: true`).
 - `createTables` adds a table, `dd_dashboard_unchanged`, and two nullable columns: `dd_dashboard_version.edits` and `dd_dashboard_draft_command.by_id`.
 - Deprecated, and still working: `renderers` for a kind of your own, `drawsItself` and `withQueries`. Use `defineKind`.
+- The builder offers only the grains a range can be drawn by, takes up to a day of minutes, and a CSV writes minutes and hours in the dashboard's time zone.
+- A relative range may be `rolling: true`: counted back from now, not from where a unit starts. A range of minutes or hours counts up to 10,080.
+- Fixed: `charts-react/chart-unlayered.css` closed one brace too many, so a strict CSS build refused it.

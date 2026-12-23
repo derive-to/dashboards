@@ -9,8 +9,7 @@ import { FavoriteFields, starred } from "../builder/Groups";
 import { everyStatistic, fieldOptions, measureOptions } from "../builder/options";
 import { unhinted } from "../builder/Picker";
 import { RangeEditor } from "../builder/RangeEditor";
-import { RANGES } from "../builder/ranges";
-import { GRAINS } from "../builder/Time";
+import { grainsOf, RANGES } from "../builder/ranges";
 import type { Builder } from "../builder/useBuilder";
 import { useDashboards } from "../context";
 import { Menu, type MenuAction } from "./Menu";
@@ -108,9 +107,11 @@ function useByItem() {
 export function GrainPick({ b, part }: PickProps) {
 	const { messages } = useDashboards();
 	const by = useByItem();
+	const time = b.state.query?.time;
+	const grains = time === undefined ? [] : grainsOf(time.range, time.grain);
 	const options = [
 		{ id: "total", label: messages.exploreInTotalItem, group: "" },
-		...GRAINS.map((g) => ({ id: g, label: by(g), group: "" })),
+		...grains.map((g) => ({ id: g, label: by(g), group: "" })),
 	];
 	return (
 		<Pick
@@ -127,7 +128,7 @@ export function GrainPick({ b, part }: PickProps) {
 					chosen={[part.of ?? "total"]}
 					onPick={(id) => {
 						close();
-						b.setTime({ grain: GRAINS.find((g) => g === id) ?? "total" });
+						b.setTime({ grain: grains.find((g) => g === id) ?? "total" });
 					}}
 				/>
 			)}

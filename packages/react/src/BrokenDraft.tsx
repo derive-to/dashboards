@@ -29,7 +29,9 @@ function useCopy(board: Board, steps: readonly EditStep[]) {
 	const { client, messages } = useDashboards();
 	const write = useWriteRetry();
 	const [made, setMade] = useState<{ id: string; left: number }>();
-	const asked = useRef<{ requestId: string; steps: ReturnType<typeof identified>[] }>(undefined);
+	const asked = useRef<{ requestId: string; steps: ReturnType<typeof identified>[] } | undefined>(
+		undefined,
+	);
 	const copy = (dashboardId: string) => {
 		if (write.retry === true) {
 			write.retryWrite();

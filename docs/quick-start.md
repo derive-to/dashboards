@@ -104,7 +104,8 @@ const typo: Member = "order.revenu";
 A dashboard is a document: its widgets, each with a stored query over the model, and where
 each sits on a 12-column grid. What has one obvious default may be left out: `specVersion`,
 `controls` (none), `scope` (none), `tabs` (one, its widgets placed in order) and a relative
-range's `includeCurrent` (false). One with a single number:
+range's `includeCurrent` (false). A relative range starts where its first unit does: the last
+hour, from the hour. With `rolling: true` it counts back from now. One with a single number:
 
 ```ts
 import { defineDashboard } from "derive-dashboards/core";

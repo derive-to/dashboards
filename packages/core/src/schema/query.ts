@@ -83,15 +83,19 @@ const rangeEnd = z
 	.refine((text) => parseDate(text) !== undefined || parseTextTime(text) !== undefined, {
 		message: "A range end is a date (2026-03-01) or a time with its offset (2026-03-01T09:00:00Z).",
 	});
-export const range = either([
-	strict({
-		last: z.number().int().min(1).max(1000),
-		unit: grain,
-		// Left out, the last `n` whole units: the current, partial one is asked for by name.
-		includeCurrent: z.boolean().default(false),
-	}),
-	strict({ from: rangeEnd, to: rangeEnd }),
-]);
+/** A range counted back from now, wherever one is written: a query, a control's preset, a pick. */
+export const relativeRange = strict({
+	// A week of minutes.
+	last: z.number().int().min(1).max(10_080),
+	unit: grain,
+	// Left out, the last `n` whole units: the current, partial one is asked for by name.
+	includeCurrent: z.boolean().default(false),
+	rolling: z.literal(true).exactOptional(),
+}).refine(({ last, unit }) => last <= 1000 || unit === "minute" || unit === "hour", {
+	message: "A range of days or longer units counts at most 1000 of them.",
+	path: ["last"],
+});
+export const range = either([relativeRange, strict({ from: rangeEnd, to: rangeEnd })]);
 
 /**
  * A query's time: its dimension, grain, range and comparison, and with a grain its whole. The
