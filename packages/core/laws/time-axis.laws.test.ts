@@ -147,7 +147,8 @@ describe("the time axis of an answer", () => {
 				const now = c.span.from + BigInt(Math.floor(length * share));
 				const asRead = axisOf(c).buckets;
 				for (const [i, b] of axisOf(c, now).buckets.entries()) {
-					const running = b.start < now && now < b.end;
+					// From its first instant: a read's now is floored, so its minute has just begun.
+					const running = b.start <= now && now < b.end;
 					const starts = asRead[i]?.partial === "start" || asRead[i]?.partial === "both";
 					expect(b.partial).toBe(running ? (starts ? "both" : "end") : asRead[i]?.partial);
 				}
