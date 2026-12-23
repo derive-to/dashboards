@@ -6,9 +6,9 @@ import {
 	type Tab,
 	type TileResult,
 } from "@derive-to/dashboards-core";
-import { useMemo, useRef } from "react";
+import { useContext, useMemo, useRef } from "react";
 import { useArrange } from "./arrange";
-import { Cell } from "./Cell";
+import { Cell, SavedHeightsContext } from "./Cell";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
 import { focusIn } from "./focus-tile";
@@ -130,8 +130,10 @@ export function Grid(props: GridProps) {
 	const widgets = useSameWidgets(doc.widgets);
 	const { onEdit, onRemove, onStep } = useTileCalls(edit, props);
 	const editing = edit.draft !== undefined && arrangeable;
+	// Tiles that keep their saved heights keep their saved places too: nothing below moves up.
+	const saved = useContext(SavedHeightsContext) ? props.tab.layout : undefined;
 	const view = useViewGrid(props.tab.layout, widgets, props.results, {
-		editingLayout: editing ? arrange.layout : undefined,
+		editingLayout: editing ? arrange.layout : saved,
 		said: props.datesSaid,
 	});
 	// Read, the order is the drawn layout's, with overlaps a host's older layout keeps resolved;

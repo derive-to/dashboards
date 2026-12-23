@@ -4,6 +4,7 @@
 // whose groups do not add up. A slice holds the fields the viewer filters on first, then those
 // of the dashboard's filter controls, so a pick is a filter over rows already in the browser.
 
+import { type SharedDisplay, sharedDisplay } from "../document/display";
 import type { Doc } from "../document/types";
 import { isOnSource, parseMemberId, resolveDimension } from "../model/member";
 import type { Model } from "../model/types";
@@ -195,6 +196,10 @@ type Planning = {
 	reads: Reads;
 };
 
+/** Whether a widget reads more than a slice holds: one query's rows, by the dashboard's days. */
+const readsItsOwn = ({ calendarTimezone, compareQueries = [] }: SharedDisplay): boolean =>
+	calendarTimezone !== undefined || compareQueries.length > 0;
+
 /**
  * What a composed tile asks of a slice, and the controls it takes no pick of in the browser; or
  * why the server answers it: a slice cannot hold its rows (`localFit`), the browser would not
@@ -206,12 +211,14 @@ function fitted(
 	tile: { widgetId: string; query: WireQuery; picked: readonly WireFilter[] },
 ): { fit: Fit; unheld: string[] } | { unfit: Unfit } {
 	const { query, picked } = tile;
+	const shown = sharedDisplay(a.doc.widgets[tile.widgetId]?.display);
+	if (readsItsOwn(shown)) return { unfit: "own" };
 	const other = a.other?.(query.source) ?? true;
 	const fit = localFit(a.model, query, { now: a.now, calendar: a.calendar, other });
 	if ("unfit" in fit) return fit;
 	if (!heldHere(a.doc, query.source, picked)) return { unfit: "dimension" };
 	// A widget that keeps its own filters takes no filter pick: none is the server's to apply.
-	const takes = a.doc.widgets[tile.widgetId]?.display?.keepFilters !== true;
+	const takes = shown.keepFilters !== true;
 	const unheld = takes ? unheldOn(a.model, a.doc, query.source, a.reads) : [];
 	return unheld.some((id) => a.picks[id] !== undefined) ? { unfit: "control" } : { fit, unheld };
 }

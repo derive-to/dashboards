@@ -53,27 +53,33 @@ function useSettled(current: WireQuery | undefined) {
 	};
 }
 
-/** The live answer to the query being built; the last one stays while the next loads. */
+/** What there is to show while the query on screen is not yet answered. */
+const NOTHING = { answer: undefined, error: undefined };
+
+/** The live answer to the query being built. An answer is only ever shown for its own query. */
 export function usePreview(state: BuilderState) {
 	const { client, contextKey, messages } = useDashboards();
 	const wire = wireOf(state);
 	const { query, sent, waiting } = useSettled(wire.query);
-	const answer = useSWR<{ answer: QueryAnswer; query: WireQuery }>(
+	const asked = useSWR<{ answer: QueryAnswer; query: WireQuery; text: string | undefined }>(
 		query === undefined ? null : ["dd-preview", sent, contextKey],
 		() =>
 			query === undefined
 				? Promise.reject(new Error("No query."))
-				: client.queryRun(query).then((answered) => ({ answer: answered, query })),
+				: client.queryRun(query).then((answer) => ({ answer, query, text: sent })),
 		{ keepPreviousData: true },
 	);
+	const last = asked.data;
+	const own = last !== undefined && last.text === sent ? last.answer : undefined;
+	const shown = waiting ? NOTHING : { answer: own, error: asked.error };
 	return {
-		answer: answer.data?.answer,
-		/** The query the answer drawn is for: while the next loads, the one before. */
-		answered: answer.data?.query,
+		answer: shown.answer,
+		/** The last answer in and the query it is for: how a value reads while the next one loads. */
+		last,
 		error:
 			(wire.problem === undefined ? undefined : messages.previewInvalid(wire.problem)) ??
-			previewProblem(answer.error, messages),
-		/** The answer drawn is not yet the one to the query on screen: waiting to ask, or asking. */
-		loading: waiting || answer.isLoading || answer.isValidating,
+			previewProblem(shown.error, messages),
+		/** The query on screen is not answered yet: waiting to ask, or asking. */
+		loading: waiting || asked.isLoading || asked.isValidating,
 	};
 }

@@ -58,6 +58,7 @@ function readsAs(def: MeasureDef | undefined) {
 		...(unit === undefined ? {} : { unit }),
 		...(percent ? { format: "percent" as const, fraction: true as const } : {}),
 		...(duration ? { format: "duration" as const } : {}),
+		...(def?.places === undefined ? {} : { places: def.places }),
 		...betterOf(def),
 	};
 }

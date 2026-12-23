@@ -80,7 +80,9 @@ describe("publishing from the page around it", () => {
 				type="button"
 				disabled={useDashboardEditor(dashboardId, (state) => state.changes.length) === 0}
 				onClick={() => {
-					void editor.publish().then((done) => results.push(done));
+					void (async () => {
+						results.push(await editor.publish());
+					})();
 				}}
 			>
 				Save

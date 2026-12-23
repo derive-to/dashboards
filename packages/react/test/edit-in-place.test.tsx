@@ -71,6 +71,53 @@ const menuView = kindView(menu, {
 	),
 });
 
+/** A host's own page to build a widget on: one that renames it, and keeps a note beside it. */
+const Build = ({ id, widget, onSave }: WidgetPageProps) => (
+	<button
+		type="button"
+		onClick={() => {
+			if (widget === undefined) return;
+			const kept = { in: "widgets", set: { [id]: "kept" } };
+			onSave(
+				{ ...widget, title: "Renamed" },
+				{ size: { w: 12, h: 4 }, also: [{ type: "ext.set", app: "host", v: 1, edit: kept }] },
+			);
+		}}
+	>
+		Save {id}
+	</button>
+);
+
+/** A field of the page round the dashboard, whose text the dashboard keeps. */
+const NoteField = () => {
+	const { change } = useDashboardEditor(ID);
+	const said = useDashboardEditor(ID, ({ doc: now }) => {
+		const host = now?.ext?.["host"];
+		return host !== undefined && "note" in host ? host.note : undefined;
+	});
+	return (
+		<input
+			aria-label="Note"
+			value={typeof said === "string" ? said : ""}
+			onChange={(event) => {
+				const typed = event.target.value;
+				void change((now) => ({ ...now, ext: { host: { v: 1, note: typed } } }), { step: "note" });
+			}}
+		/>
+	);
+};
+
+/** A button of the page round the dashboard that opens its draft, and says when it is open. */
+const Opener = () => {
+	const { start: open } = useDashboardEditor(ID);
+	const editing = useDashboardEditor(ID, (e) => e.editing);
+	return (
+		<button type="button" onClick={() => void open()}>
+			{editing ? "Editing" : "Change it"}
+		</button>
+	);
+};
+
 const count: StoredQuery = {
 	kind: "aggregate",
 	source: "task",
@@ -359,30 +406,6 @@ describe("the page round a dashboard", () => {
 	});
 
 	it("builds a widget on the host's own page, and saves it with what the host keeps beside it", async () => {
-		const Build = ({ id, widget, onSave }: WidgetPageProps) => (
-			<button
-				type="button"
-				onClick={() => {
-					if (widget === undefined) return;
-					onSave(
-						{ ...widget, title: "Renamed" },
-						{
-							size: { w: 12, h: 4 },
-							also: [
-								{
-									type: "ext.set",
-									app: "host",
-									v: 1,
-									edit: { in: "widgets", set: { [id]: "kept" } },
-								},
-							],
-						},
-					);
-				}}
-			>
-				Save {id}
-			</button>
-		);
 		const { applied } = page({ props: { builder: { page: Build } } });
 		fireEvent.click(await screen.findByRole("button", { name: "Edit Tasks" }));
 		fireEvent.click(await screen.findByRole("button", { name: "Save c" }));
@@ -434,30 +457,13 @@ describe("the page round a dashboard", () => {
 	});
 
 	it("sends a run of typing over the whole dashboard as one step, each key on top of the last", async () => {
-		const Above = () => {
-			const { change } = useDashboardEditor(ID);
-			const said = useDashboardEditor(ID, ({ doc }) => {
-				const host = doc?.ext?.["host"];
-				return host !== undefined && "note" in host ? host.note : undefined;
-			});
-			return (
-				<input
-					aria-label="Note"
-					value={typeof said === "string" ? said : ""}
-					onChange={(event) => {
-						const note = event.target.value;
-						void change((now) => ({ ...now, ext: { host: { v: 1, note } } }), { step: "note" });
-					}}
-				/>
-			);
-		};
-		const { applied } = page({ above: <Above /> });
+		const { applied } = page({ above: <NoteField /> });
 		await screen.findByRole("button", { name: "Edit Tasks" });
-		const note = screen.getByLabelText<HTMLInputElement>("Note");
+		const field = screen.getByLabelText<HTMLInputElement>("Note");
 		for (const value of ["a", "ab", "abc"]) {
-			fireEvent.change(note, { target: { value } });
+			fireEvent.change(field, { target: { value } });
 			// What was typed shows at once, though no tile is drawn with it before the server has it.
-			expect(note.value).toBe(value);
+			expect(field.value).toBe(value);
 		}
 		await waitFor(() => {
 			expect(applied).toHaveLength(1);
@@ -468,16 +474,7 @@ describe("the page round a dashboard", () => {
 	});
 
 	it("drives the editing from above the provider, where it shares its editors", async () => {
-		const Above = () => {
-			const { start: open } = useDashboardEditor(ID);
-			const editing = useDashboardEditor(ID, (e) => e.editing);
-			return (
-				<button type="button" onClick={() => void open()}>
-					{editing ? "Editing" : "Change it"}
-				</button>
-			);
-		};
-		page({ props: { startEditing: false, header: false }, above: <Above /> });
+		page({ props: { startEditing: false, header: false }, above: <Opener /> });
 		await screen.findByText("Hello");
 		fireEvent.click(screen.getByRole("button", { name: "Change it" }));
 		expect(await screen.findByRole("button", { name: "Editing" })).toBeTruthy();

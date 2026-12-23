@@ -93,17 +93,11 @@ function SlotTile(a: { slots: BuiltSlots; b: Builder; tile: TileAnswer; widget: 
 	);
 }
 
-const DATA_ROWS = 5;
-
-/** The first rows under the chart, as a table, so the numbers can be read exactly. */
+/** The rows under the chart, as the table a tile draws, so the numbers can be read exactly. */
 function Data({ tile, widget }: { tile: TileAnswer; widget: Widget }) {
 	const { locale, messages } = useDashboards();
-	// A total row stands for every group: it is no row of data of its own. The first rows of
-	// data are shown, the total under them, and what is left is counted the same way.
+	// A total row stands for every group: it is no row of data of its own.
 	const data = tile.rows.filter((row) => !row.some((cell) => isTotal(cell)));
-	const totals = tile.rows.filter((row) => row.some((cell) => isTotal(cell)));
-	const more = data.length - DATA_ROWS;
-	const first = { ...tile, rows: [...data.slice(0, DATA_ROWS), ...totals] };
 	return (
 		<div className="dd-tile dd-builder-data">
 			<div className="dd-row">
@@ -112,13 +106,12 @@ function Data({ tile, widget }: { tile: TileAnswer; widget: Widget }) {
 			</div>
 			<div className="dd-tile-body">
 				<TableTile
-					answer={first}
+					answer={tile}
 					widget={widget}
 					messages={messages}
 					timeZone={tile.receipt.calendar.timezone}
 					{...(locale === undefined ? {} : { locale })}
 				/>
-				{more > 0 ? <p className="dd-muted">{messages.moreRows(more)}</p> : null}
 			</div>
 		</div>
 	);

@@ -114,6 +114,8 @@ export const settingsProps = {
 	locale: { type: String },
 	messages: prop<Value<Settings, "messages">>(Object),
 	viewerKey: { type: String },
+	memory: prop<Value<Settings, "memory">>(Object),
+	deferTiles: { type: Boolean, default: undefined },
 	csv: { type: Boolean, default: undefined },
 	notes: { type: Boolean, default: undefined },
 	authorName: prop<Value<Settings, "authorName">>(Function),

@@ -23,6 +23,7 @@ const membersOf = (filter: WireFilter): string[] => {
 const metaOf = (def: MeasureDef) => ({
 	...(def.label === undefined ? {} : { label: def.label }),
 	...(def.better === undefined ? {} : { better: def.better }),
+	...(def.places === undefined ? {} : { places: def.places }),
 });
 
 /** A measure as a client reads it: what it is, how it merges and how it is written; no storage. */

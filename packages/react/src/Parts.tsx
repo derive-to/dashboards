@@ -1,10 +1,10 @@
 import type { DraftResponse } from "@derive-to/dashboards-core";
-import { SWRConfig } from "swr";
-import { ownCache, useDashboards } from "./context";
+import { useDashboards } from "./context";
 import type { AddWidgetProps, DashboardProps } from "./Dashboard";
 import { DrillSide } from "./drill/board";
 import { lazyPart } from "./lazy";
 import { PublishedNotice } from "./Notice";
+import { OwnCache } from "./own-cache";
 import type { Board } from "./useBoard";
 import { linkTo } from "./view";
 import { useWriteRetry } from "./write-retry";
@@ -184,8 +184,8 @@ export function Side(a: SideProps) {
 	// for a dashboard no one else can open yet, which has no Share either.
 	const link = board.unpublished ? undefined : () => linkTo(board.view.current, props.linkFor);
 	return (
-		<SWRConfig key={board.tiles.drillRevision} value={ownCache}>
+		<OwnCache key={board.tiles.drillRevision}>
 			<DrillSide board={board} props={props} link={link} />
-		</SWRConfig>
+		</OwnCache>
 	);
 }

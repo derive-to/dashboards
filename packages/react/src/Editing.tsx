@@ -295,6 +295,28 @@ export function EditPage(props: EditPageProps) {
 	return <KindEditPage {...props} view={view} opens={opens} />;
 }
 
+/** How the draft's last save is doing, as a widget's page says it. */
+const sendingOf = (edit: EditPageProps["edit"]) => ({
+	saving: edit.busy,
+	...(edit.retrying ? { retrySave: () => void edit.retryApply() } : {}),
+	...(edit.error === undefined ? {} : { error: edit.error }),
+});
+
+/** A widget with no main query is not the builder's to edit: said, instead of an empty builder. */
+function NoMainQuery(props: { title: string; back: string; onBack: () => void }) {
+	const { messages } = useDashboards();
+	return (
+		<div className="dd-builder">
+			<button type="button" className="dd-back" onClick={props.onBack}>
+				‹ {props.back}
+			</button>
+			<p className="dd-builder-error" role="alert">
+				{messages.noMainQuery(props.title)}
+			</p>
+		</div>
+	);
+}
+
 /**
  * The widget builder in the dashboard's place: a new widget, or one of the draft's. It stays
  * open until the draft has the widget, so a refused save keeps what was built and says why.
@@ -312,13 +334,7 @@ function BuildPage(props: EditPageProps) {
 			onDone(id);
 		});
 	};
-	const sending = {
-		saving: edit.busy,
-		...(edit.retrying ? { retrySave: () => void edit.retryApply() } : {}),
-		...(edit.error === undefined ? {} : { error: edit.error }),
-		onCancel: cancel,
-		onSave: save,
-	};
+	const sending = { ...sendingOf(edit), onCancel: cancel, onSave: save };
 	if ("page" in builder) {
 		const { page: Page } = builder;
 		return (
@@ -331,18 +347,8 @@ function BuildPage(props: EditPageProps) {
 			/>
 		);
 	}
-	// A widget with no main query is not the builder's to edit: say so instead of an empty builder.
 	if (initial !== undefined && initial.queries["main"] === undefined)
-		return (
-			<div className="dd-builder">
-				<button type="button" className="dd-back" onClick={cancel}>
-					‹ {doc.meta.title}
-				</button>
-				<p className="dd-builder-error" role="alert">
-					{messages.noMainQuery(initial.title)}
-				</p>
-			</div>
-		);
+		return <NoMainQuery title={initial.title} back={doc.meta.title} onBack={cancel} />;
 	return (
 		<WidgetBuilder
 			{...builder}

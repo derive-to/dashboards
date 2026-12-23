@@ -8,6 +8,7 @@ import {
 	type Widget,
 } from "@derive-to/dashboards-core";
 import { memo, type ReactNode, useCallback, useContext, useId, useMemo, useState } from "react";
+import { joined } from "./comparison";
 import { useDashboards } from "./context";
 import { EVERY_DATE, spanKey, wasRead } from "./dates-shown";
 import { DrillWaiting, useTileDrill } from "./drill/host";
@@ -288,10 +289,12 @@ export function Span({ result, shared }: { result: Props["result"]; shared?: str
  */
 export const Tile = memo(function Tile(props: Props) {
 	const { renderers } = useDashboards();
+	// The queries its widget draws beside its own (`compareQueries`) are lines of the one answer.
+	const result = useMemo(() => joined(props.result), [props.result]);
 	return renderers[props.widget.kind]?.drawsItself === true ? (
 		<BareTile widgetId={props.widgetId} widget={props.widget} actions={props.actions} />
 	) : (
-		<FramedTile {...props} />
+		<FramedTile {...props} result={result} />
 	);
 });
 

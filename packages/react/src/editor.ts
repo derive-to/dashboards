@@ -112,7 +112,7 @@ type Store = {
 /** The dashboards on a provider's page, by id: each says here what its editing is at. */
 export type Editors = (dashboardId: string) => Store;
 
-export function createEditors(): Editors {
+function createEditors(): Editors {
 	const stores = new Map<string, Store>();
 	return (id) => {
 		const store = stores.get(id) ?? { state: NONE, actions: undefined, listeners: new Set() };

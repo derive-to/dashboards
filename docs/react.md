@@ -1093,6 +1093,15 @@ so a host translates every reason with the rest of `messages`.
 provider's cache: a new key starts empty, so a person who signs in after another never sees
 their drill.
 
+`memory={answers}` keeps the answers lately drawn past the provider's own life. Make it once for
+each viewer with `createAnswerMemory()`: a dashboard left and opened again is drawn at once, while
+its tiles are asked for again.
+
+`deferTiles` reads a long dashboard from the top: the tiles on screen are asked for first, all at
+once, those below as a scroll nears them, and the next few once the screen has filled. Without it
+a tab asks for all its tiles. A host that wants the first stream to start before the dashboard's
+document has come asks `firstVisibleTiles(board, ids)` which tiles it will hold.
+
 Register your server once to type items by source:
 
 ```ts
@@ -1422,14 +1431,20 @@ and a long one goes under the row's words. Any widget's `display.empty`
 replaces "No data" when its answer has no rows, and a line, bar or parts chart's `display.colors`
 (`{ Failed: "var(--red)" }`) colors a series, or a part, by its label.
 
+`display.calendarTimezone` (`"Europe/Paris"`) counts one widget's days in a zone of its own, over
+the dashboard's: its ranges, its buckets and the drill of each. `display.compareQueries` names
+other queries of the widget (`["lastYear"]`) whose values are drawn beside `main`'s: each is
+planned and read under the viewer's access as `main` is, their rows are joined on their groups,
+and a mark of one opens a drill of its own query.
+
 The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
-every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area`, `multiples`, `parts` and
+every kind takes `keepDateRange`, `keepFilters`, `empty`, `calendarTimezone` and `compareQueries`; `line`, `bar`, `area`, `multiples`, `parts` and
 `number` take `colors`; `bar` takes `against`, `goal`, `around`, `namesInside`, `shade`, `striped` and `valueLabels`, `line` takes
 `around` and `between`, `area` takes `share`, `multiples` takes `ownScales` and `columns`,
 `parts` takes `namesUnder`, `scatter` takes `fit`, `corners`, `panels`, `image`, `across` and
 `up`, `interval` takes `low`, `high`, `reference` and `intervalLabel`, and `loom` takes
 `fromLabel` and `toLabel`; `heatmap`, `funnel`, `calendar`, `slope`, `density` and `chord` take
-only the two every kind takes (see [Charts](#charts)); `number` takes `value`, `secondary`,
+only the ones every kind takes (see [Charts](#charts)); `number` takes `value`, `secondary`,
 `target` and `full`; `table` takes `bars`, `heat`,
 `dots`, `parts`, `trend`, `change`, `compact`, `comparisons` and `full`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
@@ -1441,7 +1456,7 @@ with the wrong type (of `colors`, only the colours that are not text). In a dash
 in code an option a built-in kind does not take (`agaist`) does not compile and stops the
 server, naming the one it most likely meant; an edit leaves one alone. A kind of your own keeps
 its own options, unchecked.
-`sharedDisplay(display)` gives the three options every kind takes (`keepDateRange`, `keepFilters`, `empty`),
+`sharedDisplay(display)` gives the options every kind takes (`SHARED_OPTIONS`),
 `answerIds(widget)` (from `derive-dashboards/react`) turns a name a display option gives an
 entry into the id its column has in the answer, and
 `entryAliases(query)` the id each entry of a widget's query has in an answer, for a renderer of
@@ -1713,6 +1728,10 @@ import { CHARTS_RENDERERS } from "derive-dashboards/charts-react";
 	<Dashboard id="default:overview" />
 </DashboardsProvider>;
 ```
+
+A chart of filled marks over time (`bar`, `area`) keeps to the eight colors of its palette: past
+them it draws the largest series and names the rest under the picture. To draw every one, wrap
+the tile: `area: (props) => <AreaTile {...props} everySeries />`.
 
 `chart.css` holds the tooltip, the focus ring and the rule that writes the words on a shaded cell white or dark (without it they keep the ink); it sits in the theme's layer
 (`chart-unlayered.css` goes with `theme-unlayered.css`). The widget builder offers every kind

@@ -161,6 +161,8 @@ export type TileAnswer = Result & {
 	unreadable?: true;
 	/** What a click on a row sends to drill into it; absent where drilling is off. */
 	drill?: AnswerDrill;
+	/** The answers of the widget's `display.compareQueries`, by the query's name, in that order. */
+	comparisonSeries?: readonly { query: string; answer: TileAnswer }[];
 };
 
 /** One tile's answer, or why it was refused; the other tiles still answer. */

@@ -320,7 +320,10 @@ const exactAsText = (numeric: Numeric): Numeric =>
 
 /** A slice column as the local model reads it: its groups' values combined by its merge rule. */
 function localMeasure(def: MeasureDef, column: string): MeasureDef {
-	const meta = def.label === undefined ? {} : { label: def.label };
+	const meta = {
+		...(def.label === undefined ? {} : { label: def.label }),
+		...(def.places === undefined ? {} : { places: def.places }),
+	};
 	if (def.kind === "count")
 		return {
 			kind: "sum",

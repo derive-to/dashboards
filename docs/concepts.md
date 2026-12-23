@@ -106,6 +106,9 @@ measures: {
   ratio's `better` is its own, never its numerator's. A query's calc takes the same `better`,
   read from the calc alone, since a formula can turn the sign around; a query's measure entry
   does not, its measure's is the model's. Any other value is refused (`MODEL_SHAPE`).
+- **Decimals** follow the size of a value (`42%`, `4.2%`). A measure read to a fixed number of them
+  says `places: 1`, and every tile, axis tip and drill writes it so; a table column's own `places`
+  is over it.
 - **Statistics of one thing** say so with `quantity`. An average, a median and a P90 of one
   column each take `quantity: { label: "First response time", statistic: "Median" }`, with the
   same `label`. The builder lists the quantity once and adds its first statistic. A search that

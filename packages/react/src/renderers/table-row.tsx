@@ -104,6 +104,12 @@ function headingOf(columns: readonly ResultColumn[], places: readonly number[]):
 	return places.find((place) => isGroup(columns[place])) ?? -1;
 }
 
+/** What a row opens whole: its answer's one line, or the one line in sight of an answer of more. */
+function wholeRow({ cells, columns, drill }: RowProps) {
+	const [only, ...others] = columns.filter((column) => isValue(column));
+	return drill?.props(cells) ?? (others.length > 0 ? undefined : drill?.props(cells, only?.id));
+}
+
 /** One table row. A row that folds dimensions is a summary, labelled where it folds them. */
 function RowOf(props: RowProps) {
 	const { cells, columns, places, ruled, drill, ...at } = props;
@@ -111,7 +117,7 @@ function RowOf(props: RowProps) {
 	const mark = markOf(cells);
 	// One line: the row opens whole, its heading cell holding the button. Several: each value
 	// cell drills its own line. Either way the button is inside a cell (`rowMark`).
-	const whole = rowMark(compare ? undefined : drill?.props(cells));
+	const whole = rowMark(compare ? undefined : wholeRow(props));
 	const placed = spans(cells, places);
 	const heading = headingOf(columns, places);
 	const holder = placed.some((s) => s.at === heading) ? heading : (placed[0]?.at ?? 0);

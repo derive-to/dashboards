@@ -12,7 +12,7 @@ import { useStable } from "./stable";
 import type { Board } from "./useBoard";
 
 /** A widget to edit: one of the draft's, or a new one, of a host's kind where it names one. */
-export type Opened = { widgetId?: string; kind?: string; below?: string; w?: number };
+type Opened = { widgetId?: string; kind?: string; below?: string; w?: number };
 
 /** A widget a host's own library hands over, with the size it starts at. */
 export type MadeWidget = {

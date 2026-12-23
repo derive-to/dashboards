@@ -70,10 +70,11 @@ const refusedNow = (loaded: { error?: unknown }, current: boolean) =>
 
 /**
  * Whether the dashboard shown was read under this context, not the last one kept on screen
- * meanwhile: only then are its tiles asked for and its rights acted on.
+ * meanwhile: only then are its tiles asked for and its rights acted on. One the host gave as
+ * already read stands for a read until the server refuses it.
  */
 function readUnder(
-	loaded: { data?: unknown },
+	loaded: { data?: unknown; error?: unknown },
 	serialized: string,
 	at: {
 		cache: { get(key: string): { data?: unknown } | undefined };
@@ -81,7 +82,8 @@ function readUnder(
 	},
 ): boolean {
 	const read =
-		at.cache.get(serialized)?.data !== undefined || at.fallback[serialized] !== undefined;
+		at.cache.get(serialized)?.data !== undefined ||
+		(at.fallback[serialized] !== undefined && !refusal(loaded.error));
 	return loaded.data !== undefined && read;
 }
 

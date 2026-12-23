@@ -1,7 +1,7 @@
 import { type Scene, tableMeasure } from "@derive-to/dashboards-charts";
 import type { ResultColumn } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
-import { answer, planOf, tileProps } from "./answer-parts";
+import { answer, type Plan, planOf, tileProps } from "./answer-parts";
 
 // A heatmap tile of two fields that are numbers: acceptance by an offer's length and its
 // discount. From a pass over a customer's dashboards, where discounts of 10 to 20 percent were
@@ -23,11 +23,15 @@ const ROWS = [
 ];
 const room = { width: 640, height: 320, measure: tableMeasure, locale: "en-US" };
 
+/** How a heatmap tile over an answer is drawn. */
+const planned = (columns: ResultColumn[], rows: (string | number)[][]) =>
+	planOf(tileProps(answer(columns, rows), "heatmap"), "heatmap") ?? neverPlan();
+/** The rows of the answer a scene has marks of. */
+const markedOf = (plan: Plan, scene: Scene) =>
+	new Set((scene.hover?.stops ?? []).flatMap((stop) => plan.pointOf(stop) ?? []));
 /** The scene of a heatmap tile over an answer, with or without one of its values held. */
 function drawn(columns: ResultColumn[], rows: (string | number)[][], held = false): Scene {
-	const plan = planOf(tileProps(answer(columns, rows), "heatmap"), "heatmap");
-	expect(plan).toBeDefined();
-	return (plan ?? neverPlan()).draw(room, { held });
+	return planned(columns, rows).draw(room, { held });
 }
 function neverPlan(): never {
 	throw new Error("No plan for a heatmap.");
@@ -107,5 +111,27 @@ describe("a heatmap tile with one of its cells held", () => {
 		expect(outlines(drawn([LENGTH, DISCOUNT, RATE], ROWS))).toBe(1);
 		expect(outlines(drawn([LENGTH, DISCOUNT, RATE], ROWS, true))).toBe(0);
 		expect(wordsOf(drawn([LENGTH, DISCOUNT, RATE], ROWS, true))).not.toContain("Highest");
+	});
+});
+
+describe("a heatmap of the hours of a day by the days of a week", () => {
+	const HOURS = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, "0")}:00`);
+	const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+	const HOUR = { ...LENGTH, label: "Hour", type: "string", values: HOURS } satisfies ResultColumn;
+	const DAY = { ...PLAN, label: "Day", values: DAYS } satisfies ResultColumn;
+
+	it("has a place for every hour and day, and a mark only where the answer has a row", () => {
+		const plan = planned(
+			[HOUR, DAY, RATE],
+			[
+				["09:00", "Tue", 4],
+				["17:00", "Fri", 9],
+			],
+		);
+		const scene = plan.draw({ ...room, height: 720 }, { held: false });
+		expect(plan.points).toBe(24 * 7);
+		expect(columnsOf(scene).filter((name) => DAYS.includes(name))).toEqual(DAYS);
+		expect(downOf(scene, HOURS)).toEqual(HOURS);
+		expect(markedOf(plan, scene)).toEqual(new Set([0, 1]));
 	});
 });

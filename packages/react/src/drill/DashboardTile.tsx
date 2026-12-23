@@ -1,9 +1,9 @@
 import type { DrillState, Picks, Tab } from "@derive-to/dashboards-core";
 import { useMemo, useRef, useState } from "react";
-import { SWRConfig } from "swr";
-import { ownCache, useDashboards } from "../context";
+import { useDashboards } from "../context";
 import { BoardFactsContext, useBoardFacts } from "../kinds/context";
 import { useDashboardMotion } from "../motion";
+import { OwnCache } from "../own-cache";
 import { Tile } from "../Tile";
 import { TileRequestStatus } from "../TileRequestStatus";
 import { Refused } from "../TileState";
@@ -133,11 +133,11 @@ function SingleTile(props: DashboardTileProps) {
 					signedOut={loaded.signedOut || tiles.signedOut}
 					unreachable={loaded.unreachable}
 				/>
-				<SWRConfig key={tiles.drillRevision} value={ownCache}>
+				<OwnCache key={tiles.drillRevision}>
 					{tiles.drillRefused(widgetId) ? null : (
 						<DrillPanel {...props} state={drill} title={widget.title} onStateChange={change} />
 					)}
-				</SWRConfig>
+				</OwnCache>
 			</div>
 		</DrillHostContext.Provider>
 	);

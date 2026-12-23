@@ -9,9 +9,14 @@ import { type DashboardsClient, DashboardsError } from "./client";
 import { forSetup, mayPass, signedOut, tellSetup } from "./failure-words";
 import { type LocalDemand, type LocalTiles, compared as sameAs } from "./local-tiles";
 import { tileBatch } from "./tile-batch";
-import { nextFlight, type TilePriority } from "./tile-priority";
+import { FIRST_BATCH, nextFlight, type TilePriority } from "./tile-priority";
 import type { Companions } from "./tile-queries";
 import { SIGNED_OUT, type TileStore } from "./tile-store";
+
+/** The streams of looked-at tiles a board that defers the rest keeps open at once. */
+const LOOKED_STREAMS = 3;
+/** The tiles of one of its streams that no one is looking at. */
+const UNLOOKED_BATCH = 3;
 
 type Entry = readonly [string, string];
 type Demand = {
@@ -28,6 +33,9 @@ type Flight = ReturnType<typeof tileBatch> & {
 	/** It has answered a tile: its tiles are at work on the server. */
 	answered: boolean;
 };
+
+/** What a board shows, as text: other picks or another source are another view. */
+const viewOf = ({ source, body }: Demand) => JSON.stringify([source, body]);
 
 function failureCode(error: unknown) {
 	if (signedOut(error)) return SIGNED_OUT;
@@ -54,6 +62,10 @@ function failedDemand(error: unknown): "access" | "version" | "remaining" | "fli
  * stream answers a tile the rest may start beside it, so one slow tile on screen holds back no
  * tile off it. Read the viewport again when admitting the next chunk. With `local`, the tiles
  * answered in the browser are drawn first, and the streams ask only for the rest.
+ *
+ * A board that defers the tiles below the screen (`TilePriority.defer`) differs: it opens with a
+ * small stream (`FIRST_BATCH`), the rest of what a person looks at goes beside it at once, and
+ * the tiles no one looks at wait for those streams to end, then go a few at a time.
  */
 export function createTileQueue(
 	store: TileStore,
@@ -63,6 +75,8 @@ export function createTileQueue(
 ) {
 	let demand: Demand | undefined;
 	let flights: readonly Flight[] = [];
+	// The view a deferring board last opened, once its first stream is asked for.
+	let opened: string | undefined;
 	const flying = (flight: Flight) => flights.includes(flight);
 	// Each update's local pass: a later update's pass makes an earlier one's answers stale.
 	let pass = 0;
@@ -255,18 +269,41 @@ export function createTileQueue(
 		}
 	};
 
-	function pump() {
-		if (demand === undefined) return;
+	/** The tiles still to ask for: not answered, on their way, or a local pass's. */
+	const missingOf = (now: Demand) => {
+		const asked = inFlight();
+		return [...now.keys].filter(([, key]) => awaited(key) && !asked.has(key) && !claimed.has(key));
+	};
+
+	/** The next stream's tiles, where another may start beside those on their way. */
+	const nextOf = (now: Demand, priority: TilePriority) => {
 		// A second stream only beside one that answers: the looked-at tiles go first of the missing
 		// ones (`nextFlight`), so tiles that come on screen never wait for a stream off it.
 		const [first] = flights;
 		if (first !== undefined && (flights.length > 1 || !first.answered)) return;
-		const asked = inFlight();
-		const missing = [...demand.keys].filter(
-			([, key]) => awaited(key) && !asked.has(key) && !claimed.has(key),
-		);
-		if (missing.length === 0) return;
-		const { entries } = nextFlight(missing, demand.priority(), MAX_TILES_PER_REQUEST);
+		return nextFlight(missingOf(now), priority, MAX_TILES_PER_REQUEST);
+	};
+
+	/** The next stream's tiles of a board that defers those below the screen. */
+	const nextDeferred = (now: Demand, priority: TilePriority) => {
+		if (flights.length >= LOOKED_STREAMS) return;
+		const view = viewOf(now);
+		const most = opened === view ? MAX_TILES_PER_REQUEST : FIRST_BATCH;
+		const next = nextFlight(missingOf(now), priority, most);
+		// Nothing is read ahead while a drill is open: its request needs the server's connections.
+		// A stream already reading ahead finishes: stopping it would not stop its scans.
+		if (!next.looked && (priority.linkedWidget !== undefined || flights.length > 0)) return;
+		if (next.entries.length > 0 && next.looked) opened = view;
+		return next.looked ? next : { ...next, entries: next.entries.slice(0, UNLOOKED_BATCH) };
+	};
+
+	function pump() {
+		if (demand === undefined) return;
+		const priority = demand.priority();
+		const next =
+			priority.defer === true ? nextDeferred(demand, priority) : nextOf(demand, priority);
+		if (next === undefined || next.entries.length === 0) return;
+		const { entries } = next;
 		const flight = {
 			...tileBatch(entries, demand.companions),
 			controller: new AbortController(),
@@ -276,6 +313,8 @@ export function createTileQueue(
 		// Its tiles are now asked for: they show they are at work, the queued ones do not.
 		onAsk();
 		void read(flight, demand.body);
+		// The rest of what a person is looking at goes now, beside this one.
+		if (priority.defer === true && next.looked) pump();
 	}
 
 	/** Ends every stream: no tile asked for only to drill it will be answered, so each asker is told. */
@@ -348,6 +387,10 @@ export function createTileQueue(
 		 * a demand (the server's drawing, the first frame) every tile is on its way.
 		 */
 		asking: (key: string) => demand === undefined || inFlight().has(key),
+		/** Reads the screen again: a tile a scroll brought into sight is asked for at once. */
+		rank: () => {
+			pump();
+		},
 		update: (next: Demand) => {
 			demand = next;
 			if (checkingNow() !== checkedLast) compared.clear();

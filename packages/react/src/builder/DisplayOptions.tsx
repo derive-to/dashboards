@@ -105,17 +105,17 @@ function besideOf(b: Builder): { entry: string | undefined; scale: number | unde
  */
 function scaleOf(b: Builder, wire: string | undefined): number | undefined {
 	if (wire === undefined || !sameValue(b, wire)) return undefined;
-	const column = b.preview.answer?.columns.find((c) => c.id === wire);
+	const column = b.preview.last?.answer.columns.find((c) => c.id === wire);
 	return column === undefined ? undefined : column.fraction === true ? 100 : 1;
 }
 
 /**
- * Whether the preview drawn answered the value under this alias as the query now asks it: the
+ * Whether the last answer in gave the value under this alias as the query now asks it: the
  * entry, and every entry it reads (a calc's refs and `readsAs`), each the same.
  */
 function sameValue(b: Builder, alias: string): boolean {
 	const asked = b.state.query === undefined ? undefined : wireQuery(b.state.query);
-	const answered = b.preview.answered;
+	const answered = b.preview.last?.query;
 	if (asked === undefined || answered === undefined) return false;
 	return (
 		JSON.stringify(readsOf(asked, alias, new Set())) ===
