@@ -12,6 +12,6 @@ A tile of a host's own kind that is edited where it stands has its title typed i
 
 A tile that reads the last hours or minutes names its times ("Dec 23, 10:20 AM to 11:20 AM"). "Add note" waits in a tile's bottom margin, so a chart has that room. A tile being edited shows Edit and its menu, which has Remove, and leaves CSV to readers.
 
-Every edit counts, however fast: a step taken from a tile, column, row, tab or dashboard menu while an earlier one is still being saved waits its turn, where it was dropped before. Moves and new arrangements are drawn at once. An edit the server refuses says why, where the message was lost when a new widget was the edit.
+Every edit counts, however fast: a step taken from a tile, column, row, tab or dashboard menu while an earlier one is still being saved waits its turn, where it was dropped before. Moves and new arrangements are drawn at once. An edit the server refuses says why, where the message was lost when a new widget was the edit. An edit made while a publish is on its way goes to the next draft, a review reads the draft again when it changed since, and a draft with no edit in it opens on the newest version.
 
 A page with a side panel of its own lends it to the drill, the review, the history and the other panels with one prop, `panelIn`. It replaces `drillIn`. What Undo took back can be redone after a reload, with a `viewerKey`. `onRestore` tells the page that an earlier version is the newest again.

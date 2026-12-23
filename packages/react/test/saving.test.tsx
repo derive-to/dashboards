@@ -269,6 +269,27 @@ describe("saving edits", () => {
 		expect((await reopened()).result.current.canRedo).toBe(false);
 	});
 
+	it("sends what was made while a publish was on its way to the next draft", async () => {
+		const made = server();
+		const answer = Promise.withResolvers<void>();
+		made.client.publishDraft = async () => {
+			await answer.promise;
+			made.state.generation += 1;
+			return { dashboardId: "d", version: 2 };
+		};
+		const result = await open(made);
+		await act(async () => {
+			const published = result.current.publish({ head: 1, revision: 0 });
+			result.current.type([title("open", "Later")], "title");
+			answer.resolve();
+			await published;
+		});
+		await waitFor(() => {
+			expect(made.applied).toMatchObject([title("open", "Later")]);
+		});
+		expect(result.current.draft?.generation).toBe(2);
+	});
+
 	it("leaves out what was typed for a draft that has closed since", async () => {
 		const made = server();
 		const first = editor(made, "ana");

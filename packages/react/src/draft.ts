@@ -232,8 +232,9 @@ function useSending(
 			hold(markedSent(outbox.current(), id));
 			await requests.retain(async () => {
 				try {
-					// Sent again after its draft was closed, it starts the next one.
-					if (asking.current() === "closed") draft.set(await client.startDraft(dashboardId));
+					// Made while its draft was published, or sent again after it closed: it starts the next one.
+					if (draft.current() === undefined || asking.current() === "closed")
+						draft.set(await client.startDraft(dashboardId));
 					await send(batch);
 				} catch (failure) {
 					// Refused for what it says, it can never be saved; anything else is sent again.
@@ -313,7 +314,7 @@ function useSending(
 			void flush();
 			return true;
 		},
-		/** The draft is closed: nothing waits for it any more. */
+		/** The draft is gone, and with it what waited for it. */
 		clear: () => {
 			clearTimeout(timer.current);
 			confirmed.current.clear();
@@ -539,7 +540,8 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 		return next;
 	};
 	const close = (closed: DraftClosed) => {
-		sending.clear();
+		// What was made while a publish was on its way is not in it: it is sent to the next draft.
+		if (closed.published === undefined) sending.clear();
 		draft.set(undefined);
 		steps.forget();
 		const { version = 0 } = closed.published ?? {};

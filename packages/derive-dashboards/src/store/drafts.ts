@@ -143,6 +143,36 @@ function readable(row: Row): Draft {
 	}
 }
 
+/** Whether a draft has no edit in it, and starts from a version that is no longer the current one. */
+const isPassed = (open: Row, dashboard: Row) =>
+	Number(open.steps) === 0 && Number(open.base_version) !== Number(dashboard.current_version ?? 0);
+
+/**
+ * An open draft with no edit in it, on the version published since. It stays the same draft, a
+ * revision on, so an edit another page makes on it is made again here.
+ */
+async function movedTo(tx: DashAdapter, open: Row, head: { doc: Doc; version: number }) {
+	const set = {
+		spec: head.doc,
+		base_spec: head.doc,
+		base_version: head.version,
+		revision: Number(open.revision) + 1,
+		updated_at: now(),
+	};
+	const moved = await tx.updateMany({
+		table: "dd_dashboard_draft",
+		where: [
+			{ field: "id", value: open.id },
+			{ field: "generation", value: open.generation },
+			{ field: "revision", value: open.revision },
+			{ field: "state", value: "open" },
+		],
+		set,
+	});
+	if (moved !== 1) throw draftConflict();
+	return { ...open, ...set };
+}
+
 /**
  * The author's open draft of the target, or a new one from its current document: the latest
  * published version, else the built-in's code document or the new dashboard's first one.
@@ -155,11 +185,16 @@ export function startDraft(
 		const { row, base } = await targetRow(tx, a);
 		const id = String(row.id);
 		const existing = await draftRow(tx, id, a.author);
-		if (existing?.state === "open") return readable(existing);
+		const open = existing?.state === "open" ? existing : undefined;
+		if (open !== undefined && !isPassed(open, row)) return readable(open);
 		const head = await headDoc(tx, row);
 		const doc = head.doc ?? base;
 		if (doc === undefined)
 			throw new HttpError(404, "NOT_FOUND", `The dashboard "${id}" has no document to edit.`);
-		return draftOf(await openFresh(tx, { ...a, id, doc, version: head.version }));
+		return draftOf(
+			open === undefined
+				? await openFresh(tx, { ...a, id, doc, version: head.version })
+				: await movedTo(tx, open, { doc, version: head.version }),
+		);
 	});
 }
