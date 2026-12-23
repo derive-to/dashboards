@@ -185,7 +185,9 @@ function useReadAhead(a: {
 	const { admitted, keys, store, root, view, refreshKey, drilled } = a;
 	// No more is asked of a server that turned tiles away, or beside a drill's own request.
 	const free = !drilled && !store.hasFailed();
-	const read = useRef<{ view: string; refreshKey: unknown; paused: boolean }>(undefined);
+	const read = useRef<{ view: string; refreshKey: unknown; paused: boolean } | undefined>(
+		undefined,
+	);
 	const ask = useRef(a.ask);
 	ask.current = a.ask;
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a new answer advances the revision.
