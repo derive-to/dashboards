@@ -8,7 +8,7 @@ import {
 	postgresStore,
 } from "derive-dashboards";
 import { build } from "esbuild";
-import { document, model, widgetKinds } from "./model.ts";
+import { document, kinds, model } from "./model.ts";
 
 const db = new PGlite();
 const database = postgresStore({
@@ -36,7 +36,7 @@ const dashboard = deriveDashboards({
 	basePath: "/api",
 	model,
 	database,
-	widgetKinds,
+	kinds,
 	connections: { main },
 	dashboards: [{ key: "cutback", document }],
 	secret: randomBytes(48).toString("hex"),

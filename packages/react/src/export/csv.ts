@@ -99,8 +99,9 @@ export function exportRows(answer: Answer, words: Words): string[][] {
 	];
 }
 
-/** The answer as CSV text: a line per row, each ended as RFC 4180 ends one. */
-export const csvOf = (answer: Answer, words: Words): string =>
-	exportRows(answer, words)
-		.map((row) => `${row.map((text) => field(text)).join(",")}\r\n`)
-		.join("");
+/** Rows of texts as CSV text: a line per row, each ended as RFC 4180 ends one. */
+export const csvLines = (rows: readonly (readonly string[])[]): string =>
+	rows.map((row) => `${row.map((text) => field(text)).join(",")}\r\n`).join("");
+
+/** The answer as CSV text. */
+export const csvOf = (answer: Answer, words: Words): string => csvLines(exportRows(answer, words));

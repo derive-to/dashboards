@@ -83,6 +83,15 @@ export const dashOptionsSchema = strict({
 		(v) => isObject(v) || isFunction(v),
 		"`database` is a store or a function giving one.",
 	).exactOptional(),
+	resolveDocument: fn<Opt<"resolveDocument">>("`resolveDocument`").exactOptional(),
+	mirror: strict({
+		moved: fn<Opt<"mirror">["moved"]>("`mirror.moved`"),
+		waiting: fn<Opt<"mirror">["waiting"]>("`mirror.waiting`"),
+		lock: fn<Opt<"mirror">["lock"]>("`mirror.lock`"),
+		changes: fn<Opt<"mirror">["changes"]>("`mirror.changes`"),
+		saved: fn<Opt<"mirror">["saved"]>("`mirror.saved`"),
+		deleted: fn<Opt<"mirror">["deleted"]>("`mirror.deleted`"),
+	} satisfies ShapeOf<Opt<"mirror">>).exactOptional(),
 	queryLog: z.boolean().exactOptional(),
 	dashboards: z
 		.array(given<Opt<"dashboards">[number]>(isObject, "A code dashboard is an object."))
@@ -93,6 +102,16 @@ export const dashOptionsSchema = strict({
 	} satisfies ShapeOf<NonNullable<Opt<"hosted">>>).exactOptional(),
 	widgetKinds: z.array(z.string().min(1)).readonly().exactOptional(),
 	rendererKinds: z.array(z.string().min(1)).readonly().exactOptional(),
+	kinds: z
+		.array(
+			given<Opt<"kinds">[number]>(
+				(v) =>
+					isObject(v) && isObject(Reflect.get(v, "options")) && isFunction(Reflect.get(v, "start")),
+				"A kind is what `defineKind(name, { … })` returns.",
+			),
+		)
+		.readonly()
+		.exactOptional(),
 	model: given<DashOptions["model"]>(isObject, "`model` is an object."),
 	connections: given<DashOptions["connections"]>(isObject, "`connections` is an object."),
 	viewer: fn<DashOptions["viewer"]>("`viewer`"),

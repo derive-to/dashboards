@@ -9,6 +9,7 @@ import {
 	type DashOptions,
 	formatTextTime,
 	isBound,
+	type Kinds,
 	type LockEntry,
 	type Model,
 	type Principal,
@@ -41,6 +42,8 @@ export type Runtime = {
 	options: DashOptions;
 	/** The code dashboards, as checked at start (`checkedDashboards`). */
 	dashboards: readonly CheckedDashboard[];
+	/** The kinds of widget: the library's, and the host's own (`kinds`). */
+	kinds: Kinds;
 	cache: Cache | undefined;
 	/** Seals records cursors and a drill's parts (`cursor-seal`). */
 	cursorKey: ReturnType<typeof cursorKey>;

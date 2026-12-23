@@ -1,8 +1,13 @@
 import type { LayoutItem, TileResult, Widget } from "@derive-to/dashboards-core";
-import { createContext, memo, useContext, useEffect, useMemo } from "react";
+import { createContext, memo, type RefObject, useContext, useEffect, useMemo } from "react";
 import type { Arranger } from "./arrange";
 import { useDashboards } from "./context";
 import { TileActions } from "./Editing";
+import { type EditingHere, TileEditingContext } from "./kinds/context";
+import { type EntryCalls, useEnteredCell } from "./kinds/entry";
+import { viewOf } from "./kinds/made";
+import { opensOf } from "./kinds/opens";
+import { lazyPart } from "./lazy";
 import type { Mark } from "./marks";
 import { placeOf, useBringIntoView } from "./place";
 import { Tile } from "./Tile";
@@ -12,6 +17,8 @@ import { Tile } from "./Tile";
  * then fills its rows and scrolls inside, as a tile on a host's own page does.
  */
 export const SavedHeightsContext = createContext(false);
+
+const TileMenu = lazyPart(async () => (await import("./TileMenu")).TileMenu);
 
 /** The grip that moves a tile, and the corner that resizes it, while the dashboard is a draft. */
 function Handles(props: { item: LayoutItem; title: string; handle: Arranger["handle"] }) {
@@ -51,7 +58,12 @@ export type CellProps = {
 	fresh: boolean;
 	lit: boolean;
 	moving: boolean;
+	/** Picked, to be changed with others. */
+	selected: boolean;
 	editing: boolean;
+	/** The person is in this tile, editing what it shows. */
+	active: boolean;
+	calls: EntryCalls;
 	busy: boolean;
 	handle: Arranger["handle"];
 	onEdit: (widgetId: string) => void;
@@ -74,49 +86,94 @@ const sameCell = (a: CellProps, b: CellProps) =>
 		([key, value]) => key === "item" || Object.is(value, Reflect.get(b, key)),
 	);
 
+/** What a widget is called where it must have a name: its title, or its kind's where it has none. */
+function useNamed(widget: Widget) {
+	const { renderers } = useDashboards();
+	return widget.title === ""
+		? (viewOf(renderers[widget.kind])?.kind.label ?? widget.kind)
+		: widget.title;
+}
+
 /** A tile's own buttons while editing: Edit, Remove, and on a phone Move up and Move down. */
 function useActions(props: CellProps) {
-	const { item, widget, editing, busy, onEdit, onRemove, onStep, first, last } = props;
+	const { item, widget, editing, active, busy, onEdit, onRemove, onStep, first, last } = props;
+	const { leave } = props.calls;
+	const title = useNamed(widget);
 	return useMemo(() => {
 		const step = (by: -1 | 1) => () => {
 			onStep(item.widget, by);
 		};
 		return editing ? (
 			<TileActions
-				busy={busy}
-				title={widget.title}
+				busy={busy && !active}
+				title={title}
+				active={active}
 				onEdit={() => {
-					onEdit(item.widget);
+					if (active) leave();
+					else onEdit(item.widget);
 				}}
 				onRemove={() => {
 					onRemove(item.widget);
 				}}
 				onUp={first ? undefined : step(-1)}
 				onDown={last ? undefined : step(1)}
+				menu={<TileMenu widgetId={item.widget} title={title} />}
 			/>
 		) : null;
-	}, [editing, busy, widget.title, item.widget, onEdit, onRemove, onStep, first, last]);
+	}, [editing, active, busy, title, item.widget, onEdit, onRemove, onStep, leave, first, last]);
+}
+
+/** How a tile of a kind (`defineKind`) is edited where it is, and what its cell listens for. */
+function useCellEditing(props: CellProps, cell: RefObject<HTMLElement | null>) {
+	const { renderers } = useDashboards();
+	const { widget, editing, active, calls } = props;
+	const widgetId = props.item.widget;
+	const own = editing && viewOf(renderers[widget.kind]) !== undefined;
+	const here = useMemo<EditingHere | undefined>(
+		() =>
+			editing
+				? {
+						widgetId,
+						active,
+						activate: () => {
+							calls.enter(widgetId);
+						},
+						done: calls.leave,
+						update: (...change) => {
+							calls.update(widgetId, ...change);
+						},
+					}
+				: undefined,
+		[editing, widgetId, active, calls],
+	);
+	const inPlace = own && opensOf(renderers, widget.kind) === "nothing";
+	return { here, handlers: useEnteredCell({ id: widgetId, cell, active, inPlace, calls }) };
 }
 
 /** One widget in its place on the grid; while editing, with its grip, corner, Edit and Remove. */
 export const Cell = memo(function Cell(props: CellProps) {
 	const { messages } = useDashboards();
 	const savedHeights = useContext(SavedHeightsContext);
-	const { item, widget, mark, editing } = props;
+	const { item, widget, mark, editing, active } = props;
+	const name = useNamed(widget);
 	const ref = useBringIntoView(props.fresh || props.lit);
 	// Just saved from the builder: focus comes back to the tile it made or changed.
 	useEffect(() => {
-		if (props.fresh && editing) ref.current?.querySelector<HTMLElement>(".dd-tile-edit")?.focus();
-	}, [props.fresh, editing, ref]);
+		if (props.fresh && editing && !active)
+			ref.current?.querySelector<HTMLElement>(".dd-tile-edit")?.focus();
+	}, [props.fresh, editing, active, ref]);
 	const actions = useActions(props);
+	const { here, handlers } = useCellEditing(props, ref);
 	const badge = useMemo(
 		() =>
 			mark === undefined ? undefined : <span className="dd-mark">{messages.marks[mark]}</span>,
 		[mark, messages],
 	);
 	return (
+		// biome-ignore lint/a11y/noStaticElementInteractions: a press on a tile is a shorter way to its Edit button, which a keyboard has.
 		<div
 			ref={ref}
+			{...handlers}
 			className="dd-cell"
 			data-saved={savedHeights ? "" : undefined}
 			data-widget={item.widget}
@@ -125,23 +182,27 @@ export const Cell = memo(function Cell(props: CellProps) {
 			data-lit={props.lit}
 			data-mark={mark}
 			data-moving={props.moving}
+			data-active={active ? "" : undefined}
+			data-selected={props.selected ? "" : undefined}
 			style={placeOf(item)}
 		>
-			{editing ? <Handles item={item} title={widget.title} handle={props.handle} /> : null}
-			<Tile
-				widgetId={item.widget}
-				widget={widget}
-				result={props.result}
-				loading={props.loading}
-				asking={props.asking}
-				controlLabels={props.controlLabels}
-				actions={actions}
-				badge={badge}
-				sharedSpan={props.sharedSpan}
-				// A tile is as tall as what it holds, read and edited: the page arranged is the page read.
-				// With saved heights it fills its rows instead.
-				fit={!savedHeights}
-			/>
+			{editing ? <Handles item={item} title={name} handle={props.handle} /> : null}
+			<TileEditingContext.Provider value={here}>
+				<Tile
+					widgetId={item.widget}
+					widget={widget}
+					result={props.result}
+					loading={props.loading}
+					asking={props.asking}
+					controlLabels={props.controlLabels}
+					actions={actions}
+					badge={badge}
+					sharedSpan={props.sharedSpan}
+					// A tile is as tall as what it holds, read and edited: the page arranged is the page read.
+					// With saved heights it fills its rows instead.
+					fit={!savedHeights}
+				/>
+			</TileEditingContext.Provider>
 		</div>
 	);
 }, sameCell);

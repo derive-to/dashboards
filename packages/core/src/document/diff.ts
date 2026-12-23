@@ -4,8 +4,10 @@ import type { Doc, LayoutItem, TabId, Widget, WidgetId } from "./types";
 /** Where a widget sits: its tab and its place on it. */
 export type Placement = { tab: TabId; at: Omit<LayoutItem, "widget"> };
 
+/** Every part of a widget an edit can touch, in the order a reader meets them. */
+export const WIDGET_PARTS = ["title", "description", "kind", "display", "query"] as const;
 /** What a widget edit touched. */
-export type WidgetPart = "title" | "kind" | "display" | "query";
+export type WidgetPart = (typeof WIDGET_PARTS)[number];
 
 /**
  * One difference between two versions of a dashboard, as a person reads it: per widget (added,
@@ -27,12 +29,19 @@ export type Change =
 	  }
 	| { kind: "meta"; title?: { from: string; to: string }; description?: true }
 	| {
-			kind: "control.added" | "control.removed" | "control.changed";
+			kind: "control.added" | "control.removed" | "control.changed" | "control.moved";
 			control: string;
 			label: string;
 	  }
 	| { kind: "tab.added" | "tab.removed" | "tab.renamed" | "tab.moved"; tab: string; title: string }
-	| { kind: "lock" };
+	| { kind: "lock" }
+	/** The dashboard's own filters, dates or zone: what every tile starts from. */
+	| { kind: "scope"; parts: readonly ScopePart[] }
+	/** An app's own data on the document. */
+	| { kind: "ext"; app: string };
+
+/** What of the dashboard's own scope an edit touched. */
+export type ScopePart = "filters" | "dates" | "timezone";
 
 const same = (a: unknown, b: unknown) => canonical(a ?? null) === canonical(b ?? null);
 
@@ -49,12 +58,14 @@ export function placementOf(doc: Doc, widget: WidgetId): Placement | undefined {
 }
 
 function partsChanged(before: Widget, after: Widget): WidgetPart[] {
-	const parts: WidgetPart[] = [];
-	if (before.title !== after.title) parts.push("title");
-	if (before.kind !== after.kind) parts.push("kind");
-	if (!same(before.display, after.display)) parts.push("display");
-	if (!same(before.queries, after.queries)) parts.push("query");
-	return parts;
+	const kept: Record<WidgetPart, boolean> = {
+		title: before.title === after.title,
+		description: (before.description ?? "") === (after.description ?? ""),
+		kind: before.kind === after.kind,
+		display: same(before.display, after.display),
+		query: same(before.queries, after.queries),
+	};
+	return WIDGET_PARTS.filter((part) => !kept[part]);
 }
 
 const withPlace = (place: Placement | undefined) => (place === undefined ? {} : { place });
@@ -122,14 +133,25 @@ function metaChange(before: Doc, after: Doc): Change[] {
 	];
 }
 
+/** The ids of a list that the other version has too, in this one's order. */
+const orderIn = (list: readonly { id: string }[], other: { has(id: string): boolean }) =>
+	list.filter(({ id }) => other.has(id)).map(({ id }) => id);
+
 function controlChanges(before: Doc, after: Doc): Change[] {
 	const had = new Map(before.controls.map((c) => [c.id, c]));
 	const has = new Set(after.controls.map((c) => c.id));
+	const [wasAt, isAt] = [orderIn(before.controls, has), orderIn(after.controls, had)];
 	return [
 		...after.controls.flatMap((c): Change[] => {
 			const old = had.get(c.id);
 			if (old === undefined) return [{ kind: "control.added", control: c.id, label: c.label }];
-			return same(old, c) ? [] : [{ kind: "control.changed", control: c.id, label: c.label }];
+			const at = { control: c.id, label: c.label };
+			return [
+				...(same(old, c) ? [] : [{ kind: "control.changed" as const, ...at }]),
+				...(wasAt.indexOf(c.id) === isAt.indexOf(c.id)
+					? []
+					: [{ kind: "control.moved" as const, ...at }]),
+			];
 		}),
 		...before.controls
 			.filter((c) => !has.has(c.id))
@@ -141,14 +163,12 @@ function controlChanges(before: Doc, after: Doc): Change[] {
 function tabChanges(before: Doc, after: Doc): Change[] {
 	const had = new Map(before.tabs.map((t, i) => [t.id, { tab: t, i }]));
 	const has = new Set(after.tabs.map((t) => t.id));
-	const order = (doc: Doc) =>
-		doc.tabs.filter((t) => had.has(t.id) && has.has(t.id)).map((t) => t.id);
-	const reordered = canonical(order(before)) !== canonical(order(after));
+	const [wasAt, isAt] = [orderIn(before.tabs, has), orderIn(after.tabs, had)];
 	return [
 		...after.tabs.flatMap((t): Change[] => {
 			const old = had.get(t.id)?.tab;
 			if (old === undefined) return [{ kind: "tab.added", tab: t.id, title: t.title }];
-			const moved = reordered && order(before).indexOf(t.id) !== order(after).indexOf(t.id);
+			const moved = wasAt.indexOf(t.id) !== isAt.indexOf(t.id);
 			return [
 				...(old.title === t.title
 					? []
@@ -162,10 +182,26 @@ function tabChanges(before: Doc, after: Doc): Change[] {
 	];
 }
 
+/** What the dashboard's own scope changed: its filters, its dates, its zone. */
+function scopeChanges(before: Doc, after: Doc): Change[] {
+	const parts: ScopePart[] = [
+		...(same(before.scope.bySource, after.scope.bySource) ? [] : (["filters"] as const)),
+		...(same(before.scope.dateRange, after.scope.dateRange) ? [] : (["dates"] as const)),
+		...(before.scope.timezone === after.scope.timezone ? [] : (["timezone"] as const)),
+	];
+	return parts.length === 0 ? [] : [{ kind: "scope", parts }];
+}
+
+function extChanges(before: Doc, after: Doc): Change[] {
+	const [was, is] = [before.ext ?? {}, after.ext ?? {}];
+	const apps = [...new Set([...Object.keys(was), ...Object.keys(is)])];
+	return apps.filter((app) => !same(was[app], is[app])).map((app) => ({ kind: "ext", app }));
+}
+
 /**
  * What changed from `before` to `after`, as a list a person can review: empty exactly when the
  * two agree on everything a command can change (title, description, tabs, widgets, layout,
- * filter controls, lock). Pure; the order is stable (title, tabs, widgets, filters, lock).
+ * filter controls, scope, lock, an app's data). Pure; the order is stable, as listed here.
  */
 export function diffDocs(before: Doc, after: Doc): Change[] {
 	return [
@@ -174,6 +210,8 @@ export function diffDocs(before: Doc, after: Doc): Change[] {
 		...widgetChanges(before, after),
 		...controlChanges(before, after),
 		...(same(before.scope.lock ?? [], after.scope.lock ?? []) ? [] : [{ kind: "lock" as const }]),
+		...scopeChanges(before, after),
+		...extChanges(before, after),
 	];
 }
 

@@ -1,6 +1,7 @@
 import { didYouMean } from "../model/validate/fields";
 import { linkWhereIssues } from "../query/drill/links";
 import type { Issue } from "../types/primitives";
+import { COLUMN_LEAST, COLUMN_MOST, type ColumnSetting, isColumnSetting } from "./columns";
 
 // What each kind of widget the library draws reads from `display`, typed. In a document
 // `display` stays a loose bag: a host's own renderer keeps its own options there, and an option
@@ -10,7 +11,15 @@ import type { Issue } from "../types/primitives";
 // here without the schema library, so the reducer and a browser read it too.
 
 /** The types an option may have. */
-export type OptionType = "boolean" | "text" | "link" | "texts" | "fit" | "colors" | "comparisons";
+export type OptionType =
+	| "boolean"
+	| "text"
+	| "link"
+	| "texts"
+	| "fit"
+	| "colors"
+	| "comparisons"
+	| "columns";
 
 /** The first field groups the selected row; the second optionally groups its children. */
 type DistinctPair<First extends string, All extends string = First> = First extends unknown
@@ -31,7 +40,9 @@ type ValueOf<T, Field extends string = string> = T extends "comparisons"
 				? string
 				: T extends "texts"
 					? readonly string[]
-					: Readonly<Record<string, string>>;
+					: T extends "columns"
+						? Readonly<Record<string, ColumnSetting>>
+						: Readonly<Record<string, string>>;
 
 /** Options every widget takes. */
 const SHARED = { keepDateRange: "boolean", keepFilters: "boolean", empty: "text" } as const;
@@ -60,6 +71,8 @@ export const DISPLAY_OPTIONS = {
 		change: "texts",
 		compact: "boolean",
 		comparisons: "comparisons",
+		columnSettings: "columns",
+		columnOrder: "texts",
 		full: "boolean",
 	},
 	list: {
@@ -128,6 +141,10 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 	comparisons:
 		"For a value of the first grouping column, name the drill field for its comparison table and optionally the field to expand each group by.",
 	compact: "Draw a table's rows closer together.",
+	columnSettings:
+		"How a table shows its columns, by query entry: label, width in pixels, hidden, and for numbers places and durationUnit. The query stays as it is.",
+	columnOrder:
+		"The query entries in the order a table shows their columns; groups stay before values.",
 	records:
 		"List the tile's records themselves, as its drill lists them, in place of its groups: the rows behind the answer, more on request, each opening as the host opens it.",
 	colors: "A colour per series, by the series' label: any CSS colour.",
@@ -230,6 +247,14 @@ const TYPES: Record<OptionType, OptionRule> = {
 	comparisons: {
 		fits: (v) => isRecord(v) && Object.values(v).every((fields) => isComparisonFields(fields)),
 		takes: "one or two distinct drill fields for each group value",
+	},
+	columns: {
+		fits: (v) => isRecord(v) && Object.values(v).every((column) => isColumnSetting(column)),
+		takes: `a setting for each query entry: label, width (${String(COLUMN_LEAST)} to ${String(COLUMN_MOST)}), hidden, places (0 to 6) or durationUnit`,
+		read: (v) =>
+			isRecord(v)
+				? Object.fromEntries(Object.entries(v).filter(([, column]) => isColumnSetting(column)))
+				: undefined,
 	},
 	colors: {
 		fits: (v) => isRecord(v) && Object.values(v).every((color) => isText(color)),

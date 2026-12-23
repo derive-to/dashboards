@@ -29,6 +29,7 @@ describe("law: one limit for a title", () => {
 			"Header.tsx",
 			"builder/WidgetBuilder.tsx",
 			"explore/Explore.tsx",
+			"kinds/EditPages.tsx",
 			"tabs/NameField.tsx",
 		]);
 	});

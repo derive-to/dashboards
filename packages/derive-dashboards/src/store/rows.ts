@@ -75,12 +75,20 @@ export const docDigest = (doc: Doc) => sha256(canonical(doc));
 /** A new dashboard row, unpublished: it serves nothing until its first publish. */
 export async function insertDashboard(
 	db: DashAdapter,
-	a: { tenant: Tenant; author: Author; doc: Doc; key?: string; requestId?: string },
+	a: {
+		tenant: Tenant;
+		author: Author;
+		doc: Doc;
+		/** Its id, when the host gives it one of its own. */
+		id?: string;
+		key?: string;
+		requestId?: string | undefined;
+	},
 ): Promise<Row> {
 	const digest = a.requestId === undefined ? null : await docDigest(a.doc);
 	const at = now();
 	const data: Row = {
-		id: crypto.randomUUID(),
+		id: a.id ?? crypto.randomUUID(),
 		tenant: a.tenant,
 		tenant_hash: await tenantHash(a.tenant),
 		key: a.key ?? null,

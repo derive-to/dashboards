@@ -71,6 +71,8 @@ export type DashboardsClient = {
 	applyDraft(request: BodyOf<"/dashboards/draft/apply">): Answer<"/dashboards/draft/apply">;
 	/** Steps back the draft's last edit; its commands come back, so Redo can apply them again. */
 	undoDraft(request: BodyOf<"/dashboards/draft/undo">): Answer<"/dashboards/draft/undo">;
+	/** The steps Undo can take back: of the open draft, or of the viewer's last publish. */
+	draftSteps?(dashboardId: string): Answer<"/dashboards/draft/steps">;
 	/** What publishing the draft would do now, on the current version, without writing anything. */
 	previewDraft(dashboardId: string): Answer<"/dashboards/draft/preview">;
 	/** Moves the draft onto the current version, dropping or putting back the changes that no longer apply. */
@@ -554,6 +556,7 @@ function methods(core: Core): Omit<DashboardsClient, "tiles" | "contextKey" | "w
 		newDashboard: (body) => core("/dashboards/new", body),
 		applyDraft: (body) => core("/dashboards/draft/apply", body),
 		undoDraft: (body) => core("/dashboards/draft/undo", body),
+		draftSteps: (dashboardId) => core("/dashboards/draft/steps", { dashboardId }),
 		previewDraft: (dashboardId) => core("/dashboards/draft/preview", { dashboardId }),
 		rebaseDraft: (body) => core("/dashboards/draft/rebase", body),
 		publishDraft: (body) => core("/dashboards/draft/publish", body),

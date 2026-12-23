@@ -1,5 +1,6 @@
 import type { Preview } from "@derive-to/dashboards-core";
 import { useRef, useState } from "react";
+import { useChoices } from "./clash-choices";
 import { DashboardsError } from "./client";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
@@ -52,6 +53,7 @@ function overThen(loaded: Preview | undefined, over: Over | undefined): Preview 
 		base,
 		since,
 		overlaps,
+		...(over.preview.clashes === undefined ? {} : { clashes: over.preview.clashes }),
 		...(publishedBy === undefined ? {} : { publishedBy }),
 	};
 }
@@ -73,6 +75,9 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 	if (loaded !== undefined && loaded.head !== loaded.base && over?.preview !== loaded)
 		setOver({ preview: loaded, dropped: [] });
 	const preview = overThen(loaded, over);
+	const choices = useChoices(preview?.clashes ?? [], preview?.head);
+	// The draft is on the newer version: what was picked is written, and there is no clash left.
+	const settled = loaded !== undefined && loaded.head === loaded.base;
 	// The draft revision the review last read, so following the draft reads it once: a decision
 	// reads the draft it left itself, and the panel's follow then has nothing more to read.
 	const readFor = useRef<string | undefined>(undefined);
@@ -82,14 +87,16 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 			? undefined
 			: `${String(draft.generation)}:${String(draft.revision)}`;
 	};
-	const read = () => {
+	const read = async () => {
+		// What was just typed is part of what is reviewed.
+		await edit.flush();
 		readFor.current = draftVersion();
 		return load();
 	};
 	const decided = async (
 		decision: { drop?: string[]; restore?: string[] },
 		shown: Preview,
-	): Promise<void> => {
+	): Promise<Preview | null> => {
 		const ok = await edit.run(async () => {
 			const draft = edit.current();
 			if (draft === undefined) return;
@@ -99,13 +106,14 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 				...(shown.generation === undefined ? {} : { expectedGeneration: shown.generation }),
 				head: shown.head,
 				...decision,
+				...(settled || choices.theirs.length === 0 ? {} : { theirs: choices.theirs }),
 			});
 			edit.replace(rebased);
 		});
-		if (!ok) return;
+		if (!ok) return null;
 		if (over !== undefined)
 			setOver({ ...over, dropped: [...over.dropped, ...(decision.drop ?? [])] });
-		await read();
+		return read();
 	};
 	// A decision is in flight from the press until the review has read the draft it left: a
 	// second one pressed sooner would be made on the review before it, so it is not sent. The
@@ -113,11 +121,11 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 	const inFlight = useRef(false);
 	const [deciding, setDeciding] = useState(false);
 	const decide = async (decision: { drop?: string[]; restore?: string[] }) => {
-		if (preview === undefined || inFlight.current) return;
+		if (preview === undefined || inFlight.current) return null;
 		inFlight.current = true;
 		setDeciding(true);
 		try {
-			await decided(decision, preview);
+			return await decided(decision, preview);
 		} finally {
 			inFlight.current = false;
 			setDeciding(false);
@@ -125,15 +133,22 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 	};
 	const publish = async () => {
 		if (preview === undefined) return;
-		const done = await edit.publish(preview);
+		// The picks are written first; what they make is what is published.
+		const picks = !settled && choices.theirs.length > 0;
+		const shown = picks ? await decide({}) : preview;
+		if (shown === null) return;
+		const done = await edit.publish(shown);
 		const refusal = !done.ok && done.failure instanceof DashboardsError ? done.failure : null;
 		if (refusal?.code !== "HEAD_MOVED") return;
 		const fresh = await read();
-		if (fresh !== null) setMoved({ from: preview.head, to: fresh.head });
+		if (fresh !== null) setMoved({ from: shown.head, to: fresh.head });
 	};
 	return {
 		preview,
 		moved,
+		/** Whose value stays, of each one both changed: picked here, written on the next decision or Publish. */
+		choices,
+		settled,
 		/** True while a decision is on its way and the review has not yet read what it left. */
 		deciding,
 		loading,

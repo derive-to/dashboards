@@ -6,9 +6,10 @@ import {
 } from "@derive-to/dashboards-core";
 import { useRef, useState } from "react";
 import useSWR from "swr";
+import { addCommands } from "../adding";
 import { useDashboards } from "../context";
 import { listKey } from "../DashboardList";
-import { placeFor } from "../Editing";
+import { sizeFor } from "../Editing";
 import { uncertainWrite } from "../write-retry";
 import { type Press, pressOf, refusalWords, writeToDraft } from "./write";
 
@@ -24,15 +25,13 @@ export const keyOf = (target: AddTarget) => ("id" in target ? target.id : NEW);
 
 /**
  * The edit that adds the chart: on the draft's first tab, in the first free spot at the size a
- * widget added in edit mode takes (`placeFor`). None where the draft has it already, from a
+ * widget added in edit mode takes (`sizeFor`). None where the draft has it already, from a
  * press whose answer was lost.
  */
 function addEdits(draft: DraftResponse, widget: Widget, press: Press): CommandBody[] {
 	const tab = draft.doc.tabs[0];
 	if (tab === undefined || press.widgetId in draft.doc.widgets) return [];
-	return [
-		{ type: "widget.add", tab: tab.id, id: press.widgetId, widget, at: placeFor(tab, widget) },
-	];
+	return addCommands({ tab, id: press.widgetId, widget, size: sizeFor(widget) });
 }
 
 /**

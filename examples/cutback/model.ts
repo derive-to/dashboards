@@ -1,4 +1,6 @@
 import { defineDashboard, defineModel } from "derive-dashboards/core";
+import { breakdown, comparison } from "./kinds.ts";
+import { audience, interval, main } from "./queries.ts";
 
 // One row per browser and mode. Each browser's plays in a mode fall in a single hour
 // in this fixture. Real first-finish and next-day flags come from the event pipeline.
@@ -54,34 +56,7 @@ export const model = defineModel({
 		},
 	},
 });
-const audience = {
-	kind: "aggregate",
-	source: "plays",
-	measures: [{ id: "players", measure: "plays.players" }],
-} as const;
-const fields = [
-	"players",
-	"plays",
-	"newcomers",
-	"repeaters",
-	"observed",
-	"replayed",
-	"eligible",
-	"returned",
-	"either",
-] as const;
-const mode = { id: "mode", member: "plays.mode" } as const;
-const main = {
-	...audience,
-	dimensions: [mode],
-	measures: fields.map((id) => ({ id, measure: `plays.${id}` as const })),
-};
-const interval = (member: "plays.day" | "plays.slot") => ({
-	...main,
-	dimensions: [{ id: "period", member }, mode],
-});
-
-export const widgetKinds = ["mode-comparison", "mode-detail"];
+export const kinds = [comparison, breakdown];
 export const document = defineDashboard(
 	model,
 	{
@@ -130,5 +105,5 @@ export const document = defineDashboard(
 			},
 		],
 	},
-	{ widgetKinds },
+	{ kinds },
 );

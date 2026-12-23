@@ -196,7 +196,8 @@ describe("what an edit may add", () => {
 			...add("i-2", "y"),
 			widget: { ...count, queries: { other: count.queries["main"] } },
 		});
-		expect(codeOf(noMain)).toEqual([400, "BODY_INVALID"]);
+		// Its kind says which queries it asks: a kind of a host's own may ask for none.
+		expect(codeOf(noMain)).toEqual([400, "EDIT_REFUSED"]);
 		expect(noMain.body.error?.message).toContain('"main"');
 	});
 });

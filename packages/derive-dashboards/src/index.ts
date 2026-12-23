@@ -9,6 +9,7 @@ import {
 	type ContextOf,
 	type Dash,
 	type DashAdapter,
+	type DashboardStore,
 	type DashEndpoint,
 	type DashInput,
 	type DashOptions,
@@ -16,10 +17,12 @@ import {
 	type Doc,
 	type HostedDashboards,
 	type ItemLinksFor,
+	kindsWith,
 	linkTemplateIssues,
 	type RequestAt,
 	type RequiredEntry,
 	refuseStart,
+	registeredKindIssues,
 	type ServerCallInput,
 	type SourceName,
 	type StartIssue,
@@ -37,7 +40,9 @@ import { cursorKey, macKey } from "./cursor-seal";
 import { isCustomSource } from "./custom-source";
 import { type CheckedDashboard, checkedDashboards } from "./dashboard-documents";
 import { warnSecretAtStart } from "./drill-secret";
+import { storeFor } from "./editing";
 import { coreEndpoints } from "./endpoints/index";
+import type { Runtime } from "./execute";
 import { AccessOptionError } from "./grant";
 import { createHandler, serverCall } from "./handler";
 import { HttpError, isAsyncIterable } from "./http";
@@ -164,16 +169,17 @@ function checkedOptions(options: DashOptions): {
 	);
 	refuseStart("CONNECTIONS_INVALID", connectionIssues(options));
 	refuseStart("ITEM_LINK_INVALID", itemLinkIssues(options));
+	refuseStart("KIND_INVALID", registeredKindIssues(options.kinds ?? []));
 	const model = drillModel(options.model);
 	const dashboards = checkedDashboards(options, model);
 	refuseStart("WIDGET_KIND_UNKNOWN", widgetKindIssues({ ...options, dashboards }));
 	return { dashboards, model };
 }
 
-/** The kinds `widgetKinds` names. */
-type KindsOf<O extends DashInput> = O["widgetKinds"] extends readonly (infer K extends string)[]
-	? K
-	: never;
+/** The kinds `widgetKinds` names, and those `kinds` defines. */
+type KindsOf<O extends DashInput> =
+	| (O["widgetKinds"] extends readonly (infer K extends string)[] ? K : never)
+	| (O["kinds"] extends readonly { readonly name: infer K extends string }[] ? K : never);
 
 /**
  * Code dashboards typed by the model: a document written in place, or typed with
@@ -215,6 +221,18 @@ async function callPath(
 	return lines;
 }
 
+/** The store for the host's own code (`Dash.store`). */
+function hostStore(rt: Runtime, request: Request | undefined): DashboardStore {
+	if (request === undefined && typeof rt.options.database === "function")
+		throw new HttpError(
+			400,
+			"STORE_REQUIRED",
+			"`database` is a function of the request: call store(request) with one.",
+		);
+	// A store that is not made per request reads nothing of it.
+	return storeFor(rt, request ?? new Request("http://store.invalid"));
+}
+
 /** What `deriveDashboards` returns: `api` calls every endpoint; `$Infer.Endpoints` types a client. */
 export type DashServer<O extends DashInput> = Dash<O, ReturnType<typeof coreEndpoints>>;
 
@@ -250,6 +268,10 @@ export function deriveDashboards<
 			required?: (ctx: ComposeCtx<ContextOf<{ context: C }>>) => readonly RequiredEntry[];
 		};
 		hosted?: HostedDashboards<ContextOf<{ context: C }>>;
+		resolveDocument?: (
+			document: Doc,
+			at: { request: Request; viewer: Viewer; context: ContextOf<{ context: C }> },
+		) => Awaitable<Doc>;
 		access: {
 			can: CanFn<ContextOf<{ context: C }>>;
 			sensitive?: (
@@ -270,6 +292,7 @@ export function deriveDashboards<
 	const rt = {
 		options,
 		dashboards,
+		kinds: kindsWith(options.kinds),
 		cache: createCache(options),
 		cursorKey: cursorKey(options.secret),
 		macKey: macKey(options.secret),
@@ -298,6 +321,7 @@ export function deriveDashboards<
 	/* oxlint-disable typescript/no-unsafe-type-assertion */
 	return {
 		handler: createHandler(rt),
+		store: (request) => hostStore(rt, request),
 		api: { cache: { invalidate }, ...core, ...endpoints } as DashServer<O>["api"],
 		$ERROR_CODES: codes as DashServer<O>["$ERROR_CODES"],
 		call: (path, input) => callPath(byPath, path, input),
@@ -337,3 +361,4 @@ export {
 	SchemaMismatchError,
 	schemaDiff,
 } from "./store/create-tables";
+export { runOn } from "./store/mirror";

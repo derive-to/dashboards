@@ -81,6 +81,7 @@ export type ReviewMessages = {
 const PARTS: Record<WidgetPart, string> = {
 	title: "title",
 	kind: "chart type",
+	description: "description",
 	display: "display",
 	query: "data",
 };
@@ -132,21 +133,27 @@ function tabInEnglish(c: TabChange): string {
 	}
 }
 
+const CONTROL_DONE = {
+	"control.added": "Added",
+	"control.removed": "Removed",
+	"control.changed": "Changed",
+	"control.moved": "Moved",
+};
+
 /** One change in words. */
 function changeInEnglish(change: Change): string {
 	if (isWidgetChange(change)) return widgetInEnglish(change);
 	if (isTabChange(change)) return tabInEnglish(change);
+	if ("label" in change) return `${CONTROL_DONE[change.kind]} the filter “${change.label}”`;
 	switch (change.kind) {
 		case "meta":
 			return change.title === undefined
 				? "Changed the description"
 				: `Renamed the dashboard to “${change.title.to}”`;
-		case "control.added":
-			return `Added the filter “${change.label}”`;
-		case "control.removed":
-			return `Removed the filter “${change.label}”`;
-		case "control.changed":
-			return `Changed the filter “${change.label}”`;
+		case "scope":
+			return "Changed what this dashboard shows by default";
+		case "ext":
+			return "Changed what an app keeps with this dashboard";
 		case "lock":
 			return "Changed what this dashboard is locked to";
 	}
@@ -170,16 +177,23 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 			"widget.add": `added ${named}`,
 			"widget.remove": `removed ${named}`,
 			"widget.setQuery": `changed the data of ${named}`,
+			"widget.removeQuery": `changed the data of ${named}`,
 			"widget.update": `edited ${named}`,
 			"widget.move": `${ARRANGED[how].toLowerCase()} ${named}`,
 			"control.add": "added a filter",
+			"control.update": "changed a filter",
+			"control.move": "moved a filter",
 			"control.remove": "removed a filter",
+			"scope.set": "changed the default filters",
 			"lock.set": "changed the lock",
 			"lock.remove": "changed the lock",
 			"tab.add": "added a tab",
 			"tab.update": "renamed a tab",
 			"tab.move": "moved a tab",
+			"tab.arrange": "arranged the tab",
 			"tab.remove": "removed a tab",
+			"ext.set": "changed what an app keeps",
+			"ext.remove": "changed what an app keeps",
 		};
 		return words[type];
 	},

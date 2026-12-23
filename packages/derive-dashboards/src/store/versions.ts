@@ -1,13 +1,17 @@
 import type {
 	Author,
 	DashAdapter,
+	Mirror,
 	Published,
+	StoredVersion,
 	Tenant,
 	VersionEntry,
 } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
-import { advanceHead, earlier, insertVersion } from "./publish";
-import { dashboardRow, documentOf, headDoc, inTransaction } from "./rows";
+import { commit } from "./commit";
+import { savingWith } from "./mirror";
+import { earlier } from "./publish";
+import { dashboardRow, documentOf, headDoc } from "./rows";
 
 const PAGE = 50;
 
@@ -57,6 +61,30 @@ export async function versions(
 	});
 }
 
+/** The versions after one, oldest first, each with its document: what a copy elsewhere has not taken yet. */
+export async function versionsSince(
+	db: DashAdapter,
+	a: { tenant: Tenant; id: string; after: number; limit?: number },
+): Promise<StoredVersion[]> {
+	const row = await existing(db, a.tenant, a.id);
+	const rows = await db.findMany({
+		table: "dd_dashboard_version",
+		where: [
+			{ field: "dashboard_id", value: row.id },
+			{ field: "n", op: "gt", value: a.after },
+		],
+		orderBy: [{ field: "n", direction: "asc" }],
+		limit: Math.min(a.limit ?? PAGE, PAGE),
+	});
+	return rows.map((v) => ({
+		dashboardId: a.id,
+		version: Number(v.n),
+		doc: documentOf(v.spec, `version ${String(v.n)} of "${a.id}"`),
+		author: { id: String(v.author_id), kind: v.author_kind === "agent" ? "agent" : "user" },
+		createdAt: String(v.created_at),
+	}));
+}
+
 /**
  * Publishes an old version's document as the next version. The versions between stay in the
  * history, and open drafts replay onto it when they publish, as onto any newer version.
@@ -72,8 +100,9 @@ export function restore(
 		/** The current version the caller checked the restore against; another one refuses it. */
 		expectedHead: number;
 	},
+	mirror: Mirror | undefined,
 ): Promise<Published> {
-	return inTransaction(db, async (tx) => {
+	return savingWith(db, { mirror, ref: a }, async (tx) => {
 		const row = await existing(tx, a.tenant, a.id);
 		const done = await earlier(tx, row.id, a.requestId, a.author);
 		if (done !== null) return { dashboardId: a.id, version: Number(done.n) };
@@ -92,15 +121,8 @@ export function restore(
 		if (head.version === a.version)
 			throw new HttpError(409, "VERSION_CONFLICT", `Version ${a.version} is already current.`);
 		const doc = documentOf(old.spec, `version ${a.version} of "${a.id}"`);
-		await insertVersion(tx, {
-			...a,
-			dashboardId: row.id,
-			n: head.version + 1,
-			doc,
-			basedOn: head.version,
-			restoredFrom: a.version,
-		});
-		await advanceHead(tx, row.id, head.version, doc);
-		return { dashboardId: a.id, version: head.version + 1 };
+		const at = { head: head.version, basedOn: head.version, restoredFrom: a.version };
+		const version = await commit(tx, { ...a, ...at, doc }, mirror);
+		return { dashboardId: a.id, version };
 	});
 }

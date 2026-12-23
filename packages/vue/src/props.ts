@@ -67,7 +67,10 @@ export const dashboardProps = {
 	canOpen: prop<Value<Board, "canOpen">>(Function),
 	renderItem: prop<Value<Board, "renderItem">>(Function),
 	drill: { ...prop<Value<Board, "drill">>(Boolean), default: undefined },
-	header: { type: Boolean, default: undefined },
+	// A boolean or a React component; left out, it stays undefined.
+	header: { ...prop<Value<Board, "header">>([Boolean, Function, Object]), default: undefined },
+	addWidget: prop<Value<Board, "addWidget">>([Function, Object]),
+	builder: prop<Value<Board, "builder">>(Object),
 	onDrill: prop<Value<Board, "onDrill">>(Function),
 	// An element is an object to Vue's check; `null` passes a prop that is not required.
 	drillIn: prop<Value<Board, "drillIn">>(Object),
@@ -106,6 +109,7 @@ export const settingsProps = {
 	// Any JSON value (Vue lets null through a prop that is not required). Left out, it stays
 	// undefined: Vue would read a boolean prop left out as false.
 	context: { type: CONTEXT_TYPES, default: undefined },
+	kinds: prop<Value<Settings, "kinds">>(Array),
 	renderers: prop<Value<Settings, "renderers">>(Object),
 	locale: { type: String },
 	messages: prop<Value<Settings, "messages">>(Object),

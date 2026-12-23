@@ -1,15 +1,19 @@
 import {
 	type CommandBody,
-	canonical,
 	type DateRange,
 	type Doc,
-	freeSpot,
 	type Tab,
 	type Widget,
+	widgetEdits,
 } from "@derive-to/dashboards-core";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
+import { addCommands } from "./adding";
+import type { WidgetBuilderProps } from "./builder/WidgetBuilder";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
+import { viewOf } from "./kinds/made";
+import { opensOf } from "./kinds/opens";
+import type { KindView } from "./kinds/types";
 import { lazyPart } from "./lazy";
 
 /**
@@ -36,6 +40,16 @@ function editAction(
 	if (adding) return messages.addWidget;
 	if (opening) return messages.openingEditor;
 	return waiting ? messages.resumeEditing : messages.edit;
+}
+
+/** Why a draft did not open; one that cannot be read has a panel of its own to say so. */
+function NotOpened({ edit }: { edit: DraftEditor }) {
+	if (edit.opening || edit.unreadable || edit.error === undefined) return null;
+	return (
+		<span className="dd-draft-error" role="alert">
+			{edit.error}
+		</span>
+	);
 }
 
 export function EditButton({
@@ -75,11 +89,7 @@ export function EditButton({
 			<span className="dd-sr-only" role="status">
 				{edit.opening ? messages.openingEditor : ""}
 			</span>
-			{!adding && !edit.opening && edit.error !== undefined ? (
-				<span className="dd-draft-error" role="alert">
-					{edit.error}
-				</span>
-			) : null}
+			{adding ? null : <NotOpened edit={edit} />}
 		</>
 	);
 }
@@ -125,11 +135,15 @@ function StepButtons(props: {
 export function TileActions(props: {
 	busy: boolean;
 	title: string;
+	/** The person is in the tile: Edit is then Done. */
+	active?: boolean;
 	onEdit: () => void;
 	onRemove: () => void;
 	/** Moves the tile one place in the stacked order; absent at that end. */
 	onUp: (() => void) | undefined;
 	onDown: (() => void) | undefined;
+	/** The tile's menu, beside its buttons. */
+	menu?: ReactNode;
 }) {
 	const { messages } = useDashboards();
 	return (
@@ -138,11 +152,13 @@ export function TileActions(props: {
 			<button
 				type="button"
 				className="dd-tile-rows dd-tile-edit"
-				aria-label={messages.editWidget(props.title)}
+				aria-label={
+					props.active === true ? messages.doneWith(props.title) : messages.editWidget(props.title)
+				}
 				aria-disabled={props.busy}
 				onClick={props.busy ? undefined : props.onEdit}
 			>
-				{messages.edit}
+				{props.active === true ? messages.done : messages.edit}
 			</button>
 			<button
 				type="button"
@@ -153,50 +169,22 @@ export function TileActions(props: {
 			>
 				{messages.remove}
 			</button>
+			{props.menu}
 		</>
 	);
 }
 
-/** A new widget's size: a number is small; a chart is half the grid. It goes in the first free spot. */
-export const placeFor = (tab: Tab, widget: Widget) =>
-	freeSpot(tab.layout, widget.kind === "number" ? { w: 3, h: 2 } : { w: 6, h: 4 });
-
-/**
- * The edits that write a built widget over one a dashboard has: its title, description, kind
- * and display, and each query it changed. A description left out is said as empty, which
- * removes one the widget had; so are display options left out where the widget had some, or an
- * option of the kind it was (a bar's, on what is now a table) would stay on it.
- */
-export function updateCommands(before: Widget, widget: Widget, widgetId: string): CommandBody[] {
-	const changed = Object.entries(widget.queries).filter(
-		([name, query]) => canonical(before.queries[name] ?? null) !== canonical(query),
-	);
-	return [
-		{
-			type: "widget.update",
-			id: widgetId,
-			title: widget.title,
-			description: widget.description ?? "",
-			kind: widget.kind,
-			...(widget.display === undefined && before.display === undefined
-				? {}
-				: { display: widget.display ?? {} }),
-		},
-		...changed.map(([name, query]) => ({
-			type: "widget.setQuery" as const,
-			id: widgetId,
-			name,
-			query,
-		})),
-	];
-}
+/** A new widget's size: a number is small; a chart is half the grid. */
+export const sizeFor = (widget: Widget) =>
+	widget.kind === "number" ? { w: 3, h: 2 } : { w: 6, h: 4 };
 
 /** The edits that save a built widget: add it to the tab, or change the one being edited. */
-function saveCommands(doc: Doc, tab: Tab, widget: Widget, widgetId: string): CommandBody[] {
-	const before = doc.widgets[widgetId];
-	if (before === undefined)
-		return [{ type: "widget.add", tab: tab.id, id: widgetId, widget, at: placeFor(tab, widget) }];
-	return updateCommands(before, widget, widgetId);
+function saveCommands(at: EditPageProps, id: string, widget: Widget): CommandBody[] {
+	const { doc, tab, below, w } = at;
+	const before = doc.widgets[id];
+	return before === undefined
+		? addCommands({ tab, id, widget, size: sizeFor(widget), below, w })
+		: widgetEdits(id, before, widget);
 }
 
 /**
@@ -219,24 +207,60 @@ export function startRangeOf(doc: Doc, tab: Tab): DateRange | undefined {
 const withRange = (range: DateRange | undefined) =>
 	range === undefined ? {} : { startRange: range };
 
-/**
- * The widget builder in the dashboard's place: a new widget, or one of the draft's. It stays
- * open until the draft has the widget, so a refused save keeps what was built and says why.
- */
-export function BuildPage({
-	doc,
-	tab,
-	edit,
-	widgetId,
-	onDone,
-}: {
+/** What a page that edits one widget is given: a new one of a kind, or one of the draft's. */
+export type EditPageProps = {
 	doc: Doc;
 	tab: Tab;
 	edit: DraftEditor;
 	widgetId?: string;
+	/** The widget whose row a new one goes under; in the first free spot where there is none. */
+	below?: string;
+	/** The width picked for a new one, in columns. */
+	w?: number;
+	/** A new widget's kind, where it is a host's own. */
+	kind?: string;
+	/** What a host adds to the builder. */
+	builder?: BuilderOptions | undefined;
 	/** With the saved widget's id, or none when cancelled. */
 	onDone: (saved?: string) => void;
-}) {
+};
+
+/** What a host may give the dashboard's own builder. */
+export type BuilderOptions = Pick<
+	WidgetBuilderProps,
+	"extras" | "filters" | "copyJson" | "keptLocked" | "favorites" | "onResult"
+>;
+
+/** The pages a host's kinds are edited on, loaded when one is first opened. */
+const KindEditPage = lazyPart(async () => (await import("./kinds/EditPages")).KindEditPage);
+
+const kindOf = ({ kind, doc, widgetId }: EditPageProps) =>
+	kind ?? (widgetId === undefined ? undefined : doc.widgets[widgetId]?.kind);
+
+/**
+ * Whether a widget is a chart like the library's, which may become another: a saved one that
+ * reads one query named "main". A new one begins as its kind starts one, whatever it asks.
+ */
+const isChart = (view: KindView, { widgetId }: EditPageProps) =>
+	widgetId !== undefined && Object.keys(view.kind.queries).join() === "main";
+
+/** A widget's page, in the dashboard's place: its kind's own, or the builder. */
+export function EditPage(props: EditPageProps) {
+	const { renderers } = useDashboards();
+	const kind = kindOf(props);
+	const view = kind === undefined ? undefined : viewOf(renderers[kind]);
+	const opens = opensOf(renderers, kind);
+	if (view === undefined || opens === "nothing") return <BuildPage {...props} />;
+	if (opens === "builder" && isChart(view, props)) return <BuildPage {...props} />;
+	return <KindEditPage {...props} view={view} opens={opens} />;
+}
+
+/**
+ * The widget builder in the dashboard's place: a new widget, or one of the draft's. It stays
+ * open until the draft has the widget, so a refused save keeps what was built and says why.
+ */
+function BuildPage(props: EditPageProps) {
+	const { doc, tab, edit, widgetId, builder, onDone } = props;
 	const { messages } = useDashboards();
 	const [id] = useState(() => widgetId ?? `w${crypto.randomUUID().slice(0, 8)}`);
 	const initial = widgetId === undefined ? undefined : doc.widgets[widgetId];
@@ -257,6 +281,7 @@ export function BuildPage({
 		);
 	return (
 		<WidgetBuilder
+			{...builder}
 			{...(initial === undefined ? {} : { initial })}
 			backLabel={doc.meta.title}
 			controls={doc.controls}
@@ -267,7 +292,7 @@ export function BuildPage({
 			{...(edit.error === undefined ? {} : { error: edit.error })}
 			onCancel={cancel}
 			onSave={(widget) => {
-				void edit.apply(saveCommands(doc, tab, widget, id), () => {
+				void edit.apply(saveCommands(props, id, widget), () => {
 					onDone(id);
 				});
 			}}

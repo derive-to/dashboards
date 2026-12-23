@@ -45,7 +45,12 @@ export {
 	useDashboards,
 	type ValueIconProps,
 } from "./context";
-export { Dashboard, type DashboardProps } from "./Dashboard";
+export {
+	type AddWidgetProps,
+	Dashboard,
+	type DashboardHeaderProps,
+	type DashboardProps,
+} from "./Dashboard";
 export { DashboardList, type DashboardListProps } from "./DashboardList";
 export {
 	type Attempt,
@@ -64,7 +69,14 @@ export type { DrillMarkProps, TileDrill } from "./drill/props";
 export { type DrillChange, type DrillHistory, drillFrom } from "./drill/state";
 export { type DrillController, type DrillOptions, useDrill } from "./drill/useDrill";
 export { type DrillMessages, ENGLISH_DRILL } from "./drill/words";
-export { Explore, WidgetBuilder } from "./Editing";
+export { type BuilderOptions, Explore, WidgetBuilder } from "./Editing";
+export { type EditMessages, ENGLISH_EDIT } from "./edit-words";
+export {
+	type EditorActions,
+	type EditorState,
+	type Saving,
+	useDashboardEditor,
+} from "./editor";
 export type { ExploredFrom, ExploreProps } from "./explore/Explore";
 export type { OpenDashboard } from "./explore/useAdd";
 export { ENGLISH_EXPLORE, type ExploreMessages } from "./explore/words";
@@ -94,6 +106,32 @@ export {
 } from "./format";
 export { formatPeriod } from "./format-time";
 export { formatHeadline } from "./headline";
+export type {
+	AnyKind,
+	ColumnType,
+	EditorProps,
+	Frame,
+	KindView,
+	OwnAnswer,
+	OwnColumn,
+	OwnData,
+	OwnReady,
+	OwnRequest,
+	OwnRows,
+	OwnTileProps,
+	OwnViewParts,
+	Ready,
+	SortBy,
+	TileColumn,
+	TileData,
+	TileEditing,
+	TileProps,
+	TileRow,
+	Update,
+	Value,
+	ViewParts,
+} from "./kinds/types";
+export { kindView } from "./kinds/view";
 export { levelReading, sameReading } from "./level-reading";
 export type { LocalCheck, LocalMismatch, LocalOptions } from "./local-tiles";
 export { type CellFormat, type ChartKind, ENGLISH, type Messages } from "./messages";
@@ -104,7 +142,7 @@ export {
 	useDashboardMotion,
 } from "./motion";
 export { ChangeList, Panel } from "./Panel";
-export { EditBar, HistoryPanel, ReviewPanel, VersionBar } from "./Parts";
+export { EditBar, HistoryPanel, ReviewPanel, StepsPanel, VersionBar } from "./Parts";
 export type {
 	CheckboxProps,
 	InputProps,
@@ -117,6 +155,7 @@ export type { ClientSchemas } from "./read";
 export { answerIds } from "./renderers/entries";
 export {
 	BUILTIN_RENDERERS,
+	// oxlint-disable-next-line typescript/no-deprecated -- it works for one more release
 	drawsItself,
 	fitted,
 	headlineColumn,
@@ -150,8 +189,13 @@ export { pointCell, pointText, rowAt } from "./series-points";
 export { chartColors, type SeriesSlots, type SplitSeries, seriesSlots } from "./series-slots";
 export { type DashboardShell, useBoardShell } from "./shell";
 export { Tile } from "./Tile";
+export type { ColumnMenuProps } from "./table/ColumnMenu";
+export type { ColumnChange, ColumnDrag, ColumnEdit } from "./table/edit";
+export { ColumnMenu, MenuStep } from "./table/lazy";
+export { type Table, type TableColumn, useTable } from "./table/useTable";
 export type { TileAction } from "./tile-actions";
 export type { TileError } from "./tile-boundary";
+// oxlint-disable-next-line typescript/no-deprecated -- it works for one more release
 export { withQueries } from "./tile-queries";
 export { tapOpens, useTapPreview } from "./touch";
 // The layers <Dashboard> is made of, for a view of a host's own: the dashboard and its

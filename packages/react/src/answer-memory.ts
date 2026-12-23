@@ -1,5 +1,5 @@
 import type { TileResult } from "@derive-to/dashboards-core";
-import { answersOf } from "./tile-queries";
+import { answeredWith } from "./tile-queries";
 
 // The answers a provider has lately drawn, so a dashboard opened again shows what it showed
 // while its tiles ask again. It outlives the board, and is of one viewer and one client: the
@@ -11,7 +11,7 @@ const MOST = { answers: 200, rows: 50_000 };
 
 function sizeOf(result: TileResult) {
 	if ("error" in result) return { answers: 0, rows: 0 };
-	const others = Object.values(answersOf(result) ?? {});
+	const others = Object.values(answeredWith(result));
 	return {
 		answers: 1 + others.length,
 		rows: others.reduce((n, answer) => n + answer.rows.length, result.rows.length),

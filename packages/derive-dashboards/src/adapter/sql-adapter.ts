@@ -24,6 +24,8 @@ export type SqlRunner = {
 	/** Runs `fn` in one transaction with rollback, on a connection nothing else uses meanwhile. */
 	transaction<T>(fn: (runner: SqlRunner) => Promise<T>): Promise<T>;
 	execute(ddl: string): Promise<void>;
+	/** A statement as the database writes it, with its own placeholders. */
+	raw(text: string, params: readonly unknown[]): Promise<readonly Row[]>;
 };
 
 /** Postgres's codes for a unique violation and a failed serializable or deadlocked transaction. */
@@ -76,6 +78,7 @@ function adapterOver(id: string, runner: SqlRunner): DashAdapter {
 			return Number(row?.n ?? 0);
 		},
 		transaction: (fn) => runner.transaction((tx) => fn(adapterOver(id, tx))),
+		run: (statement, params) => runner.raw(statement, params),
 		classifyError(error) {
 			const code = codeOf(error) ?? "";
 			if (UNIQUE.has(code)) return "unique";

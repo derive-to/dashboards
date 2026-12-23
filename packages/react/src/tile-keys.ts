@@ -5,8 +5,13 @@ import {
 	readingOrder,
 	type Tab,
 	tileInputs,
+	type Widget,
 } from "@derive-to/dashboards-core";
-import type { Companions } from "./tile-queries";
+import type { Asked, Companions } from "./tile-queries";
+
+/** The queries a tile reads, as its key holds them. */
+const askedText = (asked: Asked | undefined) =>
+	asked === undefined ? [] : [asked.lead, ...asked.others];
 
 /**
  * Which document the tiles run against: the viewer's draft, what publishing it would make, or
@@ -41,8 +46,8 @@ export function tileKeys(a: {
 	/** The host's context the answers are read under (its key). */
 	contextKey?: string;
 	companions?: Companions;
-	/** Widget kinds whose renderer draws itself (`drawsItself`): never asked for. */
-	drawsItself?: (kind: string) => boolean;
+	/** Widgets whose tile asks the server for nothing (`asksNothing`): they have no key. */
+	asksNothing?: (widget: Widget) => boolean;
 }): ReadonlyMap<string, string> {
 	const shared = canonical({
 		dashboard: a.dashboardId,
@@ -55,13 +60,13 @@ export function tileKeys(a: {
 	return new Map(
 		readingOrder(a.tab.layout)
 			.filter((item) => {
-				const kind = a.doc.widgets[item.widget]?.kind;
-				return kind === undefined || a.drawsItself?.(kind) !== true;
+				const widget = a.doc.widgets[item.widget];
+				return widget === undefined || a.asksNothing?.(widget) !== true;
 			})
 			.map((item) => {
 				const inputs = canonical([
 					tileInputs(a.doc, item.widget),
-					a.companions?.get(item.widget) ?? [],
+					askedText(a.companions?.get(item.widget)),
 				]);
 				return [item.widget, `${item.widget}\n${inputs}\n${shared}`];
 			}),

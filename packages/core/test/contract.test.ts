@@ -1,7 +1,14 @@
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
-import { CONTRACT_VERSION, emptyDoc } from "../src/index";
+import {
+	type Change,
+	CONTRACT_VERSION,
+	emptyDoc,
+	type OverlapPart,
+	type ScopePart,
+	type WidgetPart,
+} from "../src/index";
 import { answerSchemas, tileLineSchema } from "../src/schema/index";
 
 // Older readers accept extra keys at these loose object boundaries. Hash the shared shape
@@ -59,6 +66,17 @@ function fingerprint(): string {
 }
 
 describe("the contract fingerprint", () => {
+	it("reads every kind of change and overlap the server can answer", () => {
+		type Drafted = z.output<(typeof answerSchemas)["/dashboards/draft/start"]>;
+		type Previewed = z.output<(typeof answerSchemas)["/dashboards/draft/preview"]>;
+		// Checked by the compiler: a kind the types have and a schema lacks is one a browser refuses.
+		expectTypeOf<Change["kind"]>().toEqualTypeOf<Drafted["changes"][number]["kind"]>();
+		expectTypeOf<WidgetPart | ScopePart>().toEqualTypeOf<
+			Extract<Drafted["changes"][number], { parts: unknown }>["parts"][number]
+		>();
+		expectTypeOf<OverlapPart>().toEqualTypeOf<Previewed["overlaps"][number]["parts"][number]>();
+	});
+
 	it("accepts old and new answers for additive authoring capabilities", () => {
 		const schemas = answerSchemas["/meta/schemas"];
 		const old = { command: {}, query: {}, picks: {}, display: {}, bodies: {} };

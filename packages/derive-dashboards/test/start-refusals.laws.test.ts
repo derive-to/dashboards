@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
-import { START_REFUSALS } from "@derive-to/dashboards-core";
+import { defineKind, START_REFUSALS } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
 	AccessOptionError,
 	DashboardDocumentError,
@@ -17,6 +18,12 @@ import { doc, fixtureOptions } from "./fixture";
  */
 
 const { options } = fixtureOptions();
+const numberAgain = defineKind("number", {
+	label: "Number",
+	options: z.object({}),
+	queries: {},
+	start: () => ({ options: {}, size: { w: 2, h: 2 } }),
+});
 const plugin = (id: string) => ({ id, version: "0.0.0" });
 const layout = [{ widget: "byStaus", x: 0, y: 0, w: 6, h: 4 }];
 const tabs = [{ id: "main", title: "Overview", layout }];
@@ -92,6 +99,12 @@ const CASES: [
 		"PLUGIN_ID_INVALID",
 		["plugins", 0, "id"],
 		/"cache" is a name the library uses/u,
+	],
+	[
+		"a kind named like one of the library's",
+		{ kinds: [numberAgain] },
+		"KIND_INVALID",
+		["kinds", 0],
 	],
 	[
 		"two dashboards with one key",

@@ -44,9 +44,10 @@ are defined once, as data (`TABLES` in `derive-dashboards/core`): one schema tha
 | Table | Holds |
 | --- | --- |
 | `dd_dashboard` | One row per dashboard: tenant, key, owner and whether a person or an agent, current version (empty until the first publish), the code dashboard it was customized from, and the request that made it (so a retried create makes one). Title and description are projections of the current version's document. |
-| `dd_dashboard_version` | Every published version, immutable: its document, its author, the version its draft started from (`based_on`) and, for a restore, the version it brought back (`restored_from`). |
+| `dd_dashboard_version` | Every published version, immutable: its document, the edits that made it (`edits`), its author, the version its draft started from (`based_on`) and, for a restore, the version it brought back (`restored_from`). |
+| `dd_dashboard_unchanged` | Each save of a whole document that changed nothing: it makes no version, and the same request sent again is answered as before. |
 | `dd_dashboard_draft` | One per dashboard and author: the draft document, its revision, the version it started from, and whether it is open. |
-| `dd_dashboard_draft_command` | The commands an open draft applied, with their bodies, so a publish on a newer version can replay them. Deleted on publish. |
+| `dd_dashboard_draft_command` | The commands an open draft applied, with their bodies and, for an agent working on a person's draft, who made each (`by_id`), so a publish on a newer version can replay them. Deleted on publish. |
 | `dd_query_log` | Off by default: one row per answered query (`queryLog: true`). |
 
 A composite tenant is stored as JSON plus a hash over its sorted keys and length-prefixed
@@ -108,6 +109,52 @@ up to the current spec version one step at a time, checked against the schema (a
 refused and named, except inside a widget's `display` and a plugin's `ext`), and its layout repaired. A document a newer library wrote is refused rather than
 guessed at. Code-defined dashboards are checked the same way when the handler is made, so an
 invalid one stops the server with every problem named.
+
+## Saving from your own code
+
+`dashboards.store(request?)` is the store for a job, an import or a script of yours. It asks no
+access rule, so give it a tenant and author you have decided on.
+
+```ts
+const store = dashboards.store();
+await store.saveDocument({ tenant, id, author, document, requestId, expectedHead });
+const { length } = await store.versionsSince({ tenant, id, after: 41 });
+```
+
+`saveDocument` checks a whole document, works out what it changes as edits, and saves it as the
+next version (or makes the dashboard), so history, review and open drafts read it as they read any
+publish. The same `requestId` saves once, `expectedHead` refuses a save over a version you did not
+read, and a document that changes nothing makes no version. A request sent again answers what it did
+the first time, also when it changed nothing and the dashboard has moved on since. A document no edit
+can reach (a tab with no title) is refused as `EDIT_REFUSED`.
+
+## Beside a table of your own
+
+An app that has dashboards already may have an editor, an export or another service that still
+reads and writes its own table. `mirror` keeps that table and the library's in step while you move:
+
+```ts
+deriveDashboards({
+	database: store,
+	mirror: {
+		moved: async (db, { id }) => (await runOn(db, "SELECT 1 FROM boards WHERE id = $1 AND NOT in_step", [id])).length > 0,
+		waiting: async (db, { org }) => /* ids of the tenant's boards not in step */,
+		lock: async (tx, { id }) => void (await runOn(tx, "SELECT 1 FROM boards WHERE id = $1 FOR UPDATE", [id])),
+		changes: async (tx, { id }, current) => /* the saves made on it since, as commands or a document */,
+		saved: async (tx, { id, document, from }) => /* write it, and note it is in step */,
+		deleted: async (tx, { id }) => /* delete it */,
+	},
+	// ...
+});
+```
+
+Every save the library makes is written to your table in the same transaction, and every save made
+on your table is taken in as a version, under its own author, before the library reads or saves.
+So either side can be the one people use, and going back loses nothing. `runOn(tx, sql, params)`
+runs your own statement in the library's transaction; anything you throw cancels the save. Keep a
+deletion on your table as a mark, not a missing row, or `moved` has nothing to find. A store of your
+own needs `run` for this. The order of locks and saves is a checked model (`packages/core` →
+`specs/Mirror.tla`).
 
 ## Writing a store for another database
 

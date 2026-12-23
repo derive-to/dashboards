@@ -4,11 +4,11 @@ import {
 	type DraftResponse,
 	savedQuery,
 	type Widget,
+	widgetEdits,
 } from "@derive-to/dashboards-core";
 import { useRef, useState } from "react";
 import useSWR from "swr";
 import { dashboardKey, useDashboards } from "../context";
-import { updateCommands } from "../Editing";
 import type { Messages } from "../messages";
 import { uncertainWrite } from "../write-retry";
 import type { OpenDashboard } from "./useAdd";
@@ -46,7 +46,7 @@ function saveEdits(
 ): CommandBody[] {
 	const before = draft.doc.widgets[at.widgetId];
 	if (before === undefined) throw new NotApplied(messages.exploreTileGone);
-	return updateCommands(before, written(at.widget, before, at.arrived), at.widgetId);
+	return widgetEdits(at.widgetId, before, written(at.widget, before, at.arrived));
 }
 
 /**

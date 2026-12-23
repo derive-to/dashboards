@@ -1,6 +1,6 @@
 import type { TileResult } from "@derive-to/dashboards-core";
 import { type AnswerMemory, NO_MEMORY } from "./answer-memory";
-import { answersOf } from "./tile-queries";
+import { answersOf, cutShort, isWaiting } from "./tile-queries";
 
 /** The tile error of a request a sign-in layer turned away. */
 export const SIGNED_OUT = "TILES_SIGNED_OUT";
@@ -33,6 +33,10 @@ function closesDrill(result: TileResult | undefined): boolean {
 	if (result === undefined) return false;
 	return "error" in result ? !FAILED.has(result.error.code) : result.unreadable === true;
 }
+
+/** Whether a result is all a tile asked for, with none of its queries still out. */
+const isWhole = (result: TileResult | undefined) =>
+	result !== undefined && ("error" in result || !isWaiting(result));
 
 /** Why a tile still shows an earlier answer: the viewer is signed out, or its request failed. */
 export type Stale = "signedOut" | "failed";
@@ -87,13 +91,19 @@ export function createTileStore(onDraw: () => void, memory: AnswerMemory = NO_ME
 	let denied: string | undefined;
 	let drillRevision = 0;
 	let wanted: ReadonlySet<string> | undefined;
+	const fail = (key: string, result: Extract<TileResult, { error: unknown }>) => {
+		failed.set(key, result);
+		unanswered.set(key, turnedAwayTile(result) ? "signedOut" : "failed");
+		if (turnedAwayTile(result)) memory.clear();
+		const drawn = answers.get(key);
+		if (drawn !== undefined && !("error" in drawn) && isWaiting(drawn))
+			answers.set(key, cutShort(drawn, result.error));
+	};
 	const draw = () => {
 		cancel = undefined;
 		for (const [key, { widgetId, result }] of queued) {
 			if ("error" in result && FAILED.has(result.error.code)) {
-				failed.set(key, result);
-				unanswered.set(key, turnedAwayTile(result) ? "signedOut" : "failed");
-				if (turnedAwayTile(result)) memory.clear();
+				fail(key, result);
 				continue;
 			}
 			failed.delete(key);
@@ -101,7 +111,7 @@ export function createTileStore(onDraw: () => void, memory: AnswerMemory = NO_ME
 			if (closesDrill(result) && !closesDrill(last.get(widgetId))) drillRevision++;
 			answers.set(key, result);
 			last.set(widgetId, result);
-			memory.put(key, result);
+			if (isWhole(result)) memory.put(key, result);
 		}
 		queued.clear();
 		onDraw();
@@ -123,7 +133,9 @@ export function createTileStore(onDraw: () => void, memory: AnswerMemory = NO_ME
 			queued.set(key, { widgetId, result });
 			cancel ??= nextFrame(draw);
 		},
-		has: (key: string) => answers.has(key) || queued.has(key) || failed.has(key),
+		/** Whether nothing more is to be asked for a key: a tile drawn while a query is out still is. */
+		has: (key: string) =>
+			isWhole(answers.get(key)) || isWhole(queued.get(key)?.result) || failed.has(key),
 		/**
 		 * Holds answers already read (on the server) as answered, once: a store takes them only
 		 * before it has asked for anything, for the tiles it first shows.

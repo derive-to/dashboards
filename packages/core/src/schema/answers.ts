@@ -76,6 +76,7 @@ const dashboard = z.looseObject({
 	id: z.string(),
 	version: z.number(),
 	document: documentSchema,
+	shown: documentSchema.exactOptional(),
 	can: z.looseObject({ edit: z.boolean(), manage: z.boolean() }),
 	unpublished: z.literal(true).exactOptional(),
 	hasDraft: z.literal(true).exactOptional(),

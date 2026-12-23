@@ -50,15 +50,20 @@ string; a retry with the same id and body is acknowledged, not applied twice):
 | --- | --- | --- |
 | `meta.set` | `title?`, `description?` | Renames or describes the dashboard. |
 | `widget.add` | `tab`, `id`, `widget`, `at: { x, y, w, h }` | Adds a widget; if the place is taken, it goes below. |
-| `widget.update` | `id`, `title?`, `kind?`, `display?`, `description?` | Changes how a widget looks; an empty `description` removes it (280 characters at most). |
+| `widget.update` | `id`, `title?`, `kind?`, `description?`, `options?`, `display?`, `step?` | Changes how a widget looks; an empty `description` removes it (280 characters at most). `options: { set?, remove?, in? }` edits its options key by key (or, with `in`, the entries of one that is a map), so two people's edits of different ones both stay; `display` replaces them all. Edits in a row that name one `step` are one step of Undo. |
 | `widget.setQuery` | `id`, `name`, `query` | Replaces one of a widget's queries. |
+| `widget.removeQuery` | `id`, `name` | Takes an optional query off a widget. |
 | `widget.move` | `id`, `tab`, `at` | Moves or resizes a widget. A move dropped onto a tile swaps places with it when both fit; otherwise what it lands on moves down. Rows left empty close up; no other tile changes rows. |
 | `widget.remove` | `id` | Removes a widget from every tab; rows left empty close up, and a gap in a row stays until closed. |
 | `tab.add` | `id`, `title`, `at?` | Adds an empty tab at a position (the end by default). |
 | `tab.update` | `id`, `title` | Renames a tab. |
 | `tab.move` | `id`, `to` | Moves a tab to a position, counting from 0. |
 | `tab.remove` | `id` | Removes a tab and the widgets on it; the last tab cannot be removed (`TAB_LAST`). |
-| `control.add`, `control.remove` | `control` or `id` | Adds or removes a filter control. |
+| `tab.arrange` | `id`, `layout` | A tab's whole layout at once; the widgets named may come from any tab. One it does not name stays, below. |
+| `control.add`, `control.update`, `control.remove` | `control` or `id` | Adds, changes or removes a filter control. |
+| `control.move` | `id`, `to` | Moves a filter to a position, counting from 0. |
+| `scope.set` | `bySource?`, `dateRange?`, `timezone?` | The dashboard's own filter for each source named, its dates and its zone; null takes one out. |
+| `ext.set`, `ext.remove` | `app`, `v`, `edit` or `app` | An app's own data on the document, edited key by key. |
 | `lock.set`, `lock.remove` | `entry` or `id` | Changes the lock; needs `manage`. |
 
 A widget's query (`widget.add`, `widget.setQuery`) is stored with an id on every entry, every
@@ -74,6 +79,10 @@ one may leave out what has one obvious value, and it is filled in as the command
 What is written is kept: an id you give stays, and `order`, `rankBy` and a formula's `ref` name
 an entry by its id. So the question `/query/run` answered can be stored as it was asked. A
 data page's widget is read the same way.
+
+A widget's options are checked with its kind's own schema ([a widget of your own](react.md#a-widget-of-your-own))
+when an edit changes them. Moving, renaming, copying or removing a widget checks nothing of it, so
+one whose kind the server no longer knows can still be moved or taken off.
 
 A draft write can name the draft’s `generation` as `expectedGeneration`. A draft increments
 this value when it reopens, even if its revision starts again at zero. If Apply, Undo,
@@ -93,13 +102,21 @@ Every draft answer carries `changes` (what it changes from where it started, as 
 reads it: widgets added, removed, edited or moved; the title; a filter; the lock) and `steps`
 (how many edits Undo can step back through).
 
+`/dashboards/draft/undo` steps back `count` edits at once (one when left out), and with
+`published: <version>` takes back the caller's own last publish: it opens a draft without its last
+edits, on that version. `/dashboards/draft/steps` lists the steps there are, oldest first, each
+with its commands and, where an agent made it for the person, `by`. A draft whose stored edits
+the server cannot read answers `DRAFT_UNREADABLE`: it can be discarded, and nothing else.
+
 ## Review before publish
 
 A client publishes in three steps, and so can a script or an agent:
 
 1. `POST /dashboards/draft/preview` shows what would go live, on the current version.
 2. When `refused` is not empty, `POST /dashboards/draft/rebase` drops each of those changes or
-   puts its widget back.
+   puts its widget back. `clashes` lists what both this draft and a newer version changed, each with
+   what it `was`, `yours` and `theirs`; publishing keeps yours, and `theirs: [at, …]` in a rebase takes
+   the newer version's.
 3. `POST /dashboards/draft/publish` with the preview's `head`. If someone published in
    between, the answer is `HEAD_MOVED` and nothing went live; preview again.
 
@@ -131,7 +148,8 @@ await call("/dashboards/draft/publish", {
 A host marks an agent in its viewer: `agent: { for: "<person's id>" }`. The agent edits and
 publishes like anyone else, with whatever the host's `can` grants it, and every query it adds
 is checked against that access. It keeps one draft per dashboard for each person it acts for.
-History records it as the author with `kind: "agent"`.
+With `forPerson: true` on Start, Apply and Steps it works on the open draft of that person instead: they see
+its edits on the page as it makes them, and can undo them; publishing stays theirs. History records it as the author with `kind: "agent"`.
 
 ## Rules every endpoint follows
 

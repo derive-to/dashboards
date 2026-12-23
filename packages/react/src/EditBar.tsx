@@ -1,4 +1,11 @@
-import { type CommandBody, commandWidget, type Doc, placementOf } from "@derive-to/dashboards-core";
+import {
+	type CommandBody,
+	commandWidget,
+	type Doc,
+	placementOf,
+	type Tab,
+} from "@derive-to/dashboards-core";
+import { BoardMenu, type BoardMenuOpens } from "./BoardMenu";
 import { useDashboards } from "./context";
 import { DeleteIfAllowed, DiscardButton } from "./Discard";
 import type { DraftEditor } from "./draft";
@@ -10,13 +17,13 @@ const howMoved = (first: CommandBody, doc: Doc) =>
 		? arranged(placementOf(doc, first.id), { tab: first.tab, at: first.at })
 		: undefined;
 
-/** What the last Undo stepped back, or Redo brought back, in words, from its first command. */
-function stepText(
-	step: { commands: readonly CommandBody[]; redone: boolean },
+/** A step's edits in words, from the first of them: "moved “Hours”". */
+export function stepWords(
+	commands: readonly CommandBody[],
 	doc: Doc,
 	words: ReturnType<typeof useDashboards>["messages"],
 ) {
-	const [first] = step.commands;
+	const [first] = commands;
 	if (first === undefined) return "";
 	const widget = commandWidget(first);
 	const title =
@@ -24,23 +31,34 @@ function stepText(
 			? undefined
 			: (doc.widgets[widget]?.title ??
 				(first.type === "widget.add" ? first.widget.title : undefined));
-	const batch = step.commands.length > 1 && step.commands.every((c) => c.type === "widget.add");
-	const what = batch
-		? words.changeCount(step.commands.length)
+	const batch = commands.length > 1 && commands.every((c) => c.type === "widget.add");
+	return batch
+		? words.changeCount(commands.length)
 		: words.undone(first.type, title, howMoved(first, doc));
+}
+
+/** What the last Undo stepped back, or Redo brought back. */
+function stepText(
+	step: { commands: readonly CommandBody[]; redone: boolean },
+	doc: Doc,
+	words: ReturnType<typeof useDashboards>["messages"],
+) {
+	const what = stepWords(step.commands, doc, words);
+	if (what === "") return "";
 	return step.redone ? words.redid(what) : words.undid(what);
 }
 
 /** The draft's state in a word or two: saving, saved, or what Undo or Redo just did. */
 function SaveState({ edit, doc }: { edit: DraftEditor; doc: Doc }) {
 	const { messages } = useDashboards();
-	const text = edit.busy
-		? messages.saving
-		: edit.lastStep === undefined
-			? edit.status.saved && (edit.draft?.steps ?? 0) > 0
-				? messages.draftSaved
-				: ""
-			: stepText(edit.lastStep, doc, messages);
+	const text =
+		edit.busy || (edit.unsent && !edit.retrying)
+			? messages.saving
+			: edit.lastStep === undefined
+				? edit.status.saved && (edit.draft?.steps ?? 0) > 0
+					? messages.draftSaved
+					: ""
+				: stepText(edit.lastStep, doc, messages);
 	return (
 		<span className="dd-save-state" role="status">
 			{text}
@@ -65,7 +83,8 @@ function keepFocus(pressed: "undo" | "redo") {
 function Steps({ edit }: { edit: DraftEditor }) {
 	const { messages } = useDashboards();
 	const step = (which: "undo" | "redo") => {
-		if (edit.busy || edit.retrying) return;
+		// While an edit is saving a step waits its turn: it is never a press that did nothing.
+		if (edit.retrying) return;
 		const run = async () => {
 			await (which === "undo" ? edit.undo() : edit.redo());
 			keepFocus(which);
@@ -80,7 +99,7 @@ function Steps({ edit }: { edit: DraftEditor }) {
 				data-step-draft="undo"
 				aria-keyshortcuts="Meta+Z Control+Z"
 				disabled={!edit.canUndo}
-				aria-disabled={edit.busy || edit.retrying}
+				aria-disabled={edit.retrying}
 				onClick={() => {
 					step("undo");
 				}}
@@ -93,7 +112,7 @@ function Steps({ edit }: { edit: DraftEditor }) {
 				data-step-draft="redo"
 				aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
 				disabled={!edit.canRedo}
-				aria-disabled={edit.busy || edit.retrying}
+				aria-disabled={edit.retrying}
 				onClick={() => {
 					step("redo");
 				}}
@@ -119,6 +138,9 @@ export function EditBar(props: {
 	/** Published, and the viewer may delete it for everyone: Delete, asked once in the bar. */
 	deletable?: boolean;
 	onReview: () => void;
+	/** The tab shown, for what arranges it, and what the bar's menu opens. */
+	tab?: Tab | undefined;
+	opens?: BoardMenuOpens;
 }) {
 	const { messages } = useDashboards();
 	const { edit, onReview } = props;
@@ -136,21 +158,10 @@ export function EditBar(props: {
 			</button>
 			<SaveState edit={edit} doc={props.doc} />
 			<Steps edit={edit} />
-			{edit.error === undefined ? null : (
-				<span className="dd-draft-error" role="alert">
-					{edit.error}
-				</span>
+			{props.opens === undefined ? null : (
+				<BoardMenu {...props.opens} edit={edit} tab={props.tab} />
 			)}
-			{edit.retrying ? (
-				<button
-					type="button"
-					className="dd-button dd-primary"
-					disabled={edit.busy}
-					onClick={() => void edit.retryApply()}
-				>
-					{messages.retrySave}
-				</button>
-			) : null}
+			<Unsaved edit={edit} />
 			<DeleteIfAllowed edit={edit} allowed={props.deletable === true} />
 			<DiscardButton edit={edit} isNew={props.unpublished === true} />
 			<ReviewButton
@@ -159,6 +170,51 @@ export function EditBar(props: {
 				busy={edit.busy || edit.retrying}
 				onReview={onReview}
 			/>
+		</div>
+	);
+}
+
+/** Why an edit is not saved, and what can be done: send it again, or choose between two of the same thing. */
+function Unsaved({ edit }: { edit: DraftEditor }) {
+	const { messages } = useDashboards();
+	const { asking, busy, error } = edit;
+	const said =
+		asking === undefined ? error : asking === "both" ? messages.draftBoth : messages.draftGone;
+	return (
+		<>
+			{said === undefined ? null : (
+				<span className="dd-draft-error" role="alert">
+					{said}
+				</span>
+			)}
+			{edit.retrying ? (
+				<button
+					type="button"
+					className="dd-button dd-primary"
+					disabled={busy}
+					onClick={() => void edit.retryApply()}
+				>
+					{asking === undefined
+						? messages.retrySave
+						: asking === "both"
+							? messages.keepThis
+							: messages.startNewDraft}
+				</button>
+			) : null}
+			{asking === undefined ? null : (
+				<button type="button" className="dd-button" disabled={busy} onClick={edit.giveUp}>
+					{asking === "both" ? messages.keepOther : messages.stopEditing}
+				</button>
+			)}
+		</>
+	);
+}
+
+/** The same, alone in a bar: under a header of the host's own, while an edit needs an answer. */
+export function UnsavedBar({ edit }: { edit: DraftEditor }) {
+	return edit.error === undefined && !edit.retrying ? null : (
+		<div className="dd-draft-bar">
+			<Unsaved edit={edit} />
 		</div>
 	);
 }

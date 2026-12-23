@@ -7,12 +7,11 @@ import {
 } from "derive-dashboards/react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Breakdown, Comparison } from "./comparison";
+import { views } from "./comparison";
 import "derive-dashboards/react/theme.css";
 import "./style.css";
 
 const client = createDashboardsClient({ baseURL: "/api" });
-const renderers = { "mode-comparison": Comparison, "mode-detail": Breakdown };
 const dashboardId = "default:cutback";
 function Detail({ picks }: { picks: Picks }) {
 	const [open, setOpen] = useState(false);
@@ -88,7 +87,7 @@ const wholeBoard = new URLSearchParams(window.location.search).has("dashboard");
 const root = document.querySelector("#root");
 if (root !== null)
 	createRoot(root).render(
-		<DashboardsProvider client={client} viewerKey="sample" renderers={renderers}>
+		<DashboardsProvider client={client} viewerKey="sample" kinds={views}>
 			{wholeBoard ? (
 				<main className="cb">
 					<h1 className="dd-sr-only">Derive Dashboards example</h1>

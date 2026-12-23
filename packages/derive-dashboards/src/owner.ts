@@ -29,7 +29,12 @@ export async function dashboardResource(
 	const adapter = adapterFor(options, request);
 	if (adapter === undefined || id === "") return { kind: "dashboard", id };
 	const tenant = principalTenant(principal);
-	const row = await requestDashboardRow(request, adapter, tenant, parseDashboardId(id));
+	const row = await requestDashboardRow(
+		request,
+		{ adapter, mirror: options.mirror },
+		tenant,
+		parseDashboardId(id),
+	);
 	// A built-in's stored copy belongs to nobody: it was made by whoever first pressed Edit.
 	if (row === null || row.default_of !== null) return { kind: "dashboard", id };
 	return { kind: "dashboard", id, owner: ownerOf(row) };

@@ -2,6 +2,7 @@ import type { DrillState, Picks, Tab } from "@derive-to/dashboards-core";
 import { useMemo, useRef, useState } from "react";
 import { SWRConfig } from "swr";
 import { ownCache, useDashboards } from "../context";
+import { BoardFactsContext, useBoardFacts } from "../kinds/context";
 import { useDashboardMotion } from "../motion";
 import { Tile } from "../Tile";
 import { TileRequestStatus } from "../TileRequestStatus";
@@ -81,6 +82,7 @@ function SingleTile(props: DashboardTileProps) {
 	const { dashboardId, widgetId } = props;
 	const picks = useMemo(() => props.picks ?? {}, [props.picks]);
 	const loaded = useDashboard(dashboardId, NO_EVENTS, false);
+	const facts = useBoardFacts(dashboardId, picks, loaded.doc);
 	const widget = loaded.doc?.widgets[widgetId];
 	const tab: Tab = {
 		id: loaded.doc?.tabs[0]?.id ?? "tile",
@@ -114,13 +116,15 @@ function SingleTile(props: DashboardTileProps) {
 			<div className="dd-dashboard-tile" data-dd-motion={mode}>
 				<NotUpdatedContext.Provider value={tiles.notUpdated}>
 					<NoneUpdatedContext.Provider value={tiles.noneUpdated}>
-						<Tile
-							widgetId={widgetId}
-							widget={widget}
-							result={tiles.results.get(widgetId)}
-							loading={tiles.pending.has(widgetId)}
-							asking={tiles.asked.has(widgetId)}
-						/>
+						<BoardFactsContext.Provider value={facts}>
+							<Tile
+								widgetId={widgetId}
+								widget={widget}
+								result={tiles.results.get(widgetId)}
+								loading={tiles.pending.has(widgetId)}
+								asking={tiles.asked.has(widgetId)}
+							/>
+						</BoardFactsContext.Provider>
 					</NoneUpdatedContext.Provider>
 				</NotUpdatedContext.Provider>
 				<TileRequestStatus

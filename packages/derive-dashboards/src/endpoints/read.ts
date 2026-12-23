@@ -7,6 +7,7 @@ import { allows } from "../grant";
 import { HttpError } from "../http";
 import { dashboardResource } from "../owner";
 import { userOf } from "../request";
+import { shownDoc } from "../shown-doc";
 import { viewDashboard } from "./access";
 
 /** A dashboard as its viewer sees it, or the caller's own unpublished one from their draft. */
@@ -80,8 +81,10 @@ export function readEndpoints(rt: Runtime) {
 				]);
 				const canEdit = edit && options.database !== undefined;
 				const waiting = canEdit && (await hasOpenDraft(rt, request, user, body.dashboardId));
+				const shown = await shownDoc(rt, { request, viewer: user.viewer }, loaded.document);
 				return {
 					...loaded,
+					...(shown === loaded.document ? {} : { shown }),
 					can: { edit: canEdit, manage },
 					...(waiting ? { hasDraft: true as const } : {}),
 				};

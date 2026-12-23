@@ -11,10 +11,16 @@ import { useArrange } from "./arrange";
 import { Cell } from "./Cell";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
+import { focusIn } from "./focus-tile";
+import type { EntryCalls } from "./kinds/entry";
+import { lazyPart } from "./lazy";
 import type { Ghost, Mark } from "./marks";
 import { Drop, Spaces } from "./Spaces";
 import { useSameWidgets, useStable } from "./stable";
+import type { Selection } from "./steps-context";
 import { useViewGrid } from "./view-grid";
+
+const RowGrips = lazyPart(async () => (await import("./RowGrips")).RowGrips);
 
 export type GridProps = {
 	doc: Doc;
@@ -28,6 +34,8 @@ export type GridProps = {
 	datesSaid: boolean;
 	edit: DraftEditor;
 	onEdit: (widgetId: string) => void;
+	/** The tile being edited in place, and what enters, leaves and changes one. */
+	entry: { active: string | undefined; calls: EntryCalls };
 	/** The widget just added or changed: brought into view and marked for a moment. */
 	fresh?: string | undefined;
 	/** What each changed tile shows it is, and the removed ones drawn where they were. */
@@ -35,6 +43,8 @@ export type GridProps = {
 	ghosts?: readonly Ghost[] | undefined;
 	/** The tile a review row points at: lit up, and scrolled to. */
 	highlight?: string | undefined;
+	/** The tiles picked to change together, and what picks one. */
+	selection: Selection;
 	/** False draws the tiles without editing handles, as an earlier version's preview does. */
 	arrangeable?: boolean;
 };
@@ -44,16 +54,11 @@ export function useControlLabels(controls: Doc["controls"]) {
 	return useMemo(() => new Map(controls.map((c) => [c.id, c.label])), [controls]);
 }
 
-/** Focuses the first of `selectors` that matches in a widget's cell, once it is drawn. */
-function focusIn(widget: string, ...selectors: readonly string[]) {
-	requestAnimationFrame(() => {
-		const cell = document.querySelector(`.dd-cell[data-widget="${CSS.escape(widget)}"]`);
-		const found = selectors
-			.map((s) => cell?.querySelector(s))
-			.find((e): e is HTMLElement => e instanceof HTMLElement);
-		found?.focus();
-	});
-}
+/** The widget whose tile a press was in. */
+const cellAt = (target: EventTarget) =>
+	target instanceof Element
+		? target.closest<HTMLElement>(".dd-cell")?.dataset["widget"]
+		: undefined;
 
 /** Stacked on a phone, a tile passes its neighbour in reading order (core's `stepCommands`), in one edit. */
 function useStep(edit: DraftEditor, current: Tab) {
@@ -133,7 +138,19 @@ export function Grid(props: GridProps) {
 	// edited, the saved one's, which a drag never reorders.
 	const cells = useReadingOrder(editing ? props.tab.layout : view.layout, view.layout);
 	return (
-		<div ref={arrange.gridRef} className="dd-grid">
+		// biome-ignore lint/a11y/noStaticElementInteractions: Shift and a press picks a tile, which its menu does by keyboard.
+		<div
+			ref={arrange.gridRef}
+			className="dd-grid"
+			onClickCapture={(event) => {
+				const picked = editing && event.shiftKey ? cellAt(event.target) : undefined;
+				if (picked === undefined) return;
+				event.stopPropagation();
+				event.preventDefault();
+				props.selection.toggle(picked);
+			}}
+		>
+			{editing ? <RowGrips tab={props.tab} edit={edit} /> : null}
 			{edit.draft === undefined ? null : (
 				<Spaces
 					tab={props.tab}
@@ -159,7 +176,10 @@ export function Grid(props: GridProps) {
 						fresh={props.fresh === item.widget}
 						lit={props.highlight === item.widget}
 						moving={arrange.moving === item.widget}
+						selected={props.selection.ids.includes(item.widget)}
 						editing={editing}
+						active={editing && props.entry.active === item.widget}
+						calls={props.entry.calls}
 						busy={editing && edit.busy}
 						handle={arrange.handle}
 						onEdit={onEdit}

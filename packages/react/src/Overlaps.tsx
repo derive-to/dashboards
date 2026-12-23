@@ -41,14 +41,24 @@ function Overlapped(props: {
 	);
 }
 
+/**
+ * The overlaps to decide here, by widget. A server that names each value both changed has them
+ * picked one by one (`ClashList`): what is left is a widget the person took away.
+ */
+function overlapsByWidget({ overlaps, clashes }: Preview): Map<string, Overlap[]> {
+	const byWidget = new Map<string, Overlap[]>();
+	const shown = overlaps.filter((o) => clashes === undefined || o.parts.includes("removed"));
+	for (const o of shown) byWidget.set(o.widget.id, [...(byWidget.get(o.widget.id) ?? []), o]);
+	return byWidget;
+}
+
 /** The person's changes to widgets someone also changed since, by widget, to keep or drop. */
 export function OverlapList({ review, busy }: { review: Review; busy: boolean }) {
 	const { messages, authorName } = useDashboards();
 	const { preview } = review;
-	const byWidget = new Map<string, Overlap[]>();
-	for (const o of preview?.overlaps ?? [])
-		byWidget.set(o.widget.id, [...(byWidget.get(o.widget.id) ?? []), o]);
-	if (preview === undefined || byWidget.size === 0) return null;
+	if (preview === undefined) return null;
+	const byWidget = overlapsByWidget(preview);
+	if (byWidget.size === 0) return null;
 	const author = preview.publishedBy?.author;
 	const who = author === undefined ? undefined : authorName?.(author);
 	return (

@@ -1,6 +1,10 @@
 import { canonical } from "../value/canonical";
+import { isControlCommand, reduceControl } from "./controls";
+import { reduceExt, withoutWidgets } from "./ext";
 import { compact, packInto, placeItem } from "./layout";
 import { type Outcome, ok, refuse } from "./outcome";
+import { editRecord } from "./record-edit";
+import { isScopeCommand, reduceScope } from "./scope";
 import { isTabCommand, reduceTab } from "./tabs";
 import type { CommandBody, Doc, Widget, WidgetId } from "./types";
 
@@ -13,8 +17,8 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
 function setMeta(doc: Doc, c: Extract<CommandBody, { type: "meta.set" }>): Outcome {
 	if (c.title === "") return refuse("TITLE_EMPTY", "A dashboard needs a title.");
 	const title = c.title ?? doc.meta.title;
-	const description = c.description ?? doc.meta.description;
-	return ok({ ...doc, meta: description === undefined ? { title } : { title, description } });
+	const description = c.description ?? doc.meta.description ?? "";
+	return ok({ ...doc, meta: description === "" ? { title } : { title, description } });
 }
 
 /** Adds a widget at a place on a tab; if that place is taken, it goes below what is there. */
@@ -30,7 +34,7 @@ function addWidget(doc: Doc, c: Extract<CommandBody, { type: "widget.add" }>): O
 	return ok({ ...doc, tabs, widgets: { ...doc.widgets, [c.id]: c.widget } });
 }
 
-/** Removing a widget also removes it from every tab, so no layout item is left dangling. */
+/** Removing a widget also removes it from every tab, and what an app keeps about it: nothing is left dangling. */
 function removeWidget(doc: Doc, id: WidgetId): Outcome {
 	if (!(id in doc.widgets)) return refuse("WIDGET_UNKNOWN", `There is no widget "${id}".`);
 	const tabs = doc.tabs.map((tab) => ({
@@ -39,7 +43,7 @@ function removeWidget(doc: Doc, id: WidgetId): Outcome {
 			? compact(tab.layout.filter((item) => item.widget !== id))
 			: tab.layout,
 	}));
-	return ok({ ...doc, tabs, widgets: without(doc.widgets, id) });
+	return ok(withoutWidgets({ ...doc, tabs, widgets: without(doc.widgets, id) }, [id]));
 }
 
 function setQuery(doc: Doc, c: Extract<CommandBody, { type: "widget.setQuery" }>): Outcome {
@@ -49,19 +53,33 @@ function setQuery(doc: Doc, c: Extract<CommandBody, { type: "widget.setQuery" }>
 	return ok({ ...doc, widgets: { ...doc.widgets, [c.id]: updated } });
 }
 
+function removeQuery(doc: Doc, c: Extract<CommandBody, { type: "widget.removeQuery" }>): Outcome {
+	const widget = doc.widgets[c.id];
+	if (widget === undefined) return refuse("WIDGET_UNKNOWN", `There is no widget "${c.id}".`);
+	const updated = { ...widget, queries: without(widget.queries, c.name) };
+	return ok({ ...doc, widgets: { ...doc.widgets, [c.id]: updated } });
+}
+
+/** A widget's display after an edit: replaced whole, or edited key by key; none once nothing is left. */
+function displayAfter(widget: Widget, c: Extract<CommandBody, { type: "widget.update" }>) {
+	const whole = c.display ?? widget.display;
+	if (c.options === undefined) return whole === undefined ? {} : { display: whole };
+	const display = editRecord(whole ?? {}, c.options);
+	return Object.keys(display).length === 0 ? {} : { display };
+}
+
 function updateWidget(doc: Doc, c: Extract<CommandBody, { type: "widget.update" }>): Outcome {
 	const widget = doc.widgets[c.id];
 	if (widget === undefined) return refuse("WIDGET_UNKNOWN", `There is no widget "${c.id}".`);
-	if (c.title === "") return refuse("TITLE_EMPTY", "A widget needs a title.");
-	const { description: _was, ...undescribed } = widget;
+	const { description: _was, display: _shown, ...undescribed } = widget;
 	// A description given replaces the widget's; an empty one removes it.
-	const described = c.description === undefined ? widget : undescribed;
+	const description = c.description ?? widget.description ?? "";
 	const updated: Widget = {
-		...described,
-		...(c.description === undefined || c.description === "" ? {} : { description: c.description }),
+		...undescribed,
+		...(description === "" ? {} : { description }),
 		...(c.title === undefined ? {} : { title: c.title }),
 		...(c.kind === undefined ? {} : { kind: c.kind }),
-		...(c.display === undefined ? {} : { display: c.display }),
+		...displayAfter(widget, c),
 	};
 	return ok({ ...doc, widgets: { ...doc.widgets, [c.id]: updated } });
 }
@@ -81,38 +99,6 @@ function moveWidget(doc: Doc, c: Extract<CommandBody, { type: "widget.move" }>):
 	return ok({ ...doc, tabs });
 }
 
-function addControl(doc: Doc, c: Extract<CommandBody, { type: "control.add" }>): Outcome {
-	if (doc.controls.some((control) => control.id === c.control.id)) {
-		return refuse("CONTROL_EXISTS", `There is already a control "${c.control.id}".`);
-	}
-	return ok({ ...doc, controls: [...doc.controls, c.control] });
-}
-
-function removeControl(doc: Doc, id: string): Outcome {
-	if (!doc.controls.some((control) => control.id === id)) {
-		return refuse("CONTROL_UNKNOWN", `There is no control "${id}".`);
-	}
-	return ok({ ...doc, controls: doc.controls.filter((control) => control.id !== id) });
-}
-
-/** A lock entry with an existing id replaces it in place; a new id is added at the end. */
-function setLock(doc: Doc, c: Extract<CommandBody, { type: "lock.set" }>): Outcome {
-	const lock = doc.scope.lock ?? [];
-	const exists = lock.some((entry) => entry.id === c.entry.id);
-	const next = exists
-		? lock.map((entry) => (entry.id === c.entry.id ? c.entry : entry))
-		: [...lock, c.entry];
-	return ok({ ...doc, scope: { ...doc.scope, lock: next } });
-}
-
-function removeLock(doc: Doc, id: string): Outcome {
-	const lock = doc.scope.lock ?? [];
-	if (!lock.some((entry) => entry.id === id)) {
-		return refuse("LOCK_UNKNOWN", `There is no lock entry "${id}".`);
-	}
-	return ok({ ...doc, scope: { ...doc.scope, lock: lock.filter((entry) => entry.id !== id) } });
-}
-
 /**
  * Applies one command to a document and returns the new document, or the reason it was
  * refused. Pure: the input document is never changed. `specs/Document.tla` checks the
@@ -121,18 +107,9 @@ function removeLock(doc: Doc, id: string): Outcome {
 export function reduce(doc: Doc, command: CommandBody): Outcome {
 	if (isWidgetCommand(command)) return reduceWidget(doc, command);
 	if (isTabCommand(command)) return reduceTab(doc, command);
-	switch (command.type) {
-		case "meta.set":
-			return setMeta(doc, command);
-		case "control.add":
-			return addControl(doc, command);
-		case "control.remove":
-			return removeControl(doc, command.id);
-		case "lock.set":
-			return setLock(doc, command);
-		case "lock.remove":
-			return removeLock(doc, command.id);
-	}
+	if (isControlCommand(command)) return reduceControl(doc, command);
+	if (isScopeCommand(command)) return reduceScope(doc, command);
+	return command.type === "meta.set" ? setMeta(doc, command) : reduceExt(doc, command);
 }
 
 type WidgetCommand = Extract<CommandBody, { type: `widget.${string}` }>;
@@ -146,6 +123,8 @@ function reduceWidget(doc: Doc, command: WidgetCommand): Outcome {
 			return removeWidget(doc, command.id);
 		case "widget.setQuery":
 			return setQuery(doc, command);
+		case "widget.removeQuery":
+			return removeQuery(doc, command);
 		case "widget.update":
 			return updateWidget(doc, command);
 		case "widget.move":

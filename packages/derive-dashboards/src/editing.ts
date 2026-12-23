@@ -33,7 +33,11 @@ export function storeFor(rt: Runtime, request: Request): DashboardStore {
 			"STORE_REQUIRED",
 			"Editing dashboards needs a store: pass `database` to deriveDashboards.",
 		);
-	return createStore(adapter, rt.drillModel);
+	return createStore(adapter, {
+		model: rt.drillModel,
+		kinds: rt.kinds,
+		mirror: rt.options.mirror,
+	});
 }
 
 /**
@@ -67,6 +71,23 @@ export function editorOf(user: User): { tenant: Record<string, string>; author: 
 	return { tenant: principalTenant(user), author };
 }
 
+/**
+ * Whose draft an edit is on. An agent has a draft of its own, or with `forPerson` works on the
+ * draft of the person it acts for, each edit marked as its own (`by`): they see it arrive, and it
+ * is theirs to undo or publish. What it may read and change is still what it may itself.
+ */
+export function draftEditorOf(user: User, a: { forPerson?: true | undefined }) {
+	const { tenant, author } = editorOf(user);
+	if (a.forPerson !== true) return { tenant, author };
+	if (author.kind !== "agent" || author.for === undefined)
+		throw new HttpError(
+			400,
+			"BODY_INVALID",
+			"forPerson: only an agent signed in for a person works on that person's draft.",
+		);
+	return { tenant, author: { id: author.for, kind: "user" as const }, by: author };
+}
+
 /** The stored row id behind the id a client uses: a built-in's copy is found by its key. */
 export async function rowId(rt: Runtime, request: Request, user: User, id: string) {
 	const stored = await storedId(rt, request, user, id);
@@ -84,7 +105,12 @@ export async function storedId(rt: Runtime, request: Request, user: User, id: st
 	const row =
 		adapter === undefined
 			? null
-			: await requestDashboardRow(request, adapter, principalTenant(user), ref);
+			: await requestDashboardRow(
+					request,
+					{ adapter, mirror: rt.options.mirror },
+					principalTenant(user),
+					ref,
+				);
 	expectServedAs(row, ref, id);
 	if ("id" in ref) return id;
 	return row === null ? null : String(row.id);

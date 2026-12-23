@@ -13,6 +13,9 @@
 (* (packages/react/src/draft.ts) and sends the draft generation it         *)
 (* edits. A tab may hold any generation and revision the draft has had.    *)
 (* A retry resends a batch exactly as it was first sent.                   *)
+(* A step is what Undo takes back: a batch starts one or, naming itself    *)
+(* as the last did, goes on with it (goesOn): typing is one step.          *)
+(* Undoing several steps at once is this Undo several times.               *)
 (* Narrowing: a dashboard that was published at least once, so discard    *)
 (* keeps the row and the draft can reopen (an unpublished one is deleted). *)
 (***************************************************************************)
@@ -24,7 +27,7 @@ VARIABLES
     gen,    \* the draft's generation: +1 each time it reopens after a discard
     rev,    \* its revision: +1 per applied batch and per undo
     open,
-    kept,   \* the stored commands, in order: [c, g, r, at], made against (g, r), applied at revision at
+    kept,   \* the stored commands, in order: [c, g, r, at, s], made against (g, r), applied at revision at, part of step s
     doc,    \* the widgets of the draft's document (each command adds the widget it names)
     sent,   \* every batch a tab has sent, [c, g, r]; a retry sends one of them again
     seen,   \* every (generation, revision) the draft has had: what a tab may still hold
@@ -48,8 +51,11 @@ Init ==
 
 Answer(c, ok, inDraft) == heard' = heard \cup {[c |-> c, ok |-> ok, inDraft |-> inDraft]}
 
+\* The step a batch is part of: the last one it goes on with, or one of its own.
+StepOf(goesOn) == IF goesOn /\ kept /= <<>> THEN kept[Len(kept)].s ELSE rev + 1
+
 \* applyDraft: openDraft (open, generation), the batch's ids looked up, then the revision CAS.
-Apply(c, g, r) ==
+Send(c, g, r, goesOn) ==
     LET s == [c |-> c, g |-> g, r |-> r]
         known == InDraft(c)
     IN
@@ -67,18 +73,18 @@ Apply(c, g, r) ==
             /\ UNCHANGED <<gen, rev, open, kept, doc, seen>>
        ELSE
             /\ rev' = rev + 1
-            /\ kept' = Append(kept, [c |-> c, g |-> g, r |-> r, at |-> rev + 1])
+            /\ kept' = Append(kept, [c |-> c, g |-> g, r |-> r, at |-> rev + 1, s |-> StepOf(goesOn)])
             /\ doc' = doc \cup {c}
             /\ seen' = seen \cup {[g |-> gen, r |-> rev + 1]}
             /\ Answer(c, TRUE, TRUE)
             /\ UNCHANGED <<gen, open>>
 
-\* undo: openDraft, the revision CAS, then the last applied batch's commands rebuilt away and deleted.
-Last == IF kept = <<>> THEN 0 ELSE kept[Len(kept)].at
+\* undo: openDraft, the revision CAS, then the last step's commands rebuilt away and deleted.
+Last == IF kept = <<>> THEN 0 ELSE kept[Len(kept)].s
 Undo(g, r) ==
     /\ [g |-> g, r |-> r] \in seen
     /\ IF open /\ g = gen /\ rev = r /\ kept /= <<>> THEN
-            LET remaining == SelectSeq(kept, LAMBDA k : k.at /= Last)
+            LET remaining == SelectSeq(kept, LAMBDA k : k.s /= Last)
             IN
             /\ doc' = Ids(remaining)
             /\ kept' = remaining
@@ -110,7 +116,7 @@ Start ==
 \* A tab's batch names a (generation, revision) the draft has had; the constant ranges are what
 \* `everystate conform` needs to name an action, the `seen` checks keep each step honest.
 Next ==
-    \/ \E c \in Cmds, g \in 1..MaxGen, r \in 0..MaxRev : Apply(c, g, r)
+    \/ \E c \in Cmds, g \in 1..MaxGen, r \in 0..MaxRev, goesOn \in BOOLEAN : Send(c, g, r, goesOn)
     \/ \E g \in 1..MaxGen, r \in 0..MaxRev : Undo(g, r)
     \/ \E g \in 1..MaxGen, r \in 0..MaxRev : Discard(g, r)
     \/ Start
@@ -135,6 +141,11 @@ NoEditFromAnEarlierDraft == \A i \in 1..Len(kept) : kept[i].g = gen
 
 \* Each batch was made against the revision it was applied on: no tab's edit lands over one it did not see.
 BuiltOnWhatItSaw == \A i \in 1..Len(kept) : kept[i].r + 1 = kept[i].at
+
+\* Steps stand in the order they were made, each whole: what Undo takes back is the newest one's edits only.
+StepsInOrder == \A i \in 1..Len(kept) - 1 :
+    \/ kept[i].s = kept[i + 1].s
+    \/ kept[i].at < kept[i + 1].s
 
 \* An answer is true when it is given: "applied" means the edit is in the draft, "refused" that it is not.
 AnswerIsTrue == \A h \in heard : h.ok = h.inDraft

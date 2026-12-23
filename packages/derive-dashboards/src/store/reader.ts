@@ -116,6 +116,10 @@ class StoreReader implements DashboardReader {
 	}
 }
 
+/** The document of one published version, which never changes. */
+export const documentIn = async (db: DashAdapter, id: string, version: number) =>
+	documentOf(await versionSpec(db, id, version), `version ${String(version)} of "${id}"`);
+
 /** A stored dashboard row as viewers see it, its current version read: none until its first publish. */
 export async function storedHead(
 	adapter: DashAdapter,

@@ -120,13 +120,16 @@ export function useDashboard(
 	const shown = refusedNow(loaded, current) ? { ...loaded, data: undefined } : loaded;
 	return {
 		...readState(shown, current),
-		doc: edit.draft?.doc ?? shown.data?.document,
+		doc: edit.draft?.doc ?? readDoc(shown.data),
 		...rights(current ? loaded.data : undefined, editable),
 		version: loaded.data?.version ?? 0,
 		edit,
 		refresh,
 	};
 }
+
+/** The document read, as its reader sees it. */
+const readDoc = (data: DashboardResponse | undefined) => data?.shown ?? data?.document;
 
 /** How the read of a dashboard stands: failed, out of reach, signed out, missing, or switching. */
 function readState(

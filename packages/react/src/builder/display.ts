@@ -7,6 +7,7 @@ import {
 	type EntryId,
 	entriesNamed,
 	entryNamed,
+	isRecord,
 	namesValues,
 	type OptionType,
 	refusedDisplayOptions,
@@ -325,6 +326,25 @@ function fittedComparisons(value: unknown, fit: Fit): [string, unknown][] {
 	return Object.keys(kept).length === 0 ? [] : [["comparisons", kept]];
 }
 
+/**
+ * What is set of a table's columns after a change: only of the entries the query still has, so
+ * one added later under a name used before starts as it is, not out of sight.
+ */
+function fittedColumns(name: string, value: unknown, fit: Fit): [string, unknown][] {
+	const query = fit.after;
+	const has = (id: string) => id === TIME || (query !== undefined && entryNamed(query, id) === id);
+	if (Array.isArray(value)) {
+		const kept = value.filter((id) => typeof id === "string" && has(id));
+		return kept.length === 0 ? [] : [[name, kept]];
+	}
+	if (!isRecord(value)) return [[name, value]];
+	const kept = Object.entries(value).filter(([id]) => has(id));
+	return kept.length === 0 ? [] : [[name, Object.fromEntries(kept)]];
+}
+
+/** The column of a query's time buckets, which is no entry of it. */
+const TIME = "t";
+
 /** Whether a kind is one the library draws, whose options core knows whole. */
 const isLibraryKind = (kind: string) => Object.hasOwn(DISPLAY_OPTIONS, kind);
 
@@ -341,6 +361,13 @@ const knownAnywhere = (name: string) =>
 const untaken = (kind: string, name: string) =>
 	isLibraryKind(kind) && knownAnywhere(name) && !Object.hasOwn(displayOptionsOf(kind), name);
 
+/** The options whose own shape says what is left of them. */
+const FITTED: Readonly<Record<string, (value: unknown, fit: Fit) => [string, unknown][]>> = {
+	comparisons: fittedComparisons,
+	columnSettings: (value, fit) => fittedColumns("columnSettings", value, fit),
+	columnOrder: (value, fit) => fittedColumns("columnOrder", value, fit),
+};
+
 /**
  * One option after a change, or none to drop it. Only an option the builder edits is touched:
  * dropped when the kind does not take it, and narrowed to the entries still there when it names
@@ -348,8 +375,9 @@ const untaken = (kind: string, name: string) =>
  */
 function fitted(name: string, value: unknown, fit: Fit): [string, unknown][] {
 	if (untaken(fit.kind, name)) return [];
-	if (name === "comparisons") return fittedComparisons(value, fit);
-	const rule = editedRules(fit.kind).find(([own]) => own === name)?.[1];
+	const own = FITTED[name];
+	if (own !== undefined) return own(value, fit);
+	const rule = editedRules(fit.kind).find(([option]) => option === name)?.[1];
 	if (rule === undefined) return ruleAnywhere(name) === undefined ? [[name, value]] : [];
 	if (!("names" in rule)) return [[name, value]];
 	const kept = keptNames(value, rule.names, fit);

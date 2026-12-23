@@ -1,12 +1,14 @@
-import type { ViewState } from "@derive-to/dashboards-core";
-import { useMemo, useRef, useState } from "react";
+import type { Doc, ViewState } from "@derive-to/dashboards-core";
+import { type ComponentType, type ReactNode, useMemo, useRef } from "react";
 import { Canvas } from "./Canvas";
 import { SavedHeightsContext } from "./Cell";
 import { useDashboards } from "./context";
 import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/board";
-import { BuildPage } from "./Editing";
+import { type BuilderOptions, EditPage } from "./Editing";
+import type { EditorActions } from "./editor";
 import { ExploreProvider, type OnExplore, useExploreAction } from "./explore-action";
 import type { FilterBarOptions } from "./FilterBar";
+import { BoardFactsContext, useBoardFacts } from "./kinds/context";
 import { LoadFailed } from "./LoadFailed";
 import { DashboardNotes, useNotesStart } from "./notes";
 import { Bars, Side } from "./Parts";
@@ -16,6 +18,7 @@ import { TileRequestStatus } from "./TileRequestStatus";
 import { DashboardLoading, Refused } from "./TileState";
 import { useBoard } from "./useBoard";
 import type { DashboardEvents } from "./useDashboard";
+import { useEditing } from "./useEditing";
 import { NoneUpdatedContext, NotUpdatedContext } from "./useTiles";
 
 /**
@@ -74,10 +77,16 @@ export type DashboardProps = {
 	 */
 	filterBar?: FilterBarOptions;
 	/**
-	 * False leaves out the dashboard's header (its title, actions and filter bar) and the dates
-	 * under the tabs: for a host page that draws its own around the board.
+	 * The dashboard's header. A component is drawn in the built-in one's place, and in the edit
+	 * bar's: it is handed the document, what edits it and the filter bar, and reads what editing
+	 * is at with `useDashboardEditor`. False leaves out the header and the dates under the tabs,
+	 * for a host page that draws its own around the board.
 	 */
-	header?: boolean;
+	header?: boolean | ComponentType<DashboardHeaderProps>;
+	/** What Add widget opens, in place of the list of components: a library of the host's own. */
+	addWidget?: ComponentType<AddWidgetProps>;
+	/** What the host adds to the builder a chart is made in: its saved measures, its own pickers. */
+	builder?: BuilderOptions;
 	/**
 	 * Opens the viewer's draft as the dashboard loads, where they may edit it: for a page that
 	 * opens a dashboard to edit, as Explore's Add to dashboard and Save to tile do.
@@ -94,6 +103,23 @@ export type DashboardProps = {
 	onExplore?: OnExplore;
 } & DashboardEvents &
 	DashboardDrillProps;
+
+/** What a host's own header is given. Its actions are the same ones for the dashboard's life. */
+export type DashboardHeaderProps = {
+	dashboardId: string;
+	/** What is on the page: the draft while editing. */
+	doc: Doc;
+	editor: EditorActions;
+	/** The filter bar, to put where the header wants it. */
+	filters: ReactNode;
+};
+
+/** What a host's own Add widget panel is given. */
+export type AddWidgetProps = {
+	/** Adds a component by its kind's name, or with none opens the builder on a new chart; `w` in columns of 12. */
+	onAdd: (kind?: string, w?: number) => void;
+	onClose: () => void;
+};
 
 /** Focuses what opened the builder once the dashboard is back: the tile's Edit, or Add widget. */
 function focusOpener(widgetId: string | undefined) {
@@ -129,14 +155,26 @@ export function Dashboard(props: DashboardProps) {
 	);
 }
 
-function Board(props: DashboardProps) {
+/** Whether a dashboard is not to be drawn whatever was read of it: refused, gone, or unread. */
+const closedOff = ({ tiles, missing, error }: ReturnType<typeof useBoard>) =>
+	tiles.denial !== undefined || missing || error;
+
+/** What stands in a dashboard's place while there is none to draw. */
+function NotShown({ board }: { board: ReturnType<typeof useBoard> }) {
 	const { messages } = useDashboards();
+	if (board.tiles.denial !== undefined) return <Refused message={board.tiles.denial} />;
+	if (board.missing) return <div className="dd-tile-state">{messages.dashboardMissing}</div>;
+	if (board.error) return <LoadFailed onRetry={board.refresh} failure={board.failure} />;
+	return <DashboardLoading />;
+}
+
+function Board(props: DashboardProps) {
 	const root = useRef<HTMLDivElement>(null);
 	const board = useBoard(props, root);
 	useNotesStart(board.doc !== undefined);
-	const [building, setBuilding] = useState<{ widgetId?: string }>();
-	const [fresh, setFresh] = useState<string | undefined>(props.inView);
-	const { error, edit, shown, view } = board;
+	const editor = useEditing(board, props);
+	const { building, fresh, setFresh } = editor;
+	const { edit, shown, view } = board;
 	const explore = useExploreAction(props.id, props.onExplore, { doc: shown?.doc, view });
 	const editing = edit.draft !== undefined;
 	const scope = useMemo(
@@ -147,20 +185,19 @@ function Board(props: DashboardProps) {
 		}),
 		[props.id, view.picks, editing],
 	);
-	if (board.tiles.denial !== undefined) return <Refused message={board.tiles.denial} />;
-	if (board.missing) return <div className="dd-tile-state">{messages.dashboardMissing}</div>;
-	if (error) return <LoadFailed onRetry={board.refresh} failure={board.failure} />;
-	if (shown?.tab === undefined) return <DashboardLoading />;
+	const facts = useBoardFacts(props.id, view.picks, shown?.doc);
+	if (shown?.tab === undefined || closedOff(board)) return <NotShown board={board} />;
 	const tab = shown.tab;
 	if (building !== undefined && edit.draft !== undefined)
 		return (
-			<BuildPage
+			<EditPage
 				doc={edit.draft.doc}
 				tab={tab}
 				edit={edit}
+				builder={props.builder}
 				{...building}
 				onDone={(saved) => {
-					setBuilding(undefined);
+					editor.setBuilding(undefined);
 					setFresh(saved);
 					// Cancelled: back to the button that opened it. Saved, the tile takes focus itself.
 					if (saved === undefined) focusOpener(building.widgetId);
@@ -170,36 +207,38 @@ function Board(props: DashboardProps) {
 	return (
 		<BoardShellContext.Provider value={board.shell}>
 			<ScopeContext.Provider value={scope}>
-				<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
-					{/* Outside the busy board: a screen reader hears it while the board is busy. */}
-					<ShellStatus shell={board.shell} />
-					<div className="dd-board" ref={root} aria-busy={board.shell}>
-						<Bars board={board} props={props} />
-						<NotUpdatedContext.Provider value={board.tiles.notUpdated}>
-							<NoneUpdatedContext.Provider value={board.tiles.noneUpdated}>
-								<SavedHeightsContext.Provider value={props.tileHeight === "saved"}>
-									<ExploreProvider value={explore}>
-										<Canvas
-											board={board}
-											shown={{ ...shown, tab }}
-											fresh={fresh}
-											onCreated={setFresh}
-											onBuild={setBuilding}
-											dashboard={props}
-										/>
-									</ExploreProvider>
-								</SavedHeightsContext.Provider>
-							</NoneUpdatedContext.Provider>
-						</NotUpdatedContext.Provider>
-						<TileRequestStatus
-							stale={board.tiles.notUpdated}
-							updating={board.tiles.updating}
-							unreachable={board.unreachable}
-							signedOut={board.signedOut}
-						/>
-					</div>
-					<Side board={board} props={props} />
-				</DrillScope>
+				<BoardFactsContext.Provider value={facts}>
+					<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
+						{/* Outside the busy board: a screen reader hears it while the board is busy. */}
+						<ShellStatus shell={board.shell} />
+						<div className="dd-board" ref={root} aria-busy={board.shell}>
+							<Bars board={board} props={props} />
+							<NotUpdatedContext.Provider value={board.tiles.notUpdated}>
+								<NoneUpdatedContext.Provider value={board.tiles.noneUpdated}>
+									<SavedHeightsContext.Provider value={props.tileHeight === "saved"}>
+										<ExploreProvider value={explore}>
+											<Canvas
+												board={board}
+												shown={{ ...shown, tab }}
+												fresh={fresh}
+												onCreated={setFresh}
+												editing={editor}
+												dashboard={props}
+											/>
+										</ExploreProvider>
+									</SavedHeightsContext.Provider>
+								</NoneUpdatedContext.Provider>
+							</NotUpdatedContext.Provider>
+							<TileRequestStatus
+								stale={board.tiles.notUpdated}
+								updating={board.tiles.updating}
+								unreachable={board.unreachable}
+								signedOut={board.signedOut}
+							/>
+						</div>
+						<Side board={board} props={props} onAdd={editor.added} />
+					</DrillScope>
+				</BoardFactsContext.Provider>
 			</ScopeContext.Provider>
 		</BoardShellContext.Provider>
 	);

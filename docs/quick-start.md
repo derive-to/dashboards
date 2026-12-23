@@ -128,9 +128,10 @@ export const overview = defineDashboard(model, {
 lacks, a lock or filter member it lacks, a query time that is not a time dimension, a layout
 entry for a widget the document does not have, or a widget kind no renderer draws, does not
 compile. (`CodeDashboard<typeof model>["document"]`
-is the same type, for a document you annotate instead.) A widget kind of your own renderer goes
-in `widgetKinds`, on `deriveDashboards` and as `defineDashboard`'s third argument
-(`defineDashboard(model, document, { widgetKinds: ["gauge"] })`); any other kind stops the
+is the same type, for a document you annotate instead.) A [widget of your own](react.md#a-widget-of-your-own)
+goes in `kinds`, on `deriveDashboards` and as `defineDashboard`'s third argument
+(`defineDashboard(model, document, { kinds: [gauge] })`), or by name in `widgetKinds` where it has
+only a renderer; any other kind stops the
 server at start, naming the kinds there are, rather than drawing as a table. Name your own kind
 something the library does not draw (`LIBRARY_WIDGET_KINDS` lists its kinds): one of the same
 name is read as the library's.

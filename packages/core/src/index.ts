@@ -64,6 +64,7 @@ export {
 	numberWriters,
 	signOf,
 } from "./format/index";
+export * from "./kinds/index";
 export { checkCatalog } from "./model/catalog/check";
 export { describeQueries } from "./model/catalog/queries";
 export { missingTenantKey, policyBinding, tenantValues } from "./model/defaults";
@@ -229,6 +230,7 @@ export type {
 	TypedFilter,
 	TypedQuery,
 	WireQuery,
+	WrittenAs,
 } from "./query/types";
 export { COMPARE_BACK_MOST } from "./query/types";
 export { writtenQuery } from "./query/written";
@@ -246,6 +248,7 @@ export {
 } from "./types/dashboard";
 export type * from "./types/drill-api";
 export type * from "./types/infer";
+export type { Mirror, MirrorChange, MirroredVersion, MirrorRef } from "./types/mirror";
 export type {
 	Connection,
 	DashInput,
@@ -320,6 +323,8 @@ export type {
 	DashboardSummary,
 	Draft,
 	DraftTarget,
+	EditStep,
+	EditSteps,
 	OverlapPart,
 	Preview,
 	Published,

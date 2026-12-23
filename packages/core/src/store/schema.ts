@@ -79,6 +79,8 @@ export const TABLES = {
 			based_on: { type: "integer", nullable: true },
 			restored_from: { type: "integer", nullable: true },
 			message: optionalText,
+			/** The steps it was made in on the version before, so its author can take one back after. */
+			edits: { type: "json", nullable: true },
 			created_at: at,
 		},
 		primaryKey: ["id"],
@@ -86,6 +88,21 @@ export const TABLES = {
 			{ name: "dd_dashboard_version_n", fields: ["dashboard_id", "n"] },
 			{ name: "dd_dashboard_version_request", fields: ["dashboard_id", "request_id"] },
 		],
+	},
+	/** Each whole save that changed nothing: it made no version, and a retry of it answers the same. */
+	dd_dashboard_unchanged: {
+		fields: {
+			dashboard_id: text,
+			author_kind: text,
+			author_id: text,
+			request_id: text,
+			/** The version it found as it was given. */
+			version: integer,
+			/** A hash of the document given, so the same id sent for another is refused. */
+			digest: text,
+			created_at: at,
+		},
+		primaryKey: ["dashboard_id", "author_kind", "author_id", "request_id"],
 	},
 	/**
 	 * One draft per dashboard and author, reused across publishes: `state` is open while it
@@ -148,8 +165,11 @@ export const TABLES = {
 			command_id: text,
 			digest: text,
 			body: json,
+			/** The step the command is part of: the revision its first command was applied at. */
 			revision: integer,
 			seq: integer,
+			/** Who made it, when not the draft's author: an agent on the draft of its person. */
+			by_id: optionalText,
 			created_at: at,
 		},
 		primaryKey: ["draft_id", "command_id"],

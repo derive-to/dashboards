@@ -70,11 +70,13 @@ export function jsonSchema(schema: z.ZodType): JsonSchema {
 const COMMAND_HELP: Record<string, string> = {
 	"meta.set": "Rename the dashboard or change its description.",
 	"widget.add":
-		'Add a widget to a tab at a place (x, y, w, h on a 12-column grid). It needs a query named "main". A query may leave out its kind and every id (an entry is then m1, d1, c1 by position), and give filters as a list of conditions.',
+		'Add a widget to a tab at a place (x, y, w, h on a 12-column grid). Every built-in kind needs a query named "main". A query may leave out its kind and every id (an entry is then m1, d1, c1 by position), and give filters as a list of conditions.',
 	"widget.remove": "Remove a widget from the dashboard.",
 	"widget.setQuery":
 		"Replace one of a widget's named queries. The query may leave out its kind and ids, as in widget.add.",
-	"widget.update": "Change a widget's title, description, chart kind or display options.",
+	"widget.update":
+		"Change a widget's title, description, chart kind or display options: options sets and removes single ones and leaves the rest, display replaces them all.",
+	"widget.removeQuery": "Take an optional named query off a widget.",
 	"widget.move":
 		"Move or resize a widget, on its tab or onto another; what it lands on moves down.",
 	"tab.add": "Add an empty tab, at a position (the end by default).",
@@ -82,7 +84,15 @@ const COMMAND_HELP: Record<string, string> = {
 	"tab.move": "Move a tab to a position, counting from 0.",
 	"tab.remove": "Remove a tab and the widgets on it. The last tab cannot be removed.",
 	"control.add": "Add a filter control viewers set, on a field of the model.",
+	"tab.arrange":
+		"Set where a tab's widgets sit, all at once; a widget not named keeps its place where it can.",
+	"control.update": "Change a filter control, found by its id.",
+	"control.move": "Move a filter control to a position, counting from 0.",
 	"control.remove": "Remove a filter control.",
+	"scope.set":
+		"Set the dashboard's own filter for each source named, its dates or its time zone; null takes one out.",
+	"ext.set": "Edit an app's own data on the dashboard, key by key.",
+	"ext.remove": "Remove an app's own data from the dashboard.",
 	"lock.set": "Add or replace a lock entry: a filter every viewer gets. Needs manage.",
 	"lock.remove": "Remove a lock entry. Needs manage.",
 };

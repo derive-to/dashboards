@@ -1162,6 +1162,19 @@ function MyEditor({ id }: { id: string }) {
 | `start()`, `apply(commands)`, `discard()` | Open the draft, apply edits (all or nothing), drop it. |
 | `undo()`, `redo()`, `canUndo`, `canRedo`, `lastStep` | Step back and forward through every edit; `lastStep` is what the last Undo or Redo did (`{ commands, redone }`), for saying so. |
 | `status`, `busy`, `error` | Saving, saved, or what went wrong in words. |
+| `type(commands, step)`, `flush()`, `unsent` | An edit being typed: drawn at once, sent after a pause, one step of Undo for each `step`. |
+| `asking`, `retryApply()`, `giveUp()` | Why an edit waits for an answer: `"both"` changed the same thing, or the draft was `"closed"` elsewhere. Keep this one, or the other. |
+
+An edit is kept until the server has it: through a lost connection, and with the provider's
+`viewerKey` through a reload. Where the draft moved on in another window, the edit is made again on
+the draft as it is now, and a person is asked only when both changed the same thing.
+
+`useDashboardEditor(dashboardId)` gives the same actions to anything under the provider: a header,
+a menu, an agent's panel. With a second argument it reads one part of the state, and draws again
+only when that changes: `useDashboardEditor(id, (editor) => editor.saving)`. A host's own header
+goes in `<Dashboard header={Header}>`, given `{ dashboardId, doc, editor, filters }`, and its own
+library of widgets in `addWidget`, given `{ onAdd, onClose }`. `builder` passes the builder's
+options.
 
 | `useReview(id, edit)` | |
 | --- | --- |
@@ -1170,6 +1183,7 @@ function MyEditor({ id }: { id: string }) {
 | `publish()` | Publish exactly what the preview showed. If someone published in between, the preview refreshes in place and `moved` says so. |
 
 The pieces `<Dashboard>` uses are exported too: `EditBar`, `ReviewPanel`, `HistoryPanel`,
+`StepsPanel`,
 `VersionBar`, `Panel`, `ChangeList`, `FilterBar`, `Tile`, `WidgetBuilder`, `DrillPanel`. The
 editing parts (`EditBar`, `ReviewPanel`, `HistoryPanel`, `VersionBar`, `WidgetBuilder`) and
 `DrillPanel` load their code on first mount, so a viewer who only reads never downloads them:
@@ -1573,6 +1587,8 @@ A table widget accepts the following `display` options.
 | `bars: ["revenue"]` | Draws a bar in each cell of those query entries, as long as the value is beside the column's largest. A percent no row takes past the whole is measured against the whole. Other's bar is grey, a value below zero is in the warning colour, and the total has none. A column with an amount too large for any float (past about 1.8 × 10^308) draws none. A column whose values fall on both sides of zero draws from a centre line, below. |
 | `heat: ["rate"]` | Shades each cell of those entries by where its value stands between the column's least and most, darker for more; in two hues when the values fall on both sides of zero, below. |
 | `compact: true` | Draws the rows closer together. |
+| `columnSettings: { revenue: { label: "Income", width: 160, places: 0, hidden: false } }` | How each column is shown, by its query entry: its name, its width in pixels, how its numbers are written and whether it is out of sight. Edited from its heading. |
+| `columnOrder: ["orders", "revenue"]` | The columns in order. One not named comes after those that are. |
 | `comparisons: { Discount: ["shown.coupon", "shown.plan"] }` | Opens the selected row grouped by coupon. The optional second field expands each coupon by plan. |
 
 ```ts
@@ -2947,52 +2963,204 @@ schema's input types `client.withContext`, `dashboards.api.*({ context })` and
   `dashboards.handler(request, { viewer })` for a route that signed the viewer in already. An
   agent's tools take it per call: `addDashboardTools(server, dashboards, { viewer, context })`.
 
-## Several saved answers in one React widget
+## A widget of your own
 
-Use `withQueries` when one drawing needs more than one saved answer. For example,
-the [Cutback sample](../examples/cutback/README.md) asks how many people played Daily,
-how many played Free Play and how many tried both. Grouping by mode answers the first
-two questions. A second count across both modes lets the component work out the overlap.
+A widget the library does not draw is a **kind** of your own, in two halves. `defineKind` says
+what it is: its options, the queries it asks and what a new one starts as. It has no React in it,
+and the server checks every write with it. `kindView` says how it is drawn. The library's own
+kinds are made the same way (`kitKinds`).
 
-Give the widget two stored queries under `queries.main` and `queries.audience`.
-Include its kind in `widgetKinds` when defining the dashboard and configuring the server.
-Register a renderer on the provider as usual. Here `Comparison` is your component.
+```ts
+// kinds.ts: the server and the page both import this.
+import { defineKind } from "derive-dashboards/kinds";
+import { z } from "zod";
 
-```tsx
-import { withQueries } from "derive-dashboards/react";
-
-const renderers = {
-  "mode-comparison": withQueries(["audience"], ({ answer, answers, widget }) => (
-    <Comparison byMode={answer} overall={answers.audience} widget={widget} />
-  )),
-};
+export const wardMap = defineKind("ward-map", {
+	label: "Ward map",
+	options: z.object({ short: z.number().int().min(0).default(2) }),
+	queries: { beds: "required" },
+	start: () => ({
+		title: "Free beds",
+		options: {},
+		size: { w: 6, h: 4 },
+		queries: {
+			beds: {
+				kind: "aggregate",
+				source: "bed",
+				measures: [{ id: "free", measure: "bed.free" }],
+				dimensions: [{ id: "ward", member: "bed.ward" }],
+			},
+		},
+	}),
+});
 ```
 
-The helper adds one prop. TypeScript infers the keys of `answers` from your list.
-`answer` remains the main result. Both are full tile answers with columns, exact values,
-status and receipts. The host decides what to draw and checks that each result has the
-expected shape. See [the complete renderer](../examples/cutback/comparison.tsx).
+```tsx
+// views.tsx: the page alone.
+import { kindView, type TileProps } from "derive-dashboards/react";
 
-- **Scope.** Both `Dashboard` and `DashboardTile` ask for the group together, under the
-  same viewer, document, picks and refresh. Each query still has its own access rules,
-  filters and date range. Check coverage and ranges before combining numbers. One HTTP
-  request does not guarantee a database snapshot across connections.
-- **Loading and failures.** The renderer receives a complete group. A previous group
-  can remain visible during refresh when the same query names are required. If a host
-  switches to a renderer that requests different names, the tile waits for those answers.
-  A refusal or unreadable answer blocks the widget.
-  An empty main answer shows the normal empty state. A readable companion with zero
-  rows reaches the renderer. Check for truncated rows before calculating totals.
-- **Cost.** List only required extra names, once each. Main is automatic. A group fits
-  in one request, currently up to 49 additional names. Other stored queries stay idle.
-  Grouped widgets use the server because local slices and preloaded tiles carry only
-  main. Other widgets keep their existing behavior.
-- **Editing and export.** Define the extra queries in code. The query editor edits
-  main and identifies its preview as partial. Open the saved or draft dashboard to see
-  all answers together. CSV, drill actions and the frame's date label describe main.
-  Don't attach a main-row drill to a number calculated across several answers.
-- **Optional detail.** Mount a separate `DashboardTile` on expansion when a detail
-  view can load, retry and fail independently. See [the example page](../examples/cutback/screen.tsx).
+function WardMap({ data, options }: TileProps<typeof wardMap>) {
+	return (
+		<ul>
+			{data.beds.rows.map((row) => {
+				const free = row.value("free");
+				return (
+					<li key={row.id} data-short={typeof free === "number" && free <= options.short}>
+						{row.text("ward")} <b {...row.mark("free")}>{row.text("free")}</b>
+					</li>
+				);
+			})}
+		</ul>
+	);
+}
+
+const views = [kindView(wardMap, { Tile: WardMap })];
+
+deriveDashboards({ /* model, viewer, access, connections */ kinds: [wardMap] });
+<DashboardsProvider client={client} kinds={views}>{children}</DashboardsProvider>;
+```
+
+That is all of it: the widget is offered under Add widget, drills, undoes, publishes and shows in
+history as any other does. A dashboard in code names kinds in `defineDashboard`'s third argument
+(`{ kinds: [wardMap] }`). [Four small apps](../examples/widgets/README.md) each make one: a ward
+map, a sales goal of two queries, a newsroom's text and its own rows, and a billing table.
+
+| `defineKind(name, …)` | |
+| --- | --- |
+| `label` | What a person calls it. |
+| `title` | `"optional"` where one may have no title. Its frame then keeps only its actions. |
+| `options` | Its options, as any Standard Schema of an object (zod, valibot, arktype); a list goes under a key of it. It answers at once. `keepDateRange`, `keepFilters` and `empty` are every widget's, and never in it. |
+| `queries` | The queries it asks, by name: `"required"`, or `"optional"` where it can be drawn without. `{}` asks for nothing. |
+| `start({ scope, tab, context })` | What a new one is: `{ title?, options, size, queries? }`. |
+| `add` | `opens`: the query `"builder"` (as it is for a kind that asks for one query), the kind's own `Editor` as a `"page"`, or `"nothing"`. `group` heads it in the panel; `offered: false` leaves it out. |
+| `smallest` | The smallest it reads at, in grid units. |
+| `upgrade(saved)` | Options saved in an older shape, as the schema now takes them. It is called on every read with what is stored, so it returns the current shape as it is. Nothing stored is rewritten. |
+
+| `kindView(kind, …)` | |
+| --- | --- |
+| `Tile` | Draws one. |
+| `Editor` | A page of its own to edit one in, given `options`, `issues`, `update`, `queries`, `setQuery` and `removeQuery`. The page around it has the title, Save and Cancel, and says what does not fit: until it does, `options` has what was typed over the last that did. |
+| `useData` | For a kind that asks for no query: a hook that gives [rows of its own](#rows-of-its-own). |
+| `icon` | Beside its label under Add widget. |
+
+### What a tile is given
+
+`data` has each query by its name. A required one is ready whenever the tile is drawn: the
+library says loading and failed itself. An optional one is `{ state: "none" }`, `"loading"`,
+`"failed"` or ready. Where none of them could be read the library says that too.
+
+| Of a ready answer | |
+| --- | --- |
+| `rows` | Each with `value(column)` (a number, a text, a yes or no, or null), `text(column, { places? })` as the library writes it, and `mark(column?)`, which an element spreads to open what is behind it. Columns are named by the ids the widget's query gives its entries. Only the first query the kind names that was read opens records: required ones come first. On any other `mark` is undefined. |
+| `columns`, `total`, `count`, `more`, `sort`, `sorted` | What there is, the row that adds the others up, and how to ask for more rows or another order. `sort` is there for [rows of its own](#rows-of-its-own); a query's are ordered by its `order`, and [`useTable`](#a-table-of-your-own) puts the rows that came in another. |
+| `updating` | The rows are to the question before: the next are on their way. |
+| `answer`, `query` | The whole answer with its receipt, as the library's own renderers read it, and the question as the widget stores it. |
+
+No rows is an answer too, drawn by the tile. Two queries of one widget are asked together, under
+the same viewer, filters and dates, but one may take a filter the other's source has no field for:
+before you divide one by the other, compare `answer.receipt` and `query`
+([Cutback](../examples/cutback/comparison.tsx) does).
+
+Beside `data` and `options`: `widgetId`, `dashboardId`, `title`, `context` (the provider's),
+`locale`, `timeZone`, `messages`, `drill`, `link`, `slots`, `notes` and `fit`.
+
+### Editing one where it is
+
+A kind with no page or builder is edited in its tile. A press on it, Enter or its Edit button
+enters it; Escape or a press elsewhere leaves. `editing` is there only while the dashboard is
+edited:
+
+```tsx
+function Words({ options, editing }: TileProps<typeof words>) {
+	if (editing?.active !== true) return <p>{options.text}</p>;
+	return (
+		<textarea
+			value={options.text}
+			onChange={(e) => editing.update({ text: e.target.value }, { step: "text" })}
+		/>
+	);
+}
+```
+
+`update` changes the options it names and leaves the rest, so two people who change different ones
+both keep their change. What is typed is drawn at once and sent after a pause; changes that name
+one `step` are one step of Undo. `{ remove: ["text"] }` takes an option out. An option that is an
+object is edited entry by entry, one level down.
+
+### Rows of its own
+
+A kind with `queries: {}` may read its own rows, from your endpoint or a cache you have. The
+library then draws its loading and failed states, keeps the last rows while the next load, and
+offers the file.
+
+```tsx
+kindView(stories, {
+	Tile: Stories, // OwnTileProps<typeof stories>: the rows are data.own
+	useData: ({ options, request }) => {
+		const { data, error, refetch } = useQuery({
+			queryKey: ["stories", request.key],
+			queryFn: () => fetchStories(options.desk, request.dateRange, request.sort),
+		});
+		if (error) return { state: "failed", error, retry: refetch };
+		if (data === undefined) return { state: "loading" };
+		return { state: "ready", rows: { for: request.key, columns, rows: data } };
+	},
+});
+```
+
+`request.key` changes when anything the rows depend on does: the options, the dashboard's filters
+and dates, the viewer's picks, the provider's `context` and the order asked for. A widget with
+`keepDateRange` or `keepFilters` is asked for with no dates or no filter picks but its own. Give back in `for` the key the rows answer,
+so rows that arrive late are never taken for the ones asked since: they are not drawn. To show
+some of your own meanwhile, give them as `{ state: "loading", before }`. A row's `open` runs when it is
+pressed, a column with `sortable: true` can be ordered by (`request.sort`, of every row), and
+`csv()` gives every row where a page holds only some.
+
+### A table of your own
+
+`useTable(data.own, { ...options, editing, locale })` turns ready rows and the options
+`columnSettings` and `columnOrder` into columns in their order with their names and widths, rows
+written as each column is set, and the sort. `ColumnMenu` is a heading that renames, orders, hides,
+sizes and moves its column, and takes steps of your own (`MenuStep`) as children. The markup is
+yours. The library's table is made of the same two, so its columns are edited the same way.
+
+```tsx
+const table = useTable(data.own, { ...options, editing, locale });
+<th>{table.edit === undefined ? column.label : <ColumnMenu column={column} edit={table.edit} sorting={table} />}</th>
+```
+
+For a person's column changes to be kept, the kind's options take both:
+
+```ts
+import { type ColumnSetting, isColumnSetting } from "derive-dashboards/kinds";
+
+const options = z.object({
+	columnSettings: z.record(z.string(), z.custom<ColumnSetting>(isColumnSetting)).exactOptional(),
+	columnOrder: z.array(z.string()).exactOptional(),
+});
+```
+
+To draw the library's table your way and keep its builder, give `kindView(kitKinds.table, { Tile })`.
+
+### What your app keeps about a widget
+
+What is your app's business and not the kind's goes in the document's `ext`, under your app's key,
+with each widget's part in `widgets` by its id. It is copied when the widget is duplicated, goes
+when it is removed and comes back on Undo:
+
+```ts
+const { apply } = useDashboardEditor(dashboardId);
+void apply([
+	{ type: "ext.set", app: "billing", v: 1, edit: { in: "widgets", set: { [widgetId]: { currency: "EUR" } } } },
+]);
+```
+
+### Older ways
+
+`renderers={{ mine: Component }}` for a kind of your own, `drawsItself` and `withQueries` still
+work, and say in the console, while developing, that they are the older way. A kind defined with
+`defineKind` has everything they do. `renderers` stays for a chart kit and for the look of a kind
+the library draws.
 
 ## Your own view
 

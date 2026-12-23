@@ -24,7 +24,7 @@ import type { JoinName } from "./primitives";
 /**
  * The kinds the library's renderers draw: React's own (number, table, list) and the chart
  * kits' (line, bar, area, multiples, heatmap, funnel). A host's own renderers add theirs with
- * `deriveDashboards({ widgetKinds })`.
+ * `deriveDashboards({ kinds })`, or `widgetKinds` for a renderer with no `defineKind`.
  */
 export const LIBRARY_WIDGET_KINDS = [
 	"number",
@@ -254,7 +254,7 @@ export type CodeDashboard<
 /**
  * A dashboard document typed by the model, so a misspelt source, member, time dimension, lock
  * member, widget kind or layout entry does not compile. Kinds besides the library's are named as
- * on the server: `defineDashboard(model, {...}, { widgetKinds: ["gauge"] })`.
+ * on the server: `defineDashboard(model, {...}, { kinds: [note] })`, or by name (`widgetKinds`).
  */
 export function defineDashboard<
 	M extends Model,
@@ -263,7 +263,10 @@ export function defineDashboard<
 >(
 	_model: M,
 	document: DashboardDoc<M, NoInfer<K>, W>,
-	_kinds?: { widgetKinds: readonly K[] },
+	_kinds?: {
+		widgetKinds?: readonly K[];
+		kinds?: readonly { readonly name: K }[];
+	},
 ): DashboardDoc<M, K> {
 	return document;
 }

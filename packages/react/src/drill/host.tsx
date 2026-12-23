@@ -1,6 +1,7 @@
-import type { DrillOrigin, DrillState, TileResult } from "@derive-to/dashboards-core";
+import type { DrillOrigin, DrillState, TileAnswer, TileResult } from "@derive-to/dashboards-core";
 import { createContext, useContext, useEffect, useMemo } from "react";
 import { useDashboards } from "../context";
+import { leadOf } from "../tile-queries";
 import type { ItemOptions } from "./Items";
 import { type OpenedMark, type TileDrill, tileDrill } from "./props";
 import { type Click, isLocalDrill, resealed } from "./served";
@@ -88,9 +89,16 @@ export function openServed(
 		if (fromServer(result)) host.missed?.(widgetId);
 		return;
 	}
-	const opened = resealed(clicked, host.origin(widgetId), result);
+	const opened = resealed(clicked, originOf(host, widgetId, result), result);
 	if (opened === undefined) host.missed?.(widgetId);
 	else host.onDrill(opened.state, opened.from);
+}
+
+/** Where a drill into a tile starts: at the query its answer is to, named where it is not "main". */
+function originOf(host: DrillHost, widgetId: string, answer: TileAnswer): DrillOrigin {
+	const origin = host.origin(widgetId);
+	const query = leadOf(answer);
+	return origin.kind === "dashboard" && query !== "main" ? { ...origin, query } : origin;
 }
 
 /** A tile's drill for its renderer: absent when drilling is off or the answer does not drill. */
@@ -108,7 +116,7 @@ export function useTileDrill(
 		if (local && host.serve === undefined) return;
 		const made = tileDrill({
 			answer: result,
-			origin: host.origin(widgetId),
+			origin: originOf(host, widgetId, result),
 			// A mark is named as its cell reads: a time in the zone the answer's days are cut in.
 			format: { ...format, timeZone: result.receipt.calendar.timezone },
 			onDrill: local ? servedOnClick(host, widgetId, result) : host.onDrill,

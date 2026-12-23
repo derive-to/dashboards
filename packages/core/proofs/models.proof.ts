@@ -57,8 +57,22 @@ describe("the dashboard document under any edits (specs/Document.tla)", () => {
 
 	it("fails when a remove leaves the widget in the layout", () => {
 		expect(
-			breaks("Document", "Document", [["!.layout = Remove(@, c.id)]", "!.layout = @]"]]),
+			breaks("Document", "Document", [["!.layout = Remove(@, c.id),", "!.layout = @,"]]),
 		).toEqual({ status: "invariant", name: "LayoutWithinWidgets" });
+	});
+
+	it("fails when a remove leaves behind what an app keeps about the widget", () => {
+		expect(
+			breaks("Document", "Document", [["!.notes = Remove(@, c.id)]", "!.notes = @]"]]),
+		).toEqual({ status: "invariant", name: "NotesWithinWidgets" });
+	});
+
+	it("fails when arranging a tab leaves a widget where it was too", () => {
+		expect(
+			breaks("Document", "Document", [
+				["!.layout = <<c.id>> \\o Remove(@, c.id)]", "!.layout = <<c.id>> \\o @]"],
+			]),
+		).toEqual({ status: "invariant", name: "LayoutDistinct" });
 	});
 });
 
@@ -129,11 +143,54 @@ describe("one draft under tabs, retries, undo, discard and reopening (specs/Draf
 		});
 	});
 
+	it("fails when an edit goes on with a step that is not the last", () => {
+		expect(
+			breaks("Drafts", "Drafts", [
+				["THEN kept[Len(kept)].s ELSE rev + 1", "THEN kept[1].s ELSE rev + 1"],
+			]),
+		).toEqual({ status: "invariant", name: "StepsInOrder" });
+	});
+
 	it("fails when discard keeps the draft's commands", () => {
 		expect(breaks("Drafts", "Drafts", [["/\\ kept' = <<>>", "/\\ kept' = kept"]])).toEqual({
 			status: "invariant",
 			name: "DocIsReplay",
 		});
+	});
+});
+
+describe("a dashboard kept in step with the host's own copy (specs/Mirror.tla)", () => {
+	it("shows every save on both sides, whichever made it", () => {
+		expect(passes("Mirror")).toEqual({ status: "ok", explored: true });
+	});
+
+	it("fails when a read does not take the copy's saves in first", () => {
+		expect(
+			breaks("Mirror", "Mirror", [["Read == IF Moved THEN WithCopy ELSE doc", "Read == doc"]]),
+		).toEqual({ status: "invariant", name: "LibraryReadsEverySave" });
+	});
+
+	it("fails when a save does not look again once it has the lock", () => {
+		expect(breaks("Mirror", "Mirror", [["    /\\ ~Moved\n", ""]])).toMatchObject({
+			status: "invariant",
+		});
+	});
+
+	it("fails when a save does not write the copy", () => {
+		expect(
+			breaks("Mirror", "Mirror", [["    /\\ copy' = Part(doc')\n", "    /\\ copy' = copy\n"]]),
+		).toEqual({ status: "invariant", name: "HostReadsEverySave" });
+	});
+
+	it("fails when the copy is taken in whole, over what only the library has", () => {
+		expect(
+			breaks("Mirror", "Mirror", [
+				[
+					"IF f \\in Shared /\\ copy[f] /= taken[f] THEN copy[f] ELSE doc[f]",
+					"IF f \\in Shared THEN copy[f] ELSE 0",
+				],
+			]),
+		).toEqual({ status: "invariant", name: "LibraryReadsEverySave" });
 	});
 });
 

@@ -1,10 +1,25 @@
-import type { CommandBody, DraftResponse, PublishResponse } from "@derive-to/dashboards-core";
-import { useRef, useState } from "react";
+import type {
+	Command,
+	CommandBody,
+	DraftResponse,
+	PublishResponse,
+} from "@derive-to/dashboards-core";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DashboardsError } from "./client";
 import { useDashboards } from "./context";
 import { failureWords } from "./failure-words";
 import { isShifted } from "./marks";
 import type { Messages } from "./messages";
+import {
+	added,
+	type Batch,
+	markedSent,
+	type Outbox,
+	shownWith,
+	stillMeant,
+	without,
+} from "./outbox";
+import { keptEdits } from "./outbox-store";
 import { uncertainWrite } from "./write-retry";
 
 /** What to tell the editor when a draft request is refused: the common cases in their words. */
@@ -19,7 +34,13 @@ function failureText(failure: unknown, messages: Messages): string {
 }
 
 /** How a draft request is going: running, or failed with what to tell the editor. */
-export type DraftStatus = { busy: boolean; saved: boolean; error?: string };
+export type DraftStatus = {
+	busy: boolean;
+	saved: boolean;
+	error?: string;
+	/** The server's code for it, where it gave one. */
+	code?: string | undefined;
+};
 
 /** How a draft request ended: it worked, or it failed with the error the server gave. */
 export type Attempt = { ok: true } | { ok: false; failure: unknown };
@@ -28,10 +49,12 @@ export type Attempt = { ok: true } | { ok: false; failure: unknown };
  * State that requests read when they run, not when they were asked for: a value for drawing,
  * and `current()` for the request that runs after the one before it finished.
  */
-function useLatest<T>(initial: T) {
+function useLatest<T>(): Latest<T | undefined>;
+function useLatest<T>(initial: T): Latest<T>;
+function useLatest<T>(initial?: T): Latest<T | undefined> {
 	const [value, setValue] = useState(initial);
 	const ref = useRef(value);
-	const set = (next: T) => {
+	const set = (next: T | undefined) => {
 		ref.current = next;
 		setValue(() => next);
 	};
@@ -46,11 +69,10 @@ const ignore = (): void => {
 /**
  * Runs draft requests one after another, in the order they were asked for, and keeps the last
  * failure to show. An Undo pressed while a save is on its way runs after it, against the draft
- * the save returned, so quick edits never collide with each other. A refusal because the draft
- * moved on elsewhere (another tab of the same person) reloads it.
+ * the save returned, so quick edits never collide with each other.
  */
-function useRun(dashboardId: string, setDraft: (draft: DraftResponse) => void) {
-	const { client, messages } = useDashboards();
+function useRun() {
+	const { messages } = useDashboards();
 	const [status, setStatus] = useState<DraftStatus>({ busy: false, saved: false });
 	const queue = useRef<Promise<unknown>>(Promise.resolve());
 	const pending = useLatest<(() => Promise<void>) | null>(null);
@@ -62,12 +84,11 @@ function useRun(dashboardId: string, setDraft: (draft: DraftResponse) => void) {
 			return { ok: true };
 		} catch (failure) {
 			const code = failure instanceof DashboardsError ? failure.code : undefined;
-			if (code === "DRAFT_CONFLICT") await client.startDraft(dashboardId).then(setDraft, ignore);
 			// A newer version during a review is news, not a failure: the review shows it in place.
 			setStatus(
 				code === "HEAD_MOVED"
 					? { busy: false, saved: false }
-					: { busy: false, saved: false, error: failureText(failure, messages) },
+					: { busy: false, saved: false, error: failureText(failure, messages), code },
 			);
 			return { ok: false, failure };
 		}
@@ -84,14 +105,20 @@ function useRun(dashboardId: string, setDraft: (draft: DraftResponse) => void) {
 				? perform(work)
 				: Promise.resolve({ ok: false, failure: undefined }),
 		);
-	const retain = async (work: () => Promise<void>) => {
+	/** Runs a write that stays to be sent again when its answer never came, or `keeps` says so. */
+	const retain = async (work: () => Promise<void>, keeps = uncertainWrite) => {
 		try {
 			await work();
 			pending.set(null);
 		} catch (failure) {
-			pending.set(uncertainWrite(failure) ? work : null);
+			pending.set(keeps(failure) ? work : null);
 			throw failure;
 		}
+	};
+	/** Gives up the write that waits to be sent again. */
+	const forgo = () => {
+		pending.set(null);
+		setStatus({ busy: false, saved: false });
 	};
 	const retry = () =>
 		enqueue(() => {
@@ -102,7 +129,16 @@ function useRun(dashboardId: string, setDraft: (draft: DraftResponse) => void) {
 		});
 	/** Resolves to whether the request worked. */
 	const run = async (work: () => Promise<void>) => (await attempt(work)).ok;
-	return { status, attempt, run, retain, retry, retrying: pending.value !== null };
+	return {
+		status,
+		attempt,
+		run,
+		retain,
+		retry,
+		forgo,
+		holds: () => pending.current() !== null,
+		retrying: pending.value !== null,
+	};
 }
 
 /** How a draft closed: published (with the new version), or discarded or deleted (and whether the dashboard went with it). */
@@ -111,6 +147,174 @@ export type DraftClosed =
 	| { published?: undefined; removed: boolean };
 
 type Latest<T> = { value: T; set: (next: T) => void; current: () => T };
+
+/** What names the draft a request is made on: its revision, and which draft it is where the server says. */
+const madeOn = (dashboardId: string, draft: DraftResponse) => ({
+	dashboardId,
+	expectedRevision: draft.revision,
+	...(draft.guardedDraftWrites === true ? { expectedGeneration: draft.generation } : {}),
+});
+
+/** What an edit that waits asks its maker: two edits of one thing, or a draft that is gone. */
+type Asking = "both" | "closed";
+
+const coded = (failure: unknown, code: string) =>
+	failure instanceof DashboardsError && failure.code === code;
+
+const conflicted = (failure: unknown) => coded(failure, "DRAFT_CONFLICT");
+
+const askingOf = (failure: unknown): Asking | undefined =>
+	conflicted(failure) ? "both" : coded(failure, "DRAFT_CLOSED") ? "closed" : undefined;
+
+/** Whether an edit that failed is kept, to be sent again. */
+const waits = (failure: unknown) => uncertainWrite(failure) || askingOf(failure) !== undefined;
+
+/** How long typing pauses before it is sent. */
+const TYPING_PAUSE_MS = 600;
+
+/**
+ * Sends edits, one batch at a time in the order they were made, and holds each until the server
+ * has it. One the draft moved on under (another tab of the same person) is made again on the
+ * draft as it is now, unless both changed the same thing: then its maker is asked.
+ */
+function useSending(
+	dashboardId: string,
+	draft: Latest<DraftResponse | undefined>,
+	requests: ReturnType<typeof useRun>,
+) {
+	const { client, viewerKey } = useDashboards();
+	const outbox = useLatest<Outbox>([]);
+	const asking = useLatest<Asking>();
+	const kept = useMemo(() => keptEdits(viewerKey, dashboardId), [viewerKey, dashboardId]);
+	const confirmed = useRef(new Map<string, () => void>());
+	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const hold = (next: Outbox) => {
+		outbox.set(next);
+		const now = draft.current();
+		if (now !== undefined) kept.put(now.generation, next);
+	};
+	const post = async (commands: readonly Command[]) => {
+		const base = draft.current();
+		if (base === undefined) return;
+		draft.set((await client.applyDraft({ ...madeOn(dashboardId, base), commands })).draft);
+	};
+	const send = async (batch: Batch) => {
+		const base = draft.current();
+		if (base === undefined) return;
+		// Asked again as it was: a write whose answer was lost is known by its ids.
+		const again = async () => {
+			const now = await client.startDraft(dashboardId);
+			draft.set(now);
+			return stillMeant(batch.commands, base.doc, now.doc);
+		};
+		try {
+			await post(batch.commands);
+		} catch (failure) {
+			if (!conflicted(failure) || !(await again())) throw failure;
+			await post(batch.commands);
+		}
+	};
+	const settle = (id: string) => {
+		hold(without(outbox.current(), id));
+		confirmed.current.get(id)?.();
+		confirmed.current.delete(id);
+	};
+	const deliver = (id: string) =>
+		requests.run(async () => {
+			const batch = outbox.current().find((b) => b.id === id);
+			if (batch === undefined) return;
+			hold(markedSent(outbox.current(), id));
+			await requests.retain(async () => {
+				try {
+					// Sent again after its draft was closed, it starts the next one.
+					if (asking.current() === "closed") draft.set(await client.startDraft(dashboardId));
+					await send(batch);
+				} catch (failure) {
+					// Refused for what it says, it can never be saved; anything else is sent again.
+					if (!waits(failure)) drop(id);
+					asking.set(askingOf(failure));
+					throw failure;
+				}
+				asking.set(undefined);
+				settle(id);
+			}, waits);
+		});
+	const drop = (id: string) => {
+		hold(without(outbox.current(), id));
+		confirmed.current.delete(id);
+	};
+	/** Sends every edit that waits; resolves to whether the server has them all. */
+	const flush = async (): Promise<boolean> => {
+		clearTimeout(timer.current);
+		const sent = outbox.current().filter((batch) => batch.sent !== true);
+		const answers = await Promise.all(sent.map((batch) => deliver(batch.id)));
+		return answers.every(Boolean);
+	};
+	const make = (bodies: readonly CommandBody[], step?: string): Batch => ({
+		id: crypto.randomUUID(),
+		commands: bodies.map((body) => ({ ...body, commandId: crypto.randomUUID() })),
+		...(step === undefined ? {} : { step }),
+	});
+	return {
+		outbox: outbox.value,
+		asking: asking.value,
+		flush,
+		/** Sends edits now, after any that wait. */
+		apply: (bodies: readonly CommandBody[], done?: () => void): Promise<boolean> => {
+			const batch = make(bodies);
+			if (done !== undefined) confirmed.current.set(batch.id, done);
+			hold(added(outbox.current(), batch));
+			return flush();
+		},
+		/** Keeps edits of a run of typing, and sends them once it pauses. */
+		type: (bodies: readonly CommandBody[], step: string) => {
+			hold(added(outbox.current(), make(bodies, step)));
+			clearTimeout(timer.current);
+			timer.current = setTimeout(() => void flush(), TYPING_PAUSE_MS);
+		},
+		retry: async () => {
+			const { ok } = await requests.retry();
+			// What was typed while it waited goes after it.
+			return ok ? { ok: await flush() } : { ok };
+		},
+		/** Leaves the draft as it is there, without the edit it was asked about. */
+		giveUp: () => {
+			const asked = outbox.current().find((batch) => batch.sent === true);
+			if (asked !== undefined) drop(asked.id);
+			asking.set(undefined);
+			requests.forgo();
+			void flush();
+		},
+		/** Takes in the edits an earlier page left for this draft, and sends them. */
+		resume: () => {
+			const now = draft.current();
+			const left = now === undefined ? [] : kept.take(now.generation);
+			if (left.length === 0) return;
+			hold([...left.map(({ sent: _sent, ...batch }) => batch), ...outbox.current()]);
+			void flush();
+		},
+		/** The draft is closed: nothing waits for it any more. */
+		clear: () => {
+			clearTimeout(timer.current);
+			confirmed.current.clear();
+			asking.set(undefined);
+			hold([]);
+		},
+	};
+}
+
+/** Reads the draft again when a request found it had moved on elsewhere, and says so. */
+function useCaughtUp(dashboardId: string, replace: (draft: DraftResponse) => void) {
+	const { client } = useDashboards();
+	return (work: () => Promise<void>) => async () => {
+		try {
+			await work();
+		} catch (failure) {
+			if (conflicted(failure)) await client.startDraft(dashboardId).then(replace, ignore);
+			throw failure;
+		}
+	};
+}
 
 /**
  * Undo and redo over the whole draft. Undo asks the server to step back the last edit, which
@@ -121,31 +325,16 @@ function useSteps(
 	draft: Latest<DraftResponse | undefined>,
 	work: {
 		run: (work: () => Promise<void>) => Promise<boolean>;
-		retain: (work: () => Promise<void>) => Promise<void>;
+		sending: ReturnType<typeof useSending>;
+		/** Whether a write waits to be sent again. */
+		holds: () => boolean;
 	},
 ) {
 	const { client } = useDashboards();
 	const redo = useLatest<(readonly CommandBody[])[]>([]);
 	// The last step taken, so the bar can say what it was: "Undid: …" or "Redid: …".
 	const [last, setLast] = useState<{ undone: readonly CommandBody[]; redone?: true }>();
-	const send = async (bodies: readonly CommandBody[], confirmed: () => void) => {
-		const base = draft.current();
-		if (base === undefined) return;
-		const commands = bodies.map((body) => ({ ...body, commandId: crypto.randomUUID() }));
-		const request = {
-			dashboardId,
-			expectedRevision: base.revision,
-			...(base.guardedDraftWrites === true ? { expectedGeneration: base.generation } : {}),
-			commands,
-		};
-		await work.retain(async () => {
-			const applied = await client.applyDraft(request);
-			draft.set(applied.draft);
-			confirmed();
-		});
-	};
 	return {
-		send,
 		canRedo: draft.value !== undefined && redo.value.length > 0,
 		lastStep:
 			draft.value === undefined || last === undefined
@@ -155,28 +344,32 @@ function useSteps(
 			redo.set([]);
 			setLast(undefined);
 		},
-		undo: () =>
-			work.run(async () => {
+		undo: (count = 1) => {
+			// What was just typed is the last step, so it is there before it is taken back.
+			void work.sending.flush();
+			return work.run(async () => {
 				const now = draft.current();
 				if (now === undefined || now.steps === 0) return;
 				const back = await client.undoDraft({
-					dashboardId,
-					expectedRevision: now.revision,
-					...(now.guardedDraftWrites === true ? { expectedGeneration: now.generation } : {}),
+					...madeOn(dashboardId, now),
+					...(count === 1 ? {} : { count }),
 				});
 				draft.set(back.draft);
 				redo.set([...redo.current(), back.undone]);
 				setLast({ undone: back.undone });
-			}),
-		redo: () =>
-			work.run(async () => {
-				const next = redo.current().at(-1);
-				if (next === undefined) return;
-				await send(next, () => {
-					redo.set(redo.current().slice(0, -1));
-					setLast({ undone: next, redone: true });
-				});
-			}),
+			});
+		},
+		redo: async () => {
+			const next = redo.current().at(-1);
+			if (next === undefined) return true;
+			// Taken at once, so pressing it twice brings back two steps, not one twice.
+			redo.set(redo.current().slice(0, -1));
+			const ok = await work.sending.apply(next, () => {
+				setLast({ undone: next, redone: true });
+			});
+			if (!ok && !work.holds()) redo.set([...redo.current(), next]);
+			return ok;
+		},
 	};
 }
 
@@ -216,11 +409,7 @@ function useClose(
 				await work.attempt(async () => {
 					const now = draft.current();
 					if (now === undefined) return;
-					const { removed } = await client.discardDraft({
-						dashboardId,
-						expectedRevision: now.revision,
-						...(now.guardedDraftWrites === true ? { expectedGeneration: now.generation } : {}),
-					});
+					const { removed } = await client.discardDraft(madeOn(dashboardId, now));
 					work.close({ removed });
 				})
 			).ok,
@@ -236,26 +425,55 @@ function useClose(
 	};
 }
 
-/**
- * The viewer's draft of one dashboard: start it, apply edits, step back and forward through
- * them, publish on top of the version a review showed, or discard. Requests run one after
- * another, each against the draft the one before returned; if the draft moved on elsewhere, it
- * is reloaded and the edit is reported, never silently applied to a different draft.
- */
 /** Before Edit, and after a publish or discard: no draft. */
 const NO_DRAFT: DraftResponse | undefined = undefined;
 
+/** Sends what waits as soon as the browser is back online, whichever page asked. */
+function useBackOnline(retry: () => void) {
+	const latest = useRef(retry);
+	latest.current = retry;
+	useEffect(() => {
+		const again = () => {
+			latest.current();
+		};
+		globalThis.addEventListener("online", again);
+		return () => {
+			globalThis.removeEventListener("online", again);
+		};
+	}, []);
+}
+
+/**
+ * The viewer's draft of one dashboard: start it, apply edits, step back and forward through
+ * them, publish on top of the version a review showed, or discard. Requests run one after
+ * another, each against the draft the one before returned. An edit is kept until the server has
+ * it: through a lost connection, and with a `viewerKey` through a reload. Where the draft moved
+ * on elsewhere it is made again on the draft as it is now, and the editor is asked only when
+ * both changed the same thing (`asking`).
+ */
 export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) => void) {
 	const { client } = useDashboards();
 	const draft = useLatest<DraftResponse | undefined>(NO_DRAFT);
-	const requests = useRun(dashboardId, replace);
+	const requests = useRun();
+	const caughtUp = useCaughtUp(dashboardId, replace);
+	const attempt = (work: () => Promise<void>) => requests.attempt(caughtUp(work));
+	const run = (work: () => Promise<void>) => requests.run(caughtUp(work));
 	// A review decision or a conflict reload replaces the draft under the editor.
 	// Redo belongs to the old draft state and must not carry over.
 	function replace(next: DraftResponse): void {
 		draft.set(next);
 		steps.forget();
 	}
-	const { status, attempt, run } = requests;
+	const sending = useSending(dashboardId, draft, requests);
+	const steps = useSteps(dashboardId, draft, { run, sending, holds: requests.holds });
+	// What this editor published last: taking its last step back opens a draft without it.
+	const published = useLatest<number>();
+	const undoPublished = (version: number, count = 1) =>
+		run(async () => {
+			const body = { dashboardId, expectedRevision: 0, published: version, count };
+			draft.set((await client.undoDraft(body)).draft);
+			published.set(undefined);
+		});
 	const opening = useLatest<Promise<boolean> | null>(null);
 	const start = () => {
 		const active = opening.current();
@@ -263,22 +481,40 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 		if (draft.current() !== undefined) return Promise.resolve(true);
 		const next = run(async () => {
 			draft.set(await client.startDraft(dashboardId));
+			published.set(undefined);
+			sending.resume();
 		}).finally(() => {
 			opening.set(null);
 		});
 		opening.set(next);
 		return next;
 	};
-	const steps = useSteps(dashboardId, draft, requests);
 	const close = (closed: DraftClosed) => {
+		sending.clear();
 		draft.set(undefined);
 		steps.forget();
+		const { version = 0 } = closed.published ?? {};
+		// The first version has none before it to go back to.
+		published.set(version > 1 ? version : undefined);
 		onClosed(closed);
 	};
 	const closing = useClose(dashboardId, draft, { attempt, close });
+	useBackOnline(() => {
+		if (requests.retrying && sending.asking === undefined) void sending.retry();
+	});
+	const { value } = draft;
+	const shown = useMemo(
+		() =>
+			value === undefined || sending.outbox.length === 0
+				? value
+				: { ...value, doc: shownWith(value.doc, sending.outbox) },
+		[value, sending.outbox],
+	);
+	const { status } = requests;
 	return {
 		...closing,
-		draft: draft.value,
+		/** The draft as its editor sees it: with the edits the server does not have yet. */
+		draft: shown,
 		/** The draft as the latest answer left it, for a request that runs after others. */
 		current: draft.current,
 		/** Replaces the draft with one the server returned (after a review decision). */
@@ -287,19 +523,46 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 		run,
 		status,
 		busy: status.busy,
+		/** An edit waits to be sent: typing that has not paused, or a write not yet answered. */
+		unsent: sending.outbox.length > 0,
 		retrying: requests.retrying,
-		retryApply: requests.retry,
+		/** The kept draft is in a form the server cannot read (`BrokenDraft`). */
+		unreadable: value === undefined && status.code === "DRAFT_UNREADABLE",
+		/** Why the edit that waits needs an answer: send it, or give it up. */
+		asking: sending.asking,
+		retryApply: sending.retry,
+		giveUp: () => {
+			if (sending.asking !== "closed") {
+				sending.giveUp();
+				return;
+			}
+			requests.forgo();
+			close({ removed: false });
+		},
 		error: status.error,
 		apply: (bodies: readonly CommandBody[], confirmed?: () => void) =>
-			run(() =>
-				steps.send(bodies, () => {
-					steps.forget();
-					confirmed?.();
-				}),
-			),
-		undo: steps.undo,
+			sending.apply(bodies, () => {
+				steps.forget();
+				confirmed?.();
+			}),
+		/** Edits of a run of typing: drawn at once, sent when it pauses, and one step to undo. */
+		type: (bodies: readonly CommandBody[], step: string) => {
+			sending.type(bodies, step);
+			steps.forget();
+		},
+		/** Sends what waits now: on leaving a tile, and before a review reads the draft. */
+		flush: sending.flush,
+		undo: (count?: number) => {
+			const version = published.current();
+			return draft.current() === undefined && version !== undefined
+				? undoPublished(version, count)
+				: steps.undo(count);
+		},
 		redo: steps.redo,
-		canUndo: draft.value !== undefined && draft.value.steps > 0,
+		canUndo:
+			value === undefined
+				? published.value !== undefined
+				: value.steps > 0 || sending.outbox.length > 0,
 		canRedo: steps.canRedo,
 		lastStep: steps.lastStep,
 		opening: opening.value !== null,

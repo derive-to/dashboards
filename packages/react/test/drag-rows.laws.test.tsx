@@ -28,6 +28,7 @@ const drag = (over: Partial<Drag>): Drag => ({
 	cell: null,
 	last: { clientX: 0, clientY: 0 },
 	least: { w: 1, h: 1 },
+	boxes: [],
 	...over,
 });
 

@@ -1,9 +1,11 @@
 import type { TileResult, Widget } from "@derive-to/dashboards-core";
 import { useDashboards } from "./context";
+import { developing } from "./developing";
 import { ENGLISH } from "./english";
 import type { Messages } from "./messages";
 import { useDashboardMotion } from "./motion";
 import type { TileRenderer } from "./renderers/props";
+import { Loading, NotRead, Refused } from "./StateSaid";
 import { missingQuery } from "./tile-queries";
 import { FAILED, RETRY } from "./tile-store";
 
@@ -12,21 +14,10 @@ import { FAILED, RETRY } from "./tile-store";
 // out of reach. Every such state is drawn here, so a tile, the preview and a dashboard say the
 // same thing the same way.
 
+export { Loading, Refused } from "./StateSaid";
+
 /** Refusals that last only until the dashboard is read again, never shown as errors. */
 const PASSING: ReadonlySet<string> = new Set(["VERSION_CONFLICT", "TILE_UNKNOWN"]);
-
-/**
- * Loading: the theme draws the shapes of what is coming in the place it will take, and the
- * word is said to a screen reader. With no theme the word is there to see.
- */
-export function Loading({ busy = true }: { busy?: boolean }) {
-	const { messages } = useDashboards();
-	return (
-		<div className="dd-tile-state" aria-busy={busy} data-waiting="">
-			{busy ? <span className="dd-sr">{messages.loading}</span> : null}
-		</div>
-	);
-}
 
 /** What a tile says of a request for every tile that failed: the session ended, the server failed, or it was not reached. */
 function failedWords(code: string, messages: Messages): string {
@@ -53,46 +44,20 @@ export function TileState({
 	// as one alert per tile, and offers to ask again.
 	if ("error" in result && FAILED.has(result.error.code))
 		return (
-			<div className="dd-tile-state dd-tile-error">
-				<span>{failedWords(result.error.code, messages)}</span>
-				<button
-					type="button"
-					className="dd-button"
-					onClick={() => {
-						globalThis.dispatchEvent(new Event(RETRY));
-					}}
-				>
-					{messages.drillRetry}
-				</button>
-			</div>
+			<NotRead
+				said={failedWords(result.error.code, messages)}
+				again={() => {
+					globalThis.dispatchEvent(new Event(RETRY));
+				}}
+			/>
 		);
 	if ("error" in result) return <Refused message={result.error.message} />;
 	if (result.unreadable === true) return <div className="dd-tile-state">{messages.noAccess}</div>;
 	return <div className="dd-tile-state">{empty}</div>;
 }
 
-/** A refusal in the server's own words. */
-export const Refused = ({ message }: { message: string }) => (
-	<div className="dd-tile-state dd-tile-error" role="alert">
-		{message}
-	</div>
-);
-
 /** The kinds a development build has warned of, so a kind is warned of once, not on every draw. */
 const warned = new Set<string>();
-
-/**
- * Whether this is a development build. A bundler writes `process.env.NODE_ENV` in as text (so it
- * is read as written here, not through `process`); a page with no `process` and no bundler is
- * taken for one in development.
- */
-function developing(): boolean {
-	try {
-		return process.env.NODE_ENV !== "production";
-	} catch {
-		return true;
-	}
-}
 
 /**
  * The renderer of a widget's kind; undefined when none draws it (a typo, or a kind of a chart

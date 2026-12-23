@@ -9,6 +9,13 @@ describe("tool schemas", () => {
 		expect(new Set(types.map((t) => t[1]))).toEqual(
 			new Set([
 				"meta.set",
+				"control.move",
+				"control.update",
+				"ext.remove",
+				"ext.set",
+				"scope.set",
+				"tab.arrange",
+				"widget.removeQuery",
 				"widget.add",
 				"widget.remove",
 				"widget.setQuery",

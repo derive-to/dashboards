@@ -144,11 +144,14 @@ Why an edit to a dashboard is refused: by the document reducer, or, for a displa
 | `DISPLAY_INVALID` | An edit sets a widget's display option to the wrong type for its kind (a line's colors that is not a map of colours). Named in the issues of EDIT_REFUSED; the reducer itself applies any display, so a draft's stored commands replay. |
 | `DOCUMENT_INVALID` | A dashboard document does not match its schema, or a code-defined dashboard has a display option its widget or query cannot use. |
 | `DOCUMENT_TOO_NEW` | A dashboard document was written by a newer version of the library than this one. |
+| `KIND_OPTIONS_INVALID` | An edit gives a widget options its kind's schema refuses. Named in the issues of EDIT_REFUSED, each at its path; moving, renaming, copying or removing a widget never checks them. |
+| `KIND_QUERY_MISSING` | An edit leaves a widget without a query its kind needs (defineKind's queries, "required"). |
+| `KIND_QUERY_UNKNOWN` | An edit gives a widget a query its kind does not ask for. |
 | `LOCK_UNKNOWN` | The edit names a lock that does not exist. |
 | `TAB_EXISTS` | A tab with that id already exists. |
 | `TAB_LAST` | The edit would remove the dashboard's last tab. |
 | `TAB_UNKNOWN` | The edit names a tab that does not exist. |
-| `TITLE_EMPTY` | The dashboard title is empty. |
+| `TITLE_EMPTY` | The dashboard title is empty, or a widget's whose kind needs one (defineKind's title). |
 | `WIDGET_EXISTS` | A widget with that id already exists. |
 | `WIDGET_UNKNOWN` | The edit names a widget that does not exist. |
 
@@ -162,6 +165,7 @@ Why `deriveDashboards` refuses to start: `StartError.code`, with every problem a
 | `CONNECTIONS_INVALID` | The model reads a connection that is missing, or one given is not one. |
 | `DASHBOARD_KEY_DUPLICATE` | Two code dashboards have the same key. |
 | `ITEM_LINK_INVALID` | An item link names a source or key part that does not exist, holds a space or control character, or does not start with one / or an http(s) host. |
+| `KIND_INVALID` | A kind given to the server has a name used twice or the library's, or a schema that answers with a promise. |
 | `MODEL_INVALID` | The model is not valid; the issues are the model check's. defineModel throws it as a ModelError. |
 | `OPTIONS_INVALID` | An option that does not exist at any depth, or of the wrong type or value: a secret under 32 bytes, a cache quantum that is not a whole number of seconds. |
 | `PLUGIN_ID_INVALID` | Two plugins have one id, or a plugin's id is a name the library uses. |
@@ -204,9 +208,11 @@ Returned to a client by the request handler. Plugins add their own.
 | `CONTEXT_INVALID` | The host's context did not read: it is not JSON, it is nested too deep, or the host's schema or resolve refused it. |
 | `CONTEXT_TOO_LARGE` | The host's context is over the header's size limit (CONTEXT_MOST_BYTES, encoded). |
 | `CONTRACT_MISMATCH` | This page and the dashboards server are from different releases. Reload the page. |
+| `DASHBOARD_ID_TAKEN` | A document was saved under the id of a dashboard that was deleted, or is another tenant's. |
 | `DOCUMENT_INVALID` | A stored dashboard's document does not read (a filter on a variable the library no longer has); the message names the field. |
 | `DRAFT_CLOSED` | The draft was published or discarded. Start a new edit. |
 | `DRAFT_CONFLICT` | The draft changed since this edit was made. Reload the draft and try again. |
+| `DRAFT_UNREADABLE` | The draft was kept in a form this server cannot read. Its steps can still be listed, and it can be discarded. |
 | `DRILL_DENIED` | No drill here: the server sets drill: false, the model keeps the source out, the viewer is on a public link, or the host keeps its records back. |
 | `DRILL_STALE` | The dashboard changed since the drill was opened. Open it again from the chart. |
 | `DUPLICATE_COMMAND_ID` | A command id was reused with different contents. |
@@ -215,6 +221,7 @@ Returned to a client by the request handler. Plugins add their own.
 | `HEAD_MOVED` | Someone published while you were reviewing. Review the result on top of their version, then publish. |
 | `INTERNAL` | Something went wrong on the server. Its cause is in the host's logs. |
 | `LOCK_NOT_APPLICABLE` | A lock on this dashboard cannot be applied to this tile. |
+| `MIRROR_REFUSED` | A save made on the host's copy of a dashboard (mirror) does not apply to the library's document, so it was not taken in. |
 | `NO_HANDLER` | No dashboards handler answered at the client's path: mount the handler there or set baseURL. |
 | `NOT_FOUND` | There is no such endpoint, dashboard or control. |
 | `NOTE_CONFLICT` | Someone changed or removed this note since it was read. Read the note again, then save. |

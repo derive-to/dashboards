@@ -96,8 +96,9 @@ describe("what editing costs the store", () => {
 			};
 		};
 		// One read of the dashboard for the request's checks, one in the write's own transaction.
-		// A publish reads what it would make first (to check it for its author), then writes it.
-		const expected = { apply: 6, undo: 6, preview: 3, publish: 10, inserts: 1 };
+		// A publish reads what it would make first (to check it for its author), then writes it with
+		// the edits that made it.
+		const expected = { apply: 6, undo: 6, preview: 3, publish: 11, inserts: 1 };
 		expect(await measure(2)).toEqual(expected);
 		expect(await measure(60)).toEqual(expected);
 	});

@@ -29,6 +29,8 @@ type Change<A extends unknown[]> = (meta: Meta, state: BuilderState, ...args: A)
 export type HeldBuilder = {
 	state: BuilderState;
 	onChange: (next: BuilderState) => void;
+	/** Only a part of a query is edited here (a dashboard's own filter): it is never asked. */
+	unasked?: true;
 };
 
 /**
@@ -85,7 +87,7 @@ export function useBuilder(initial?: Widget, held?: HeldBuilder, startRange?: Da
 		},
 		widget: base.widgetOf(state),
 		presets: calc.presetsFor(state.query),
-		preview: usePreview(state),
+		preview: usePreview(held?.unasked === true ? { ...state, query: undefined } : state),
 		addMeasure: on(ops.addMeasure),
 		removeMeasure: on(ops.removeMeasure),
 		addGroup: on(ops.addGroup),

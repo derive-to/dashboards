@@ -140,8 +140,10 @@ const control: z.ZodType<Control> = z.discriminatedUnion("kind", [
 
 const gridUnit = z.number().int().min(0).max(10_000);
 
-/** A widget's place on its tab, in grid units. */
-export const placeSchema = strict({ x: gridUnit, y: gridUnit, w: gridUnit, h: gridUnit });
+/** A widget's place on its tab, in grid units, and the row it shares when its place cannot say. */
+const place = { x: gridUnit, y: gridUnit, w: gridUnit, h: gridUnit, row: name.exactOptional() };
+export const placeSchema = strict(place);
+export const layoutItemSchema = strict({ widget: name, ...place });
 
 /**
  * A renderer's options, with the one that changes the answer typed. Open: the others are the
@@ -170,7 +172,12 @@ export const lockEntrySchema = strict({
 	filter: storedFilter,
 });
 
-export { control as controlSchema, name as nameSchema, storedQuery as storedQuerySchema };
+export {
+	control as controlSchema,
+	name as nameSchema,
+	storedFilter as storedFilterSchema,
+	storedQuery as storedQuerySchema,
+};
 
 // What has one obvious default may be left out of a document, and is filled in as it is read:
 // the current spec version, one tab (its widgets placed in order when the layout is repaired),
@@ -183,9 +190,7 @@ export const documentSchema = strict({
 			strict({
 				id: name,
 				title: z.string(),
-				layout: z
-					.array(strict({ widget: name, x: gridUnit, y: gridUnit, w: gridUnit, h: gridUnit }))
-					.readonly(),
+				layout: z.array(layoutItemSchema).readonly(),
 			}),
 		)
 		.min(1)

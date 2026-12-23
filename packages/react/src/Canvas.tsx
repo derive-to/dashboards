@@ -1,18 +1,25 @@
 import { type Doc, sharedDisplay, type Tab, type TileResult } from "@derive-to/dashboards-core";
+import type { ReactNode } from "react";
 import type { Showing } from "./board";
 import { DEFAULT_RANGE } from "./builder/base";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
 import { datesKey, datesShown, sharedWidget, useDatesKept } from "./dates-shown";
 import { EmptyTab } from "./EmptyTab";
+import { useDashboardEditor } from "./editor";
 import type { FilterBarOptions } from "./FilterBar";
 import { Grid } from "./Grid";
 import { Header } from "./Header";
+import { lazyPart } from "./lazy";
 import { type DatesSaid, SaysDatesContext, useDatesSaid, useSaid } from "./says-dates";
+import { TileStepsContext, useSelection, useTileSteps } from "./steps-context";
 import { TabStrip } from "./TabStrip";
 import type { Board } from "./useBoard";
+import type { useEditing } from "./useEditing";
 import { BoardHeadedContext, BoardZoneContext } from "./useTiles";
 import { linkTo } from "./view";
+
+const SelectBar = lazyPart(async () => (await import("./SelectBar")).SelectBar);
 
 /** The filters a link carried that this dashboard does not have, named once. */
 function Dropped({ names }: { names: readonly string[] }) {
@@ -113,51 +120,96 @@ function DashboardSpan(props: { doc: Doc; dates: DatesSaid; span: string | null 
 	);
 }
 
+/** The dashboard's header: the host's own, the built-in one, or none. */
+function BoardHeader(props: {
+	board: Board;
+	dashboard: DashboardProps;
+	doc: Doc;
+	edit: Board["edit"];
+	onAdd: () => void;
+	filters: ReactNode;
+}) {
+	const { board, dashboard, doc, edit, filters } = props;
+	const { panels, view, preview } = board;
+	const editor = useDashboardEditor(dashboard.id);
+	const { header: Own = true } = dashboard;
+	if (Own === false) return null;
+	if (Own !== true)
+		return <Own dashboardId={dashboard.id} doc={doc} editor={editor} filters={filters} />;
+	return (
+		<Header
+			doc={doc}
+			version={board.version}
+			unpublished={board.unpublished}
+			canEdit={board.canEdit && panels.previewing === undefined && !preview.on}
+			waiting={board.waiting}
+			edit={edit}
+			historyOpen={panels.panel === "history"}
+			onAdd={props.onAdd}
+			onHistory={panels.toggleHistory}
+			link={() => linkTo(view.current, dashboard.linkFor)}
+			filters={filters}
+		/>
+	);
+}
+
 /** The canvas: the header with the filters in it, the tabs, and the grid with its marks. */
 export function Canvas(props: {
 	board: Board;
 	shown: Showing & { tab: Tab };
 	fresh: string | undefined;
 	onCreated: (id: string) => void;
-	onBuild: (b: { widgetId?: string }) => void;
+	editing: ReturnType<typeof useEditing>;
 	dashboard: DashboardProps;
 }) {
 	const { board, shown } = props;
-	const { edit, panels, view } = board;
+	const { panels, view, preview } = board;
+	// Shown as its readers will see it, a draft is drawn as a dashboard being read.
+	const edit = preview.on ? { ...board.edit, draft: undefined } : board.edit;
+	const { entry, open } = props.editing;
+	const selection = useSelection(shown.tab, edit.draft !== undefined && shown.arrangeable);
+	const steps = useTileSteps({
+		doc: shown.doc,
+		tab: shown.tab,
+		edit,
+		selection,
+		onMade: props.onCreated,
+		onAddBelow: (widget) => {
+			props.editing.add(undefined, widget);
+		},
+		onEdit: (widgetId) => {
+			open({ widgetId });
+		},
+	});
 	const add = () => {
-		props.onBuild({});
+		props.editing.add();
 	};
 	// The dates are said in the date control when the bar drawing it says it says them, and
 	// under the tabs when no bar does: always somewhere, and once.
 	const dates = useDatesSaid();
 	const span = useDatesText(board, shown.tab);
 	const period = usePeriodText(board, shown.doc, shown.tab);
-	const header = props.dashboard.header !== false;
+	const { header: own } = props.dashboard;
+	const header = own !== false;
+	const filters = (
+		<Filters
+			board={board}
+			doc={shown.doc}
+			span={span}
+			period={period}
+			options={props.dashboard.filterBar}
+		/>
+	);
 	return (
 		<SaysDatesContext.Provider value={dates.claim}>
-			{header ? (
-				<Header
-					doc={shown.doc}
-					version={board.version}
-					unpublished={board.unpublished}
-					canEdit={board.canEdit && panels.previewing === undefined}
-					waiting={board.waiting}
-					edit={edit}
-					historyOpen={panels.panel === "history"}
-					onAdd={add}
-					onHistory={panels.toggleHistory}
-					link={() => linkTo(view.current, props.dashboard.linkFor)}
-					filters={
-						<Filters
-							board={board}
-							doc={shown.doc}
-							span={span}
-							period={period}
-							options={props.dashboard.filterBar}
-						/>
-					}
-				/>
-			) : null}
+			<BoardHeader
+				board={board}
+				dashboard={props.dashboard}
+				doc={shown.doc}
+				edit={edit}
+				onAdd={add}
+				filters={filters}
+			/>
 			<Dropped names={view.dropped} />
 			<TabStrip
 				doc={shown.doc}
@@ -181,23 +233,36 @@ export function Canvas(props: {
 				value={shown.doc.scope.timezone ?? answeredZone(board.tiles.results)}
 			>
 				<BoardHeadedContext.Provider value={header}>
-					<Grid
-						doc={shown.doc}
-						tab={shown.tab}
-						edit={edit}
-						results={board.tiles.results}
-						pending={board.tiles.pending}
-						asked={board.tiles.asked}
-						marks={shown.marks}
-						ghosts={shown.ghosts}
-						highlight={panels.point}
-						fresh={props.fresh}
-						datesSaid={typeof span === "string"}
-						arrangeable={shown.arrangeable}
-						onEdit={(widgetId) => {
-							props.onBuild({ widgetId });
-						}}
-					/>
+					<TileStepsContext.Provider value={steps}>
+						{selection.ids.length === 0 ? null : (
+							<SelectBar
+								doc={shown.doc}
+								tab={shown.tab}
+								selection={selection}
+								steps={steps}
+								busy={edit.busy}
+							/>
+						)}
+						<Grid
+							doc={shown.doc}
+							tab={shown.tab}
+							edit={edit}
+							results={board.tiles.results}
+							pending={board.tiles.pending}
+							asked={board.tiles.asked}
+							marks={shown.marks}
+							ghosts={shown.ghosts}
+							highlight={panels.point}
+							fresh={props.fresh}
+							datesSaid={typeof span === "string"}
+							arrangeable={shown.arrangeable}
+							selection={selection}
+							entry={entry}
+							onEdit={(widgetId) => {
+								open({ widgetId });
+							}}
+						/>
+					</TileStepsContext.Provider>
 				</BoardHeadedContext.Provider>
 			</BoardZoneContext.Provider>
 		</SaysDatesContext.Provider>
