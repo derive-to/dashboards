@@ -1173,8 +1173,13 @@ the draft as it is now, and a person is asked only when both changed the same th
 a menu, an agent's panel. With a second argument it reads one part of the state, and draws again
 only when that changes: `useDashboardEditor(id, (editor) => editor.saving)`. A host's own header
 goes in `<Dashboard header={Header}>`, given `{ dashboardId, doc, editor, filters }`, and its own
-library of widgets in `addWidget`, given `{ onAdd, onClose }`. `builder` passes the builder's
-options.
+library of widgets in `addWidget`, given `{ onAdd, onPlace, onClose }`: `onAdd(kind)` starts a new
+one of that kind, and `onPlace({ widget, size })` adds one the library made whole. `builder` passes
+the builder's options.
+
+A page whose own filters make the provider's `context` is drawn above the provider. Wrap it in
+`<DashboardEditors>`, and `useDashboardEditor` works in the page and under the provider alike.
+`refresh()` reads the dashboard again after the page changed it some other way.
 
 | `useReview(id, edit)` | |
 | --- | --- |

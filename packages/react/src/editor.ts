@@ -1,11 +1,14 @@
 import type { Change, CommandBody, Doc } from "@derive-to/dashboards-core";
 import {
 	createContext,
+	createElement,
+	type ReactNode,
 	useContext,
 	useEffect,
 	useLayoutEffect,
 	useMemo,
 	useRef,
+	useState,
 	useSyncExternalStore,
 } from "react";
 
@@ -62,6 +65,8 @@ export type EditorActions = {
 	preview: (on: boolean) => void;
 	setTab: (tab: string) => void;
 	closePanel: () => void;
+	/** Reads the dashboard again: a host's own part of the page changed it. */
+	refresh: () => void;
 	/** Sends an edit again whose answer never came, or keeps this one of two. */
 	retry: () => void;
 	/** Keeps the other of two edits of one thing. */
@@ -105,6 +110,28 @@ export function createEditors(): Editors {
 }
 
 export const EditorsContext = createContext<Editors>(createEditors());
+
+const SharedContext = createContext<Editors | undefined>(undefined);
+
+/**
+ * Lets a page read and drive the editing of the dashboards on it from outside their provider: a
+ * page whose own filters make the provider's `context`, and so are drawn above it. Without it
+ * `useDashboardEditor` works under the provider alone.
+ */
+export function DashboardEditors({ children }: { children?: ReactNode }) {
+	const [editors] = useState(createEditors);
+	return createElement(
+		SharedContext.Provider,
+		{ value: editors },
+		createElement(EditorsContext.Provider, { value: editors }, children),
+	);
+}
+
+/** The editors a provider's dashboards speak through: the page's where it shares them, else its own. */
+export function useProviderEditors(): Editors {
+	const [own] = useState(createEditors);
+	return useContext(SharedContext) ?? own;
+}
 
 const sameState = (a: EditorState, b: EditorState) =>
 	Object.entries(a).every(([key, value]) => Object.is(value, Reflect.get(b, key)));
@@ -153,6 +180,7 @@ function steady(store: Store): EditorActions {
 		preview: (on) => now()?.preview(on),
 		setTab: (tab) => now()?.setTab(tab),
 		closePanel: () => now()?.closePanel(),
+		refresh: () => now()?.refresh(),
 		retry: () => now()?.retry(),
 		giveUp: () => now()?.giveUp(),
 	};

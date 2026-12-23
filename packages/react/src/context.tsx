@@ -20,7 +20,7 @@ import {
 import { SWRConfig, unstable_serialize } from "swr";
 import { type AnswerMemory, createAnswerMemory } from "./answer-memory";
 import { contextKeyFor, type DashboardsClient } from "./client";
-import { createEditors, EditorsContext } from "./editor";
+import { EditorsContext, useProviderEditors } from "./editor";
 import { FilterBar, type FilterBarOptions, type FilterBarProps } from "./FilterBar";
 import { warnOfOldForms } from "./kinds/old-forms";
 import type { KindView } from "./kinds/types";
@@ -397,7 +397,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			onError,
 		],
 	);
-	const [editors] = useState(createEditors);
+	const editors = useProviderEditors();
 	return (
 		<SWRConfig key={cacheScope} value={cache}>
 			<MotionContext.Provider value={motion}>

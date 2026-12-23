@@ -1,9 +1,15 @@
-import { type Doc, defineKind, type StoredQuery } from "@derive-to/dashboards-core";
+import {
+	type CommandBody,
+	type Doc,
+	defineKind,
+	type StoredQuery,
+} from "@derive-to/dashboards-core";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
 	Dashboard,
+	DashboardEditors,
 	type DashboardHeaderProps,
 	type DashboardProps,
 	DashboardsProvider,
@@ -106,13 +112,25 @@ function page(a: {
 	props?: Partial<DashboardProps>;
 	kinds?: KindView[];
 	beside?: React.ReactNode;
+	/** Drawn above the provider, whose editing it shares. */
+	above?: React.ReactNode;
 }) {
 	const fake = draftClient(start);
-	render(
+	const board = (
 		<DashboardsProvider client={fake.client} kinds={a.kinds ?? [noteView, menuView]} locale="en-US">
 			<Dashboard id={ID} startEditing {...a.props} />
 			{a.beside}
-		</DashboardsProvider>,
+		</DashboardsProvider>
+	);
+	render(
+		a.above === undefined ? (
+			board
+		) : (
+			<DashboardEditors>
+				{a.above}
+				{board}
+			</DashboardEditors>
+		),
 	);
 	return fake;
 }
@@ -304,6 +322,57 @@ describe("Add widget", () => {
 });
 
 describe("the page round a dashboard", () => {
+	it("adds a widget its own library made whole, with what it keeps about it, in one step", async () => {
+		const made = { kind: "note", title: "", queries: {}, display: { body: "From the library" } };
+		const kept: CommandBody = {
+			type: "ext.set",
+			app: "acme",
+			v: 1,
+			edit: { in: "widgets", set: { made: { source: "library" } } },
+		};
+		const { applied } = page({
+			props: {
+				addWidget: ({ onPlace }) => (
+					<button
+						type="button"
+						onClick={() => {
+							onPlace({ widget: made, size: { w: 6, h: 2 }, id: "made", also: [kept] });
+						}}
+					>
+						Put it there
+					</button>
+				),
+			},
+		});
+		fireEvent.click(await screen.findByRole("button", { name: /Add widget/u }));
+		fireEvent.click(await screen.findByRole("button", { name: "Put it there" }));
+		expect(await screen.findByText("From the library")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Put it there" })).toBeNull();
+		await waitFor(() => {
+			expect(applied).toHaveLength(1);
+		});
+		expect(applied[0]).toMatchObject([
+			{ type: "widget.add", id: "made", widget: made, at: { w: 6, h: 2 } },
+			kept,
+		]);
+	});
+
+	it("drives the editing from above the provider, where it shares its editors", async () => {
+		const Above = () => {
+			const { start: open } = useDashboardEditor(ID);
+			const editing = useDashboardEditor(ID, (e) => e.editing);
+			return (
+				<button type="button" onClick={() => void open()}>
+					{editing ? "Editing" : "Change it"}
+				</button>
+			);
+		};
+		page({ props: { startEditing: false, header: false }, above: <Above /> });
+		await screen.findByText("Hello");
+		fireEvent.click(screen.getByRole("button", { name: "Change it" }));
+		expect(await screen.findByRole("button", { name: "Editing" })).toBeTruthy();
+	});
+
 	it("draws its own header with the same actions, and is told what editing is at", async () => {
 		const seen = new Set<EditorActions>();
 		const Header = ({ dashboardId, doc: shown, editor }: DashboardHeaderProps) => {

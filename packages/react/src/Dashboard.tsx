@@ -18,7 +18,7 @@ import { TileRequestStatus } from "./TileRequestStatus";
 import { DashboardLoading, Refused } from "./TileState";
 import { useBoard } from "./useBoard";
 import type { DashboardEvents } from "./useDashboard";
-import { useEditing } from "./useEditing";
+import { type MadeWidget, useEditing } from "./useEditing";
 import { NoneUpdatedContext, NotUpdatedContext } from "./useTiles";
 
 /**
@@ -118,6 +118,8 @@ export type DashboardHeaderProps = {
 export type AddWidgetProps = {
 	/** Adds a component by its kind's name, or with none opens the builder on a new chart; `w` in columns of 12. */
 	onAdd: (kind?: string, w?: number) => void;
+	/** Adds a widget the host made whole: a saved one, one of a template's. */
+	onPlace: (made: MadeWidget) => void;
 	onClose: () => void;
 };
 
@@ -236,7 +238,7 @@ function Board(props: DashboardProps) {
 								signedOut={board.signedOut}
 							/>
 						</div>
-						<Side board={board} props={props} onAdd={editor.added} />
+						<Side board={board} props={props} onAdd={editor.added} onPlace={editor.placed} />
 					</DrillScope>
 				</BoardFactsContext.Provider>
 			</ScopeContext.Provider>

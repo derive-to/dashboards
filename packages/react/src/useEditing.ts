@@ -1,4 +1,4 @@
-import type { CommandBody } from "@derive-to/dashboards-core";
+import type { CommandBody, Widget } from "@derive-to/dashboards-core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addCommands } from "./adding";
 import { useDashboards } from "./context";
@@ -13,6 +13,17 @@ import type { Board } from "./useBoard";
 
 /** A widget to edit: one of the draft's, or a new one, of a host's kind where it names one. */
 export type Opened = { widgetId?: string; kind?: string; below?: string; w?: number };
+
+/** A widget a host's own library hands over, with the size it starts at. */
+export type MadeWidget = {
+	widget: Widget;
+	/** In columns of 12 and rows. */
+	size: { w: number; h: number };
+	/** Its id, where `also` names it. One is made otherwise. */
+	id?: string;
+	/** What the host keeps about it on the document (`ext.set`), in the same step of Undo. */
+	also?: readonly CommandBody[];
+};
 
 /** Whether the server has every edit, in the one word a header needs. */
 function savingOf(edit: DraftEditor): Saving {
@@ -40,6 +51,13 @@ function useOpen(board: Board, inView: string | undefined) {
 		entry.calls.enter(id);
 		panels.close();
 	};
+	/** Adds a widget the host made, whole, and shows it. */
+	const place = useStable((made: MadeWidget, below: string | undefined) => {
+		if (shown?.tab === undefined) return;
+		const { id = `w${crypto.randomUUID().slice(0, 8)}`, widget, size, also = [] } = made;
+		void edit.apply([...addCommands({ tab: shown.tab, id, widget, size, below }), ...also]);
+		setFresh(id);
+	});
 	const open = useStable((at: Opened) => {
 		const { widgetId } = at;
 		const kind = at.kind ?? shown?.doc.widgets[widgetId ?? ""]?.kind;
@@ -47,11 +65,15 @@ function useOpen(board: Board, inView: string | undefined) {
 		else if (widgetId === undefined) addHere(at);
 		else entry.calls.enter(widgetId);
 	});
-	return { entry, building, setBuilding, fresh, setFresh, open };
+	return { entry, building, setBuilding, fresh, setFresh, open, place };
 }
 
 /** What Add widget opens: the panel where a host has components of its own, else the builder. */
-function useAdd(board: Board, props: DashboardProps, open: (at: Opened) => void) {
+function useAdd(
+	board: Board,
+	props: DashboardProps,
+	{ open, place }: Pick<ReturnType<typeof useOpen>, "open" | "place">,
+) {
 	const { renderers } = useDashboards();
 	const listed = props.addWidget !== undefined || offeredKinds(renderers).length > 0;
 	/** The widget a new one goes under, while the panel is open. */
@@ -68,7 +90,12 @@ function useAdd(board: Board, props: DashboardProps, open: (at: Opened) => void)
 		const how = { ...under(), ...(w === undefined ? {} : { w }) };
 		open(kind === undefined ? how : { kind, ...how });
 	});
-	return { add, added };
+	/** A widget the panel made itself. */
+	const placed = useStable((made: MadeWidget) => {
+		board.panels.close();
+		place(made, below.current);
+	});
+	return { add, added, placed };
 }
 
 const stateOf = (board: Board, tile: string | undefined): EditorState => {
@@ -101,7 +128,7 @@ const NO_CHANGES: EditorState["changes"] = [];
 export function useEditing(board: Board, props: DashboardProps) {
 	const { edit, panels, view, preview } = board;
 	const opened = useOpen(board, props.inView);
-	const { add, added } = useAdd(board, props, opened.open);
+	const { add, added, placed } = useAdd(board, props, opened);
 	// Asked for before there is a draft, a widget opens once there is one.
 	const [wanted, setWanted] = useState<() => void>();
 	const editing = edit.draft !== undefined;
@@ -140,9 +167,10 @@ export function useEditing(board: Board, props: DashboardProps) {
 		preview: preview.set,
 		setTab: view.setTab,
 		closePanel: panels.close,
+		refresh: board.refresh,
 		retry: () => void edit.retryApply(),
 		giveUp: edit.giveUp,
 	};
 	useSaysEditor(props.id, stateOf(board, opened.entry.active), now);
-	return useMemo(() => ({ ...opened, add, added }), [opened, add, added]);
+	return useMemo(() => ({ ...opened, add, added, placed }), [opened, add, added, placed]);
 }

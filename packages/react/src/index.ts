@@ -72,6 +72,7 @@ export { type DrillMessages, ENGLISH_DRILL } from "./drill/words";
 export { type BuilderOptions, Explore, WidgetBuilder } from "./Editing";
 export { type EditMessages, ENGLISH_EDIT } from "./edit-words";
 export {
+	DashboardEditors,
 	type EditorActions,
 	type EditorState,
 	type Saving,
@@ -202,6 +203,7 @@ export { tapOpens, useTapPreview } from "./touch";
 // current version, its tiles as they stream in, and the whole board (view, draft, review, panels).
 export { useBoard } from "./useBoard";
 export { useDashboard } from "./useDashboard";
+export type { MadeWidget } from "./useEditing";
 export { useTiles } from "./useTiles";
 export type { ViewChange } from "./view";
 

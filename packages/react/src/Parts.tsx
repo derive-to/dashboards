@@ -69,7 +69,10 @@ function PreviewBar({ onBack }: { onBack: () => void }) {
 const isDeletable = (board: Board, id: string) =>
 	board.canManage && board.version > 0 && !id.startsWith("default:");
 
-type SideProps = { board: Board; props: DashboardProps; onAdd: AddWidgetProps["onAdd"] };
+type SideProps = { board: Board; props: DashboardProps } & Pick<
+	AddWidgetProps,
+	"onAdd" | "onPlace"
+>;
 
 /** The bar over a draft: a host's own header says what editing is at, so only what needs an answer. */
 function DraftBar({ board, props }: { board: Board; props: DashboardProps }) {
@@ -147,7 +150,7 @@ function DraftSide(
 		case "review":
 			return <ReviewPanel review={review} edit={edit} onClose={close} onPoint={panels.setPoint} />;
 		case "add":
-			return <Add onAdd={a.onAdd} onClose={close} />;
+			return <Add onAdd={a.onAdd} onPlace={a.onPlace} onClose={close} />;
 		case "steps":
 			return <StepsPanel edit={edit} doc={draft.doc} onClose={close} />;
 		case "filters":
