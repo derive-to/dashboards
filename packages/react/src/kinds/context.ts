@@ -23,7 +23,11 @@ export function useBoardFacts(
 }
 
 /** How the tile around is edited; none where the dashboard is only read. */
-export type EditingHere = TileEditing<Record<string, unknown>> & { widgetId: WidgetId };
+export type EditingHere = TileEditing<Record<string, unknown>> & {
+	widgetId: WidgetId;
+	/** Names the tile; none for one whose title is typed on a page of its own. */
+	retitle?: (title: string) => void;
+};
 export const TileEditingContext = createContext<EditingHere | undefined>(undefined);
 
 /** Every row a tile brought itself, as a file's lines: what its frame offers to save. */

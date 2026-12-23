@@ -20,6 +20,8 @@ export type EntryCalls = {
 	/** Leaves the tile, what was typed sent. */
 	leave: () => void;
 	update: UpdateWidget;
+	/** Names the tile. Typing it is one step to undo for as long as the person stays. */
+	retitle: (id: string, title: string) => void;
 };
 
 type Options = Readonly<Record<string, unknown>>;
@@ -83,7 +85,11 @@ export function useEntry(edit: DraftEditor): { active: string | undefined; calls
 		if (step === undefined) void edit.apply(changes);
 		else edit.type(changes, step);
 	});
-	const calls = useMemo(() => ({ enter, leave, update }), [enter, leave, update]);
+	const retitle = useStable((id: string, title: string) => {
+		if (edit.draft?.doc.widgets[id]?.title === title) return;
+		edit.type([{ type: "widget.update", id, title }], `title:${run.current}`);
+	});
+	const calls = useMemo(() => ({ enter, leave, update, retitle }), [enter, leave, update, retitle]);
 	return { active: open ? entered : undefined, calls };
 }
 

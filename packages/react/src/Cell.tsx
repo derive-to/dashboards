@@ -129,6 +129,7 @@ function useCellEditing(props: CellProps, cell: RefObject<HTMLElement | null>) {
 	const { widget, editing, active, calls } = props;
 	const widgetId = props.item.widget;
 	const own = editing && viewOf(renderers[widget.kind]) !== undefined;
+	const inPlace = own && opensOf(renderers, widget.kind) === "nothing";
 	const here = useMemo<EditingHere | undefined>(
 		() =>
 			editing
@@ -142,11 +143,17 @@ function useCellEditing(props: CellProps, cell: RefObject<HTMLElement | null>) {
 						update: (...change) => {
 							calls.update(widgetId, ...change);
 						},
+						...(inPlace
+							? {
+									retitle: (title: string) => {
+										calls.retitle(widgetId, title);
+									},
+								}
+							: {}),
 					}
 				: undefined,
-		[editing, widgetId, active, calls],
+		[editing, widgetId, active, calls, inPlace],
 	);
-	const inPlace = own && opensOf(renderers, widget.kind) === "nothing";
 	return { here, handlers: useEnteredCell({ id: widgetId, cell, active, inPlace, calls }) };
 }
 

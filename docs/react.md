@@ -3067,7 +3067,7 @@ Beside `data` and `options`: `widgetId`, `dashboardId`, `title`, `context` (the 
 ### Editing one where it is
 
 A kind with no page or builder is edited in its tile. A press on it, Enter or its Edit button
-enters it; Escape or a press elsewhere leaves. `editing` is there only while the dashboard is
+enters it; Escape or a press elsewhere leaves. Its title is typed in its own heading meanwhile. `editing` is there only while the dashboard is
 edited:
 
 ```tsx

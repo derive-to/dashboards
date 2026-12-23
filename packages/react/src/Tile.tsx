@@ -2,6 +2,7 @@ import {
 	displayOf,
 	isDateRange,
 	sharedDisplay,
+	TITLE_MOST,
 	type TileAnswer,
 	type TileResult,
 	type Widget,
@@ -16,12 +17,13 @@ import { useTileExplore } from "./explore-action";
 import { csvLines, csvOf, exportRows } from "./export/csv";
 import { downloadCsv } from "./export/download";
 import { formatPeriod } from "./format-time";
-import { type OwnFile, OwnFileContext } from "./kinds/context";
+import { type OwnFile, OwnFileContext, TileEditingContext } from "./kinds/context";
 import { viewOf } from "./kinds/made";
 import type { Messages } from "./messages";
 import { useDashboardMotion } from "./motion";
 import { useTileNotes } from "./notes";
 import { TileNotes } from "./notes/TileNotes";
+import { Input } from "./primitives";
 import { figuresOf, type TileRenderer } from "./renderers";
 import { given } from "./renderers/props";
 import { answerAsShown } from "./renderers/table-columns";
@@ -429,6 +431,42 @@ function KeepsFilters() {
 	);
 }
 
+/** A tile's title typed where it stands. One its kind needs a title for keeps the last it had. */
+function TitleField({ widget, onTitle }: { widget: Widget; onTitle: (title: string) => void }) {
+	const { messages, renderers } = useDashboards();
+	const [typed, setTyped] = useState(widget.title);
+	const kind = viewOf(renderers[widget.kind])?.kind;
+	return (
+		<Input
+			className="dd-tile-title dd-tile-title-input"
+			aria-label={messages.widgetTitle}
+			placeholder={messages.untitledWidget}
+			maxLength={TITLE_MOST}
+			value={typed}
+			onChange={(event) => {
+				const { value } = event.target;
+				setTyped(value);
+				const title = value.trim();
+				if (title !== "" || kind?.title === "optional") onTitle(title);
+			}}
+		/>
+	);
+}
+
+/** What a tile is called: words to read, or a field while the person edits it in place. */
+function TileTitle(props: { widget: Widget; retitle: ((title: string) => void) | undefined }) {
+	const { widget, retitle } = props;
+	// Under the board's own title a tile's is the third level; under the host's page title, the second.
+	const Title = useContext(BoardHeadedContext) ? "h3" : "h2";
+	if (retitle !== undefined) return <TitleField widget={widget} onTitle={retitle} />;
+	if (widget.title === "") return null;
+	return (
+		<Title className="dd-tile-title" title={widget.title} tabIndex={-1}>
+			{widget.title}
+		</Title>
+	);
+}
+
 /**
  * A framed tile's title, its mark, its actions (its own, the page's, the host's menu) and the line
  * under its title.
@@ -437,16 +475,13 @@ function TileHeader(props: HeaderProps) {
 	const { components } = useDashboards();
 	const { TileActionsMenu, TileMark } = components;
 	const { widget } = props;
-	// Under the board's own title a tile's is the third level; under the host's page title, the second.
-	const Title = useContext(BoardHeadedContext) ? "h3" : "h2";
+	const editing = useContext(TileEditingContext);
+	const retitle = editing?.active === true ? editing.retitle : undefined;
+	const untitled = widget.title === "" && retitle === undefined;
 	return (
 		<>
-			<header className="dd-tile-header" {...(widget.title === "" ? { "data-untitled": "" } : {})}>
-				{widget.title === "" ? null : (
-					<Title className="dd-tile-title" title={widget.title} tabIndex={-1}>
-						{widget.title}
-					</Title>
-				)}
+			<header className="dd-tile-header" {...(untitled ? { "data-untitled": "" } : {})}>
+				<TileTitle widget={widget} retitle={retitle} />
 				{props.badge}
 				{widget.display?.keepFilters === true ? <KeepsFilters /> : null}
 				{TileMark ? <TileMark widgetId={props.widgetId} widget={widget} /> : null}

@@ -144,6 +144,31 @@ describe("a component edited in its tile", () => {
 		);
 	});
 
+	it("is named in its own heading, and may be left without a name where its kind says so", async () => {
+		const { applied } = page({});
+		fireEvent.click(await screen.findByRole("button", { name: "Edit Note" }));
+		const title = await screen.findByRole("textbox", { name: "Widget title" });
+		expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Note" }));
+		fireEvent.pointerDown(title);
+		fireEvent.focusIn(title);
+		for (const value of ["T", "Th", "This week"]) fireEvent.change(title, { target: { value } });
+		fireEvent.keyDown(title, { key: "Escape" });
+		await waitFor(() => {
+			expect(applied).toHaveLength(1);
+		});
+		expect(applied[0]).toEqual([
+			expect.objectContaining({ type: "widget.update", id: "n", title: "This week" }),
+		]);
+		fireEvent.click(await screen.findByRole("button", { name: "Edit This week" }));
+		const again = await screen.findByRole("textbox", { name: "Widget title" });
+		fireEvent.change(again, { target: { value: "" } });
+		fireEvent.keyDown(again, { key: "Escape" });
+		await waitFor(() => {
+			expect(applied).toHaveLength(2);
+		});
+		expect(applied[1]).toEqual([expect.objectContaining({ id: "n", title: "" })]);
+	});
+
 	it("is left by a press anywhere else, and not by one in itself", async () => {
 		page({});
 		fireEvent.click(await screen.findByRole("button", { name: "Edit Note" }));

@@ -3203,6 +3203,19 @@
 		outline: 2px solid var(--dd-accent);
 		border-color: transparent;
 	}
+	/* A tile's title is typed at the size and place it is read at. */
+	.dd-tile-title-input {
+		appearance: none;
+		background: transparent;
+		border: 0;
+		border-radius: var(--dd-radius-small);
+		padding: 0;
+		outline: 1px dashed var(--dd-line);
+		outline-offset: 3px;
+	}
+	.dd-tile-title-input:focus {
+		outline: 2px solid var(--dd-accent);
+	}
 
 	.dd-description-input {
 		inline-size: 100%;

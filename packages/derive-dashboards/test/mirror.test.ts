@@ -58,7 +58,7 @@ describe("a dashboard kept in step with the host's own table", () => {
 		expect(body.document?.widgets.a?.title).toBe("A");
 		const { versions } = (await ask("/dashboards/versions", { dashboardId: "first" })).body;
 		expect(versions?.map((v) => v.author?.id)).toEqual(["old-editor"]);
-		expect(new Date(versions?.[0]?.createdAt ?? "").toISOString()).toBe(FIRST_SAVED);
+		expect(new Date(String(versions?.[0]?.createdAt)).toISOString()).toBe(FIRST_SAVED);
 	});
 
 	it("writes a publish to the host's table in the same transaction", async () => {
