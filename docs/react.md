@@ -3111,7 +3111,8 @@ kindView(stories, {
 `request.key` changes when anything the rows depend on does: the options, the dashboard's filters
 and dates, the viewer's picks, the provider's `context` and the order asked for. A widget with
 `keepDateRange` or `keepFilters` is asked for with no dates or no filter picks but its own. Give back in `for` the key the rows answer,
-so rows that arrive late are never taken for the ones asked since. A row's `open` runs when it is
+so rows that arrive late are never taken for the ones asked since: they are not drawn. To show
+some of your own meanwhile, give them as `{ state: "loading", before }`. A row's `open` runs when it is
 pressed, a column with `sortable: true` can be ordered by (`request.sort`, of every row), and
 `csv()` gives every row where a page holds only some.
 
@@ -3126,6 +3127,17 @@ yours. The library's table is made of the same two, so its columns are edited th
 ```tsx
 const table = useTable(data.own, { ...options, editing, locale });
 <th>{table.edit === undefined ? column.label : <ColumnMenu column={column} edit={table.edit} sorting={table} />}</th>
+```
+
+For a person's column changes to be kept, the kind's options take both:
+
+```ts
+import { type ColumnSetting, isColumnSetting } from "derive-dashboards/kinds";
+
+const options = z.object({
+	columnSettings: z.record(z.string(), z.custom<ColumnSetting>(isColumnSetting)).exactOptional(),
+	columnOrder: z.array(z.string()).exactOptional(),
+});
 ```
 
 To draw the library's table your way and keep its builder, give `kindView(kitKinds.table, { Tile })`.

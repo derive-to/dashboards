@@ -18,7 +18,7 @@ import { fixtureOptions } from "./fixture";
 import { pgliteAdapter } from "./pglite-adapter";
 
 const db = new PGlite();
-const adapter = pgliteAdapter(db);
+export const adapter = pgliteAdapter(db);
 
 type Board = { name: string; tiles: Record<string, Widget>; places: Doc["tabs"][number]["layout"] };
 
@@ -51,7 +51,12 @@ const rowOf = async (tx: DashAdapter, id: string) =>
 	(await runOn(tx, "SELECT board, by, saved, taken FROM boards WHERE id = $1", [id]))[0];
 
 /** What a test can make the next `saved` or `lock` do. */
-export const during: { saved?: () => Promise<void> | void; locked?: () => Promise<void> } = {};
+export const during: {
+	saved?: () => Promise<void> | void;
+	locked?: () => Promise<void>;
+	/** Each save of the copy is given as its whole document, not as edits. */
+	whole?: boolean;
+} = {};
 
 const mirror: Mirror = {
 	moved: async (tx, { id }) => {
@@ -73,7 +78,7 @@ const mirror: Mirror = {
 		const author: Author = { id: String(row.by) };
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the test wrote it
 		const document = documentFrom(row.board as Board, current?.document);
-		return current === undefined
+		return current === undefined || during.whole === true
 			? [{ author, document }]
 			: [{ author, commands: commandsBetween(current.document, document) }];
 	},

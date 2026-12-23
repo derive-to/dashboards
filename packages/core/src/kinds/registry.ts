@@ -13,15 +13,25 @@ export function kindsWith(own: readonly WidgetKind[] = []): Kinds {
 	return new Map(all.map((kind) => [kind.name, kind]));
 }
 
-/** What a new widget of a kind starts as, on a dashboard with nothing on it. */
-const startOf = (kind: WidgetKind) =>
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the host's context is its own, and none is made up for it here: a kind that needs one throws
-	kind.start({ scope: { bySource: {} }, tab: "main", context: undefined as never }).options;
+/**
+ * What a new widget of a kind starts as, on a dashboard with nothing on it. The host's context is
+ * its own, and none is made up for it here: a kind that reads one is asked of no options at all.
+ */
+function startOf(kind: WidgetKind): unknown {
+	try {
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- there is no context here, and a kind that reads it throws
+		return kind.start({ scope: { bySource: {} }, tab: "main", context: undefined as never })
+			.options;
+	} catch {
+		return {};
+	}
+}
 
 /** Whether a kind's schema answers late, asked of the options a new one starts with. */
 function answersLate(kind: WidgetKind): boolean {
+	const options = startOf(kind);
 	try {
-		return kind.options["~standard"].validate(startOf(kind)) instanceof Promise;
+		return kind.options["~standard"].validate(options) instanceof Promise;
 	} catch (error) {
 		// A schema with an async step may throw instead of answering late (zod does).
 		return error instanceof KindAsyncError || /async|promise/iu.test(String(error));

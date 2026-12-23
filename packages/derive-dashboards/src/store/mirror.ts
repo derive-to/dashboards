@@ -1,4 +1,5 @@
 import {
+	commandsBetween,
 	type DashAdapter,
 	type Doc,
 	type Mirror,
@@ -50,6 +51,14 @@ function changed(doc: Doc | undefined, change: MirrorChange, id: string): Doc {
 	throw new HttpError(500, "MIRROR_REFUSED", `A save of "${id}" could not be taken in. ${why}`);
 }
 
+/** What a save of the copy changed, as edits, as any version keeps them; none where no edit makes it. */
+function editsOf(doc: Doc | undefined, change: MirrorChange) {
+	if ("commands" in change) return { edits: [{ commands: change.commands }] };
+	const commands = doc === undefined ? [] : commandsBetween(doc, change.document);
+	const kept = doc !== undefined && commands.length > 0 && reduceAll(doc, commands).ok;
+	return kept ? { edits: [{ commands }] } : {};
+}
+
 /** Who a dashboard is, where no save says who made it: its owner. */
 const ownerOf = (row: Row | null) => (typeof row?.owner_id === "string" ? row.owner_id : "");
 
@@ -63,6 +72,7 @@ async function takeIn(
 	let row = at.row;
 	for (const change of at.changes) {
 		const next = changed(doc, change, ref.id);
+		const edits = editsOf(doc, change);
 		// oxlint-disable-next-line no-await-in-loop -- each version is on top of the one before
 		row ??= await insertDashboard(tx, { ...ref, author: change.author, doc: next });
 		// oxlint-disable-next-line no-await-in-loop -- in order
@@ -74,7 +84,7 @@ async function takeIn(
 			doc: next,
 			basedOn: version,
 			...(change.message === undefined ? {} : { message: change.message }),
-			...("commands" in change ? { edits: [{ commands: change.commands }] } : {}),
+			...edits,
 		});
 		doc = next;
 	}

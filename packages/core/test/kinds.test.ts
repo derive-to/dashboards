@@ -43,6 +43,11 @@ describe("a kind of the host's own", () => {
 			options: { columns: 6, names: true },
 		});
 		expect(readOptions(ward, { columns: 99 })).toMatchObject({ ok: false });
+		const broken = { ...ward, upgrade: () => JSON.parse("{") as Record<string, unknown> };
+		expect(readOptions(broken, {})).toMatchObject({
+			ok: false,
+			issues: [{ code: "KIND_OPTIONS_INVALID" }],
+		});
 	});
 
 	it("keeps the frame's own options out of the kind's schema", () => {
@@ -88,6 +93,18 @@ describe("registering kinds", () => {
 		expect(registeredKindIssues([ward, ward]).map((i) => i.path)).toEqual([["kinds", 1]]);
 		expect(registeredKindIssues([taken]).length).toBe(1);
 		expect(registeredKindIssues([late]).length).toBe(1);
+		// One whose start reads the host's context, which there is none of here, is asked all the same.
+		const reads = defineKind("reads", {
+			label: "Reads",
+			options: z.object({}).refine(() => Promise.resolve(true)),
+			queries: {},
+			start: ({ context }: { context: { desk: string } }) => ({
+				title: context.desk,
+				options: {},
+				size: { w: 2, h: 2 },
+			}),
+		});
+		expect(registeredKindIssues([reads]).length).toBe(1);
 	});
 
 	it("starts every one of the library's own kinds with options it accepts", () => {

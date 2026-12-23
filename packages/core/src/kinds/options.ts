@@ -67,6 +67,18 @@ function checked(
 	};
 }
 
+/** Options in their current shape, or what went wrong as the kind's own `upgrade` made them so. */
+function upgraded(kind: WidgetKind, own: Readonly<Record<string, unknown>>) {
+	if (kind.upgrade === undefined) return own;
+	try {
+		const current: unknown = kind.upgrade(own);
+		if (isRecord(current)) return current;
+		return `The upgrade of kind "${kind.name}" did not return an object of options.`;
+	} catch (error) {
+		return `The upgrade of kind "${kind.name}" failed: ${error instanceof Error ? error.message : String(error)}`;
+	}
+}
+
 /** Reads a widget's options with its kind (`ReadOptions`); `path` is where its display is. */
 export function readOptions(
 	kind: WidgetKind,
@@ -74,17 +86,8 @@ export function readOptions(
 	path: Issue["path"] = [],
 ): ReadOptions {
 	const { own } = partedDisplay(display);
-	const current = kind.upgrade === undefined ? own : kind.upgrade(own);
-	if (!isRecord(current))
-		return {
-			ok: false,
-			issues: [
-				{
-					code: "KIND_OPTIONS_INVALID",
-					message: `The upgrade of kind "${kind.name}" did not return an object of options.`,
-					path,
-				},
-			],
-		};
+	const current = upgraded(kind, own);
+	if (typeof current === "string")
+		return { ok: false, issues: [{ code: "KIND_OPTIONS_INVALID", message: current, path }] };
 	return checked(kind, current, { code: "KIND_OPTIONS_INVALID", path });
 }

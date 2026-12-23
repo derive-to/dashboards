@@ -244,6 +244,9 @@ describe("a host's own kinds", () => {
 		await waitFor(() => {
 			expect(reads).toHaveLength(1);
 		});
+		// Rows that answer something else are not drawn, even with no others to show.
+		reads[0]?.give(rows(undefined, "Stray"));
+		expect(screen.queryByText("Stray")).toBeNull();
 		reads[0]?.give(rows(reads[0].request, "First"));
 		fireEvent.click(await screen.findByRole("button", { name: "First" }));
 		expect(open).toHaveBeenCalledTimes(1);

@@ -239,12 +239,12 @@
 		cursor: pointer;
 	}
 	.dd-count:disabled {
-		color: var(--dd-muted);
+		color: color-mix(in srgb, var(--dd-ink) 45%, var(--dd-muted));
 		cursor: default;
 	}
 	.dd-save-state {
 		margin-inline-end: auto;
-		color: var(--dd-muted);
+		color: color-mix(in srgb, var(--dd-ink) 45%, var(--dd-muted));
 		white-space: nowrap;
 	}
 	/* With the side panel open the bar is narrower: the saved state goes, the rest stays on one line. */
@@ -6197,14 +6197,8 @@
 		.dd-item,
 		.dd-drill-bar-row,
 		.dd-drill-see,
-		.dd-widths > button::after {
-			content: attr(data-share);
-			margin-inline: auto;
-			font-size: 13px;
-		}
-		.dd-widths > button > span {
-			display: none;
-		}
+		.dd-draft-bar button,
+		.dd-tile-actions :is(button, .dd-tile-rows),
 		.dd-widths > button,
 		.dd-add > button,
 		.dd-select-bar .dd-button,
@@ -6213,8 +6207,19 @@
 		.dd-column-menu .dd-tab-item {
 			min-block-size: 44px;
 		}
-		.dd-drill-icon {
+		.dd-drill-icon,
+		.dd-draft-bar button,
+		.dd-tile-actions :is(button, .dd-tile-rows) {
 			min-inline-size: 44px;
+		}
+		/* A finger reads the share a preset is of the board, not a drawing of it. */
+		.dd-widths > button::after {
+			content: attr(data-share);
+			margin-inline: auto;
+			font-size: 13px;
+		}
+		.dd-widths > button > span {
+			display: none;
 		}
 		.dd-drill-search,
 		.dd-drill-more-button {

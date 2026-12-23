@@ -70,12 +70,15 @@ function useRequest(
 	);
 }
 
-/** The rows to draw of what a read gave: those asked for, else the last that were, being updated. */
+/**
+ * The rows a read gave to draw: those asked for, or the ones it offers while they load. Rows it
+ * says are ready but that answer another question are neither.
+ */
 function drawnOf(data: OwnData, key: string): { rows: OwnRows; updating: boolean } | undefined {
 	if (data.state === "failed") return undefined;
-	const rows = data.state === "ready" ? data.rows : data.before;
-	if (rows === undefined) return undefined;
-	return { rows, updating: data.state !== "ready" || rows.for !== key };
+	if (data.state === "loading")
+		return data.before === undefined ? undefined : { rows: data.before, updating: true };
+	return data.rows.for === key ? { rows: data.rows, updating: false } : undefined;
 }
 
 type Failed = Extract<OwnData, { state: "failed" }>;

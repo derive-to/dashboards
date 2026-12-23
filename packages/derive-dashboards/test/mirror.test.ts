@@ -1,7 +1,7 @@
 import { type Draft, newDoc, type Published } from "@derive-to/dashboards-core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { call } from "./fixture";
-import { boardNow, dash, during, note, oldSave, place, prepare } from "./mirror-fixture";
+import { adapter, boardNow, dash, during, note, oldSave, place, prepare } from "./mirror-fixture";
 
 /**
  * A product's own table and the library's, both written, neither losing a save (`Mirror`,
@@ -96,6 +96,23 @@ describe("a dashboard kept in step with the host's own table", () => {
 		await made("ours");
 		await ask("/dashboards/archive", { dashboardId: "ours" });
 		expect(await boardNow("ours")).toBeUndefined();
+	});
+
+	it("keeps what a save changed as edits, given whole or not", async () => {
+		await made("whole");
+		await ask("/dashboards/get", { dashboardId: "whole" });
+		await oldSave("whole", "a", (b) => ({ ...b, name: "Later" }));
+		during.whole = true;
+		await ask("/dashboards/get", { dashboardId: "whole" });
+		delete during.whole;
+		const version = await adapter.findOne({
+			table: "dd_dashboard_version",
+			where: [
+				{ field: "dashboard_id", value: "whole" },
+				{ field: "n", value: 2 },
+			],
+		});
+		expect(JSON.stringify(version?.edits)).toContain("Later");
 	});
 
 	it("takes each save in once, however many read at the same moment", async () => {
