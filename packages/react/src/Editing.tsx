@@ -13,6 +13,7 @@ import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
 import { viewOf } from "./kinds/made";
 import { opensOf } from "./kinds/opens";
+import type { KindView } from "./kinds/types";
 import { lazyPart } from "./lazy";
 
 /**
@@ -233,16 +234,24 @@ export type BuilderOptions = Pick<
 /** The pages a host's kinds are edited on, loaded when one is first opened. */
 const KindEditPage = lazyPart(async () => (await import("./kinds/EditPages")).KindEditPage);
 
+const kindOf = ({ kind, doc, widgetId }: EditPageProps) =>
+	kind ?? (widgetId === undefined ? undefined : doc.widgets[widgetId]?.kind);
+
+/**
+ * Whether a widget is a chart like the library's, which may become another: a saved one that
+ * reads one query named "main". A new one begins as its kind starts one, whatever it asks.
+ */
+const isChart = (view: KindView, { widgetId }: EditPageProps) =>
+	widgetId !== undefined && Object.keys(view.kind.queries).join() === "main";
+
 /** A widget's page, in the dashboard's place: its kind's own, or the builder. */
 export function EditPage(props: EditPageProps) {
 	const { renderers } = useDashboards();
-	const kind = props.kind ?? props.doc.widgets[props.widgetId ?? ""]?.kind;
+	const kind = kindOf(props);
 	const view = kind === undefined ? undefined : viewOf(renderers[kind]);
 	const opens = opensOf(renderers, kind);
-	// A kind that reads one query named "main" is a chart like the library's, and may become one.
-	const asMain = view === undefined || Object.keys(view.kind.queries).join() === "main";
-	if (view === undefined || opens === "nothing" || (asMain && opens === "builder"))
-		return <BuildPage {...props} />;
+	if (view === undefined || opens === "nothing") return <BuildPage {...props} />;
+	if (opens === "builder" && isChart(view, props)) return <BuildPage {...props} />;
 	return <KindEditPage {...props} view={view} opens={opens} />;
 }
 

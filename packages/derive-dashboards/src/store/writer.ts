@@ -1,6 +1,6 @@
 import type { DashAdapter, DashboardStore } from "@derive-to/dashboards-core";
 import { draftMethods } from "./editor";
-import { inStep } from "./mirror";
+import { allInStep, inStep } from "./mirror";
 import { publishMethods } from "./publisher";
 import { createReader } from "./reader";
 import type { StoreRules } from "./rules";
@@ -16,7 +16,10 @@ export function createStore(db: DashAdapter, rules: StoreRules = {}): DashboardS
 			if ("id" in a.ref) await inStep(db, rules.mirror, { tenant: a.tenant, id: a.ref.id });
 			return reader.get(a);
 		},
-		list: (a) => reader.list(a),
+		list: async (a) => {
+			await allInStep(db, rules.mirror, a.tenant);
+			return reader.list(a);
+		},
 		getVersion: (a) => reader.getVersion(a),
 		...draftMethods(db, rules),
 		...publishMethods(db, rules),

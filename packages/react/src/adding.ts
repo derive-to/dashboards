@@ -1,4 +1,5 @@
 import {
+	arrangeCommands,
 	type CommandBody,
 	freeSpot,
 	insertedBelow,
@@ -28,8 +29,5 @@ export function addCommands(a: {
 	};
 	if (below === undefined || !tab.layout.some((item) => item.widget === below)) return [add];
 	const block = [{ widget: id, x: 0, y: 0, ...size }];
-	return [
-		add,
-		{ type: "tab.arrange", id: tab.id, layout: insertedBelow(tab.layout, below, block) },
-	];
+	return [add, ...arrangeCommands(tab, insertedBelow(tab.layout, below, block))];
 }

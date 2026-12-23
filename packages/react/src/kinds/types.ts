@@ -2,6 +2,7 @@ import type {
 	Control,
 	DateRange,
 	Doc,
+	Issue,
 	KindQueries,
 	Note,
 	OptionsInputOf,
@@ -36,6 +37,7 @@ export type TileColumn = {
 	type: ColumnType;
 	/** A group the rows are split by, or a measure of them; unsaid of a tile's own rows, unless it says. */
 	part?: "group" | "measure";
+	/** Whether rows can be ordered by it: by `Ready.sort` where there is one, else here, by `useTable`. */
 	sortable: boolean;
 };
 
@@ -55,8 +57,8 @@ export type TileRow = {
 /** Which column rows are ordered by, and which way. */
 export type SortBy = { id: string; way: "ascending" | "descending" };
 
-/** A query's answer, or a tile's own rows, ready to draw. No rows is an answer too. */
-export type Ready = {
+/** Rows ready to draw, a query's or a tile's own. No rows is an answer too. */
+type ReadyRows = {
 	state: "ready";
 	columns: readonly TileColumn[];
 	rows: readonly TileRow[];
@@ -68,14 +70,27 @@ export type Ready = {
 	updating?: true;
 	/** Reads the rows after these. */
 	more?: () => void;
-	/** How the rows are ordered, and how to ask for another order of all of them. */
+	/**
+	 * How the rows are ordered, and how to ask for another order of all of them: of rows a tile
+	 * reads itself. A query's answer is all here, so `useTable` orders it.
+	 */
 	sorted?: SortBy | undefined;
 	sort?: (by: SortBy | undefined) => void;
+};
+
+/** A query's answer, ready to draw. */
+export type Ready = ReadyRows & {
 	/** The same rows as the library's own renderers read them, to hand to one of those. */
 	answer: TileAnswer;
-	/** What the widget stores as this question, to set one beside another; none for rows a tile reads itself. */
+	/** What the widget stores as this question, to set one beside another. */
 	query?: StoredQuery;
 };
+
+/** Rows as an answer has them, that no query asked for: there is no receipt of how they were read. */
+export type OwnAnswer = Omit<TileAnswer, "receipt">;
+
+/** A tile's own rows, ready to draw. */
+export type OwnReady = ReadyRows & { answer: OwnAnswer };
 
 /** What a query a kind can be drawn without came to. */
 export type TileData =
@@ -145,11 +160,14 @@ type Common<K extends AnyKind> = Frame & {
 
 export type TileProps<K extends AnyKind> = Common<K> & { data: SlotData<QueriesOf<K>> };
 /** A tile that brings its own rows (`useData`). */
-export type OwnTileProps<K extends AnyKind> = Common<K> & { data: { own: Ready } };
+export type OwnTileProps<K extends AnyKind> = Common<K> & { data: { own: OwnReady } };
 
 /** What a page for one widget gives its editor. The page has the title, Save and Cancel. */
 export type EditorProps<K extends AnyKind> = {
+	/** With `issues`, what was typed is in it as it was typed, over the last that fitted. */
 	options: OptionsOf<K>;
+	/** What does not fit of what was typed, by option. The page says each, and saves once there is none. */
+	issues?: readonly Issue[];
 	update: Update<OptionsInputOf<K>>;
 	queries: Readonly<Partial<Record<Extract<keyof QueriesOf<K>, string>, StoredQuery>>>;
 	setQuery: (name: Extract<keyof QueriesOf<K>, string>, query: StoredQuery) => void;
@@ -207,6 +225,9 @@ export type ViewParts<K extends AnyKind> = Shown<K> & {
 	useData?: undefined;
 };
 
+/** A kind that asks for no query: the only one that reads rows of its own. */
+export type AsksNothing<K extends AnyKind> = [keyof QueriesOf<K>] extends [never] ? K : never;
+
 /** How a kind that asks for nothing is drawn from rows it reads itself. */
 export type OwnViewParts<K extends AnyKind> = Shown<K> & {
 	Tile: ComponentType<OwnTileProps<K>>;
@@ -217,7 +238,9 @@ export type OwnViewParts<K extends AnyKind> = Shown<K> & {
 /** A kind and how it is drawn, as a provider takes it (`kindView`). */
 export type KindView = {
 	readonly kind: AnyKind;
-	readonly Tile: ComponentType<OwnTileProps<AnyKind> & { data: Record<string, TileData> }>;
+	readonly Tile: ComponentType<
+		Common<AnyKind> & { data: Readonly<Record<string, TileData | OwnReady>> }
+	>;
 	readonly Editor?: ComponentType<EditorProps<AnyKind>>;
 	readonly useData?: OwnViewParts<AnyKind>["useData"];
 	readonly icon?: ReactNode;

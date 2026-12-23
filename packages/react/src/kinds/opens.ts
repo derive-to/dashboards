@@ -37,7 +37,7 @@ export const offeredKinds = (renderers: Renderers): KindView[] =>
 export function startOf(
 	view: KindView,
 	at: { scope: Scope; tab: TabId; context: unknown },
-): { widget: Widget; size: KindSize } {
+): { widget: Widget; size: KindSize; titled: boolean } {
 	const { kind } = view;
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `kindView` tied the view to its kind's context; the provider holds the host's own
 	const start = kind.start({ ...at, context: at.context as never });
@@ -46,6 +46,7 @@ export function startOf(
 	const named = kind.title === "optional" ? "" : kind.label;
 	return {
 		size: start.size,
+		titled: start.title !== undefined,
 		widget: {
 			kind: kind.name,
 			title: start.title ?? named,

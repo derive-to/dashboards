@@ -11,6 +11,7 @@ import { useArrange } from "./arrange";
 import { Cell } from "./Cell";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
+import { focusIn } from "./focus-tile";
 import type { EntryCalls } from "./kinds/entry";
 import { lazyPart } from "./lazy";
 import type { Ghost, Mark } from "./marks";
@@ -58,17 +59,6 @@ const cellAt = (target: EventTarget) =>
 	target instanceof Element
 		? target.closest<HTMLElement>(".dd-cell")?.dataset["widget"]
 		: undefined;
-
-/** Focuses the first of `selectors` that matches in a widget's cell, once it is drawn. */
-function focusIn(widget: string, ...selectors: readonly string[]) {
-	requestAnimationFrame(() => {
-		const cell = document.querySelector(`.dd-cell[data-widget="${CSS.escape(widget)}"]`);
-		const found = selectors
-			.map((s) => cell?.querySelector(s))
-			.find((e): e is HTMLElement => e instanceof HTMLElement);
-		found?.focus();
-	});
-}
 
 /** Stacked on a phone, a tile passes its neighbour in reading order (core's `stepCommands`), in one edit. */
 function useStep(edit: DraftEditor, current: Tab) {

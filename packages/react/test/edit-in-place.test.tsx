@@ -46,7 +46,7 @@ const noteView = kindView(note, {
 
 const menu = defineKind("menu", {
 	label: "Menu",
-	options: z.object({ dish: z.string(), price: z.number().exactOptional() }),
+	options: z.object({ dish: z.string().min(1), price: z.number().exactOptional() }),
 	queries: {},
 	start: () => ({ options: { dish: "Soup" }, size: { w: 6, h: 4 } }),
 });
@@ -180,6 +180,25 @@ describe("a component with a page of its own", () => {
 	});
 });
 
+describe("an option cleared to type another", () => {
+	it("stays in its field, says what is wrong, and is saved once it fits", async () => {
+		const { applied } = page({});
+		fireEvent.click(await screen.findByRole("button", { name: "Edit Lunch" }));
+		const field = await screen.findByRole<HTMLInputElement>("textbox", { name: "Dish" });
+		const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
+		fireEvent.change(field, { target: { value: "" } });
+		expect(screen.getByRole("textbox", { name: "Dish" })).toBe(field);
+		expect(field.value).toBe("");
+		expect(screen.getByRole("alert").textContent).toContain("dish");
+		expect(save.disabled).toBe(true);
+		fireEvent.change(field, { target: { value: "Stew" } });
+		expect(screen.queryByRole("alert")).toBeNull();
+		fireEvent.click(save);
+		expect(await screen.findByText("Today: Stew")).toBeTruthy();
+		expect(applied).toHaveLength(1);
+	});
+});
+
 describe("Add widget", () => {
 	it("lists the host's components, and puts the person in the one added", async () => {
 		const { applied } = page({});
@@ -206,6 +225,31 @@ describe("Add widget", () => {
 		fireEvent.click(await screen.findByRole("button", { name: /Add widget/u }));
 		expect(await screen.findByRole("combobox")).toBeTruthy();
 	});
+
+	it.each(["main", "level"])(
+		"opens the builder on what a kind starts one as: %s",
+		async (query) => {
+			const gauge = () =>
+				kindView(
+					defineKind(query, {
+						label: `Gauge ${query}`,
+						options: z.object({}),
+						queries: { [query]: "required" },
+						start: () => ({
+							title: `Tasks by ${query}`,
+							options: {},
+							size: { w: 3, h: 2 },
+							queries: { [query]: count },
+						}),
+					}),
+					{ Tile: () => null },
+				);
+			page({ kinds: [gauge()] });
+			fireEvent.click(await screen.findByRole("button", { name: /Add widget/u }));
+			fireEvent.click(await screen.findByRole("button", { name: `Gauge ${query}` }));
+			expect(await screen.findByDisplayValue(`Tasks by ${query}`)).toBeTruthy();
+		},
+	);
 
 	it("opens the host's own panel in its place", async () => {
 		page({

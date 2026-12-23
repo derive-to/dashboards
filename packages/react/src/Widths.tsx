@@ -2,6 +2,12 @@ import { GRID_COLUMNS } from "@derive-to/dashboards-core";
 import { useDashboards } from "./context";
 import { WIDTHS } from "./tile-steps";
 
+/** The share of a row a width is, where there is no pointer to rest on it: 1/4, and 1 for all of it. */
+const shareOf = (w: number) =>
+	w === GRID_COLUMNS ? "1" : `${String(w / shared(w))}/${String(GRID_COLUMNS / shared(w))}`;
+const shared = (w: number, rest = GRID_COLUMNS % w): number =>
+	rest === 0 ? w : shared(rest, w % rest);
+
 /** The widths a tile can take by name, on one line, each drawn as the share of the row it is. */
 export function Widths(props: {
 	/** In a menu its arrow keys reach them; on a panel Tab does. */
@@ -25,6 +31,7 @@ export function Widths(props: {
 					aria-checked={now === w}
 					aria-label={messages.widthOf(w)}
 					title={messages.widthOf(w)}
+					data-share={shareOf(w)}
 					onClick={() => {
 						pick(w);
 					}}

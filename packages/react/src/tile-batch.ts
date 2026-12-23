@@ -1,6 +1,5 @@
 import {
 	MAX_TILES_PER_REQUEST,
-	type TileAnswer,
 	type TileLine,
 	type TileResult,
 	type TilesRequest,
@@ -16,28 +15,40 @@ const isRefused = (line: Line) => !line.ok || line.result.unreadable === true;
 /** A tile of one query, which is its own. */
 const ALONE: Asked = { lead: "main", others: [] };
 
-/** One collector per widget per request. Publish one complete result, even out of order. */
+/** One collector per widget per request. It gives the tile's result once every query it needs is
+ * in, whatever their order, and again as each it can be drawn without comes. */
 function collector({ lead, others, optional }: Asked) {
-	const answers = new Map<string, TileResult>();
-	let own: TileAnswer | undefined;
+	const names = [lead, ...others];
+	const needed = names.filter((name) => optional?.has(name) !== true);
+	const came = new Map<string, TileResult>();
 	let settled = false;
-	// A tile can be drawn without a query its kind does not need: its refusal is that one's alone.
-	const needs = (name: string) => name === lead || optional?.has(name) !== true;
 	return (slot: Slot, line: Line): Line | undefined => {
 		if (settled) return;
 		const name = slot.query ?? "main";
-		if (isRefused(line) && needs(name)) {
+		if (isRefused(line) && needed.includes(name)) {
 			settled = true;
 			return line;
 		}
-		if (!line.ok) answers.set(name, { widgetId: slot.widgetId, error: line.error });
-		else if (name === lead) own = line.result;
-		else answers.set(name, line.result);
-		if (own === undefined || answers.size !== others.length) return;
-		settled = true;
-		const result = withAnswers(own, Object.fromEntries(answers), lead);
+		came.set(name, line.ok ? line.result : { widgetId: slot.widgetId, error: line.error });
+		if (!needed.every((need) => came.has(need))) return;
+		const waiting = came.size < names.length;
+		const own = firstRead(names, came);
+		// Not one of its queries could be read: the tile says so itself, and can be tried again.
+		if (own === undefined) return waiting ? undefined : line;
+		const rest = Object.fromEntries([...came].filter(([other]) => other !== own.name));
+		const result = withAnswers(own.answer, rest, { lead: own.name, waiting });
 		return { i: line.i, ok: true, result };
 	};
+}
+
+/** The first of a tile's queries that was read: the one its drill, notes and file are of. */
+function firstRead(names: readonly string[], came: ReadonlyMap<string, TileResult>) {
+	const [first] = names.flatMap((name) => {
+		const answer = came.get(name);
+		const isRead = answer !== undefined && !("error" in answer) && answer.unreadable !== true;
+		return isRead ? [{ name, answer }] : [];
+	});
+	return first;
 }
 
 /** Budget query references, keeping every widget in one stream. The protocol identifies

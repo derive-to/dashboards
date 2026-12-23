@@ -2979,7 +2979,19 @@ export const wardMap = defineKind("ward-map", {
 	label: "Ward map",
 	options: z.object({ short: z.number().int().min(0).default(2) }),
 	queries: { beds: "required" },
-	start: () => ({ title: "Free beds", options: {}, size: { w: 6, h: 4 }, queries: { beds } }),
+	start: () => ({
+		title: "Free beds",
+		options: {},
+		size: { w: 6, h: 4 },
+		queries: {
+			beds: {
+				kind: "aggregate",
+				source: "bed",
+				measures: [{ id: "free", measure: "bed.free" }],
+				dimensions: [{ id: "ward", member: "bed.ward" }],
+			},
+		},
+	}),
 });
 ```
 
@@ -2990,11 +3002,14 @@ import { kindView, type TileProps } from "derive-dashboards/react";
 function WardMap({ data, options }: TileProps<typeof wardMap>) {
 	return (
 		<ul>
-			{data.beds.rows.map((row) => (
-				<li key={row.id} data-short={Number(row.value("free")) <= options.short}>
-					{row.text("ward")} <b {...row.mark("free")}>{row.text("free")}</b>
-				</li>
-			))}
+			{data.beds.rows.map((row) => {
+				const free = row.value("free");
+				return (
+					<li key={row.id} data-short={typeof free === "number" && free <= options.short}>
+						{row.text("ward")} <b {...row.mark("free")}>{row.text("free")}</b>
+					</li>
+				);
+			})}
 		</ul>
 	);
 }
@@ -3014,7 +3029,7 @@ map, a sales goal of two queries, a newsroom's text and its own rows, and a bill
 | --- | --- |
 | `label` | What a person calls it. |
 | `title` | `"optional"` where one may have no title. Its frame then keeps only its actions. |
-| `options` | Its options, as any Standard Schema (zod, valibot, arktype). It answers at once. `keepDateRange`, `keepFilters` and `empty` are every widget's, and never in it. |
+| `options` | Its options, as any Standard Schema of an object (zod, valibot, arktype); a list goes under a key of it. It answers at once. `keepDateRange`, `keepFilters` and `empty` are every widget's, and never in it. |
 | `queries` | The queries it asks, by name: `"required"`, or `"optional"` where it can be drawn without. `{}` asks for nothing. |
 | `start({ scope, tab, context })` | What a new one is: `{ title?, options, size, queries? }`. |
 | `add` | `opens`: the query `"builder"` (as it is for a kind that asks for one query), the kind's own `Editor` as a `"page"`, or `"nothing"`. `group` heads it in the panel; `offered: false` leaves it out. |
@@ -3024,7 +3039,7 @@ map, a sales goal of two queries, a newsroom's text and its own rows, and a bill
 | `kindView(kind, …)` | |
 | --- | --- |
 | `Tile` | Draws one. |
-| `Editor` | A page of its own to edit one in, given `options`, `update`, `queries`, `setQuery` and `removeQuery`. The page around it has the title, Save and Cancel. |
+| `Editor` | A page of its own to edit one in, given `options`, `issues`, `update`, `queries`, `setQuery` and `removeQuery`. The page around it has the title, Save and Cancel, and says what does not fit: until it does, `options` has what was typed over the last that did. |
 | `useData` | For a kind that asks for no query: a hook that gives [rows of its own](#rows-of-its-own). |
 | `icon` | Beside its label under Add widget. |
 
@@ -3036,8 +3051,8 @@ library says loading and failed itself. An optional one is `{ state: "none" }`, 
 
 | Of a ready answer | |
 | --- | --- |
-| `rows` | Each with `value(column)` (a number, a text, a yes or no, or null), `text(column, { places? })` as the library writes it, and `mark(column?)`, which an element spreads to open what is behind it. Columns are named by the ids the widget's query gives its entries. |
-| `columns`, `total`, `count`, `more`, `sort`, `sorted` | What there is, the row that adds the others up, and how to ask for more rows or another order. |
+| `rows` | Each with `value(column)` (a number, a text, a yes or no, or null), `text(column, { places? })` as the library writes it, and `mark(column?)`, which an element spreads to open what is behind it. Columns are named by the ids the widget's query gives its entries. Only the first query the kind names that was read opens records: required ones come first. On any other `mark` is undefined. |
+| `columns`, `total`, `count`, `more`, `sort`, `sorted` | What there is, the row that adds the others up, and how to ask for more rows or another order. `sort` is there for [rows of its own](#rows-of-its-own); a query's rows are all here, and [`useTable`](#a-table-of-your-own) orders them. |
 | `updating` | The rows are to the question before: the next are on their way. |
 | `answer`, `query` | The whole answer with its receipt, as the library's own renderers read it, and the question as the widget stores it. |
 
@@ -3094,7 +3109,8 @@ kindView(stories, {
 ```
 
 `request.key` changes when anything the rows depend on does: the options, the dashboard's filters
-and dates, the viewer's picks and the order asked for. Give back in `for` the key the rows answer,
+and dates, the viewer's picks, the provider's `context` and the order asked for. A widget with
+`keepDateRange` or `keepFilters` is asked for with no dates or no filter picks but its own. Give back in `for` the key the rows answer,
 so rows that arrive late are never taken for the ones asked since. A row's `open` runs when it is
 pressed, a column with `sortable: true` can be ordered by (`request.sort`, of every row), and
 `csv()` gives every row where a page holds only some.

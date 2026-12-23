@@ -129,6 +129,42 @@ describe("saving a whole document (dash.store())", () => {
 		expect((await boardNow("imported"))?.name).toBe("Renamed");
 	});
 
+	it("answers a retry of a save that changed nothing as it did, whatever was saved since", async () => {
+		const quiet = { tenant, id: "quiet", author, document: placed };
+		await store.saveDocument({ ...quiet, requestId: "first" });
+		const same = { ...quiet, requestId: "same", expectedHead: 1 };
+		expect((await store.saveDocument(same)).version).toBe(1);
+		const theirs = { ...placed, meta: { title: "Theirs" } };
+		await store.saveDocument({ ...quiet, document: theirs, requestId: "theirs" });
+		expect((await store.saveDocument(same)).version).toBe(1);
+		expect((await store.get({ tenant, ref: { id: "quiet" } }))?.title).toBe("Theirs");
+		await expect(store.saveDocument({ ...same, document: theirs })).rejects.toMatchObject({
+			code: "REQUEST_REUSED",
+		});
+	});
+
+	it("gives the history with every save of the older editor, whoever asks first", async () => {
+		await made("history");
+		await store.get({ tenant, ref: { id: "history" } });
+		await oldSave("history", "a", (b) => ({ ...b, name: "Later" }));
+		const since = await store.versionsSince({ tenant, id: "history", after: 1 });
+		expect(since.map((v) => v.doc.meta.title)).toEqual(["Later"]);
+	});
+
+	it("lists a board only the older editor has saved, as the endpoint does", async () => {
+		await made("listed");
+		const { items } = await store.list({ tenant, limit: 50 });
+		expect(items.map((item) => item.id)).toContain("listed");
+	});
+
+	it("refuses a document its edits could not make, and saves nothing", async () => {
+		const [tab] = placed.tabs;
+		const blank = { ...placed, tabs: [{ ...tab, title: " " }] };
+		const save = { tenant, id: "quiet", author, document: blank, requestId: "blank" };
+		await expect(store.saveDocument(save)).rejects.toMatchObject({ code: "EDIT_REFUSED" });
+		expect((await store.get({ tenant, ref: { id: "quiet" } }))?.currentVersion).toBe(2);
+	});
+
 	it("gives every version after one, oldest first", async () => {
 		const seen = await store.versionsSince({ tenant, id: "imported", after: 0 });
 		expect(seen.map((v) => [v.version, v.doc.meta.title])).toEqual([

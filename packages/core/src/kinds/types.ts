@@ -50,6 +50,7 @@ export type KindDefinition<
 	/**
 	 * What its options are, as any Standard Schema (zod, valibot, arktype). It answers at once:
 	 * a schema that answers later is refused, since a write waits for nothing but its database.
+	 * They are an object: a list or a single value goes under a key of it.
 	 */
 	options: Schema;
 	queries: Queries;

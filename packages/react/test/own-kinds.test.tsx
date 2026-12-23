@@ -219,6 +219,7 @@ describe("a host's own kinds", () => {
 						Sort
 					</button>
 					<p>{UPDATING[String(own.updating === true)]}</p>
+					<p>Order: {String(own.sorted?.way)}</p>
 					{own.rows.map((row) => (
 						<p key={row.id} {...row.mark()}>
 							{row.text("title")}
@@ -252,15 +253,61 @@ describe("a host's own kinds", () => {
 			expect(reads).toHaveLength(2);
 		});
 		expect(reads[1]?.request.sort).toEqual({ id: "title", way: "descending" });
+		// The rows still shown are in the order they came in, not the one asked for since.
+		expect(screen.getByText("Order: undefined")).toBeTruthy();
 		reads[1]?.give(rows(reads[0]?.request, "Late"));
 		expect(await screen.findByText("Updating")).toBeTruthy();
 		expect(screen.queryByText("Late")).toBeNull();
 		reads[1]?.give(rows(reads[1].request, "Second"));
 		expect(await screen.findByText("Second")).toBeTruthy();
+		expect(screen.getByText("Order: descending")).toBeTruthy();
 		// It asks the server for nothing, and its rows are offered as a file.
 		expect(made.asked).toEqual([]);
 		expect([...seen.desks]).toEqual(["city"]);
 		expect(screen.getByRole("button", { name: /CSV/u })).toBeTruthy();
+	});
+
+	it("asks for its rows again for another context, and by its own dates and filters where kept", async () => {
+		const asked: OwnRequest[] = [];
+		const view = kindView(stories, {
+			useData: ({ request }) => {
+				asked.push(request);
+				return { state: "loading" };
+			},
+			Tile: () => null,
+		});
+		const scope = {
+			bySource: {},
+			dateRange: { last: 7, unit: "day", includeCurrent: true } as const,
+		};
+		const shown = async (display: Record<string, unknown>, context?: object) => {
+			asked.length = 0;
+			const own = board({ w: { kind: "stories", title: "S", queries: {}, display } });
+			const made = client({ ...own, scope }, () => []);
+			const bound = { ...made.client, contextKey: JSON.stringify(context) };
+			render(
+				<DashboardsProvider
+					client={{ ...made.client, withContext: () => bound }}
+					kinds={[view]}
+					context={context}
+				>
+					<Dashboard id="b" />
+				</DashboardsProvider>,
+			);
+			await waitFor(() => {
+				expect(asked.length).toBeGreaterThan(0);
+			});
+			cleanup();
+			return asked.at(-1);
+		};
+		const [plain, west, kept] = [
+			await shown({ desk: "city" }),
+			await shown({ desk: "city" }, { region: "west" }),
+			await shown({ desk: "city", keepDateRange: true }),
+		];
+		expect(plain?.key).not.toBe(west?.key);
+		expect(plain?.dateRange).toEqual(scope.dateRange);
+		expect([kept?.dateRange, kept?.scope.dateRange]).toEqual([undefined, undefined]);
 	});
 
 	it("refuses two views of one kind, and rows of its own beside a query", () => {
@@ -272,6 +319,7 @@ describe("a host's own kinds", () => {
 			),
 		).toThrow('Two views draw the kind "goal".');
 		expect(() =>
+			// @ts-expect-error a kind that asks for queries reads no rows of its own
 			kindView(goal, { Tile: () => null, useData: () => ({ state: "loading" }) }),
 		).toThrow(/asks for queries/u);
 	});

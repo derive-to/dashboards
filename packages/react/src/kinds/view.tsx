@@ -1,7 +1,7 @@
 import type { TileRenderer, TileRendererProps } from "../renderers/props";
 import { KindTile } from "./KindTile";
 import { madeFrom } from "./made";
-import type { AnyKind, KindView, OwnViewParts, ViewParts } from "./types";
+import type { AnyKind, AsksNothing, KindView, OwnViewParts, ViewParts } from "./types";
 
 /**
  * Draws a kind (`defineKind`): its `Tile`, and where it needs them an `Editor` of a page of its
@@ -9,7 +9,10 @@ import type { AnyKind, KindView, OwnViewParts, ViewParts } from "./types";
  * (`<DashboardsProvider kinds={[…]}>`). A kind of the library's (`kitKinds.table`) can be given
  * one too: the numbers and the builder stay the library's, and the look is yours.
  */
-export function kindView<K extends AnyKind>(kind: K, parts: OwnViewParts<K>): KindView;
+export function kindView<K extends AnyKind>(
+	kind: K & AsksNothing<K>,
+	parts: OwnViewParts<K>,
+): KindView;
 export function kindView<K extends AnyKind>(kind: K, parts: ViewParts<K>): KindView;
 export function kindView(kind: AnyKind, parts: object): KindView {
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the overloads tie a view's parts to its kind; past here a view is drawn by that kind alone

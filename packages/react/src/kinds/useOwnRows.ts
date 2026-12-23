@@ -1,10 +1,17 @@
-import { canonical, type DateRange, isDateRange } from "@derive-to/dashboards-core";
+import {
+	canonical,
+	type DateRange,
+	isDateRange,
+	sharedDisplay,
+	type Widget,
+} from "@derive-to/dashboards-core";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useDashboards } from "../context";
 import { exportRows } from "../export/csv";
 import type { CellFormat, Messages } from "../messages";
 import { BoardFactsContext, OwnFileContext } from "./context";
 import { answerFrom, readyOwn } from "./rows";
-import type { BoardFacts, KindView, OwnData, OwnRequest, OwnRows, Ready, SortBy } from "./types";
+import type { BoardFacts, KindView, OwnData, OwnReady, OwnRequest, OwnRows, SortBy } from "./types";
 
 /** A tile drawn outside a dashboard (in a page that edits one): no filters. */
 const NO_FACTS: Partial<BoardFacts> & Pick<BoardFacts, "scope" | "controls" | "picks"> = {
@@ -20,12 +27,34 @@ function datesOf({ controls, picks, scope }: typeof NO_FACTS): DateRange | undef
 	return picked !== undefined && isDateRange(picked) ? picked : scope.dateRange;
 }
 
+/** What of the dashboard a widget reads by: it may keep its own dates, or take no filter pick. */
+function heldTo(facts: typeof NO_FACTS, display: Widget["display"]): typeof NO_FACTS {
+	const { keepDateRange = false, keepFilters = false } = sharedDisplay(display);
+	if (!keepDateRange && !keepFilters) return facts;
+	const taken = facts.controls.filter(
+		(c) => !(c.kind === "date_range" ? keepDateRange : keepFilters),
+	);
+	const ids = new Set(taken.map((control) => control.id));
+	const { dateRange: _own, ...scope } = facts.scope;
+	return {
+		...facts,
+		scope: keepDateRange ? scope : facts.scope,
+		picks: Object.fromEntries(Object.entries(facts.picks).filter(([id]) => ids.has(id))),
+	};
+}
+
 /** What the rows are asked for now, one object while nothing they depend on changes. */
-function useRequest(options: unknown, sort: SortBy | undefined): OwnRequest {
-	const facts = useContext(BoardFactsContext) ?? NO_FACTS;
+function useRequest(
+	{ options, display }: { options: unknown; display: Widget["display"] },
+	sort: SortBy | undefined,
+): OwnRequest {
+	const { contextKey } = useDashboards();
+	const facts = heldTo(useContext(BoardFactsContext) ?? NO_FACTS, display);
 	const { scope, controls, picks, dashboardId } = facts;
 	const dateRange = datesOf(facts);
-	const key = canonical([options, dashboardId, scope, controls, picks, sort].map((v) => v ?? null));
+	const key = canonical(
+		[options, dashboardId, scope, controls, picks, sort, contextKey].map((v) => v ?? null),
+	);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the key is all of it as text, so an equal request made again is the same.
 	return useMemo(
 		() => ({
@@ -59,20 +88,24 @@ type Failed = Extract<OwnData, { state: "failed" }>;
 export function useOwnRows(a: {
 	read: NonNullable<KindView["useData"]>;
 	options: unknown;
+	display: Widget["display"];
 	context: unknown;
 	format: CellFormat & { messages: Messages };
 	widgetId: string;
-}): Ready | Failed | { state: "loading" } {
-	const { read, options, format, widgetId } = a;
+}): OwnReady | Failed | { state: "loading" } {
+	const { read, options, display, format, widgetId } = a;
 	const [sort, setSort] = useState<SortBy>();
-	const request = useRequest(options, sort);
+	const request = useRequest({ options, display }, sort);
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `kindView` tied the view to its kind's context; the provider holds the host's own
 	const data = read({ options, request, context: a.context as never });
-	const kept = useRef<OwnRows | undefined>(undefined);
+	const kept = useRef<{ rows: OwnRows; sort: SortBy | undefined }>(undefined);
 	const drawn = drawnOf(data, request.key);
 	// The latest rows to what is asked now: what a reader sees while the next question is out.
-	if (drawn !== undefined && !drawn.updating) kept.current = drawn.rows;
-	const rows = drawn !== undefined && !drawn.updating ? drawn.rows : (kept.current ?? drawn?.rows);
+	if (drawn !== undefined && !drawn.updating) kept.current = { rows: drawn.rows, sort };
+	const rows =
+		drawn !== undefined && !drawn.updating ? drawn.rows : (kept.current?.rows ?? drawn?.rows);
+	// How the rows shown are ordered: what is asked for now is not, until its rows are here.
+	const sorted = kept.current?.sort;
 	useOwnFile(rows, format.messages, widgetId);
 	const { locale, messages, timeZone } = format;
 	const ready = useMemo(
@@ -96,9 +129,9 @@ export function useOwnRows(a: {
 		return {
 			...ready,
 			...(rows?.for === request.key ? {} : { updating: true as const }),
-			...(sorts ? { sorted: sort, sort: setSort } : {}),
+			...(sorts ? { sorted, sort: setSort } : {}),
 		};
-	}, [data, ready, rows, request.key, sort]);
+	}, [data, ready, rows, request.key, sorted]);
 }
 
 /** Offers the rows as a file in the tile's menu: every row where the view can read them all. */

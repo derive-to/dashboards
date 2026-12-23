@@ -58,6 +58,18 @@ function inOrder(fixed: readonly LayoutItem[], items: readonly LayoutItem[]): La
 	return [...fixed, ...items].map((item) => placed.get(item.widget) ?? item);
 }
 
+/**
+ * A tab's layout with some of its items put where a command names them and the rest left where
+ * they are, or below what now covers them. Its list keeps its order, unless all of it was named.
+ */
+function arranged(was: readonly LayoutItem[], named: LayoutItem[], rest: LayoutItem[]) {
+	const next = inOrder(inOrder([], named), rest);
+	if (rest.length === 0) return next;
+	const place = new Map(was.map((item, i) => [item.widget, i]));
+	const at = (item: LayoutItem) => place.get(item.widget) ?? was.length;
+	return next.toSorted((a, b) => at(a) - at(b));
+}
+
 function arrangeTab(doc: Doc, c: Extract<TabCommand, { type: "tab.arrange" }>): Outcome {
 	if (!doc.tabs.some((t) => t.id === c.id))
 		return refuse("TAB_UNKNOWN", `There is no tab "${c.id}".`);
@@ -65,7 +77,7 @@ function arrangeTab(doc: Doc, c: Extract<TabCommand, { type: "tab.arrange" }>): 
 	const here = new Set(named.map((item) => item.widget));
 	const tabs = doc.tabs.map((tab) => {
 		const rest = tab.layout.filter((item) => !here.has(item.widget));
-		if (tab.id === c.id) return { ...tab, layout: inOrder(inOrder([], named), rest) };
+		if (tab.id === c.id) return { ...tab, layout: arranged(tab.layout, named, rest) };
 		// A tab a widget left closes up, as when one is moved off it.
 		return rest.length === tab.layout.length ? tab : { ...tab, layout: compact(rest) };
 	});

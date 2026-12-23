@@ -16,9 +16,14 @@ import type { TileRenderer, TileRendererProps } from "./renderers/props";
 const names = Symbol("queries");
 const extra = Symbol("answers");
 const first = Symbol("lead");
+const more = Symbol("waiting");
 type Declared = TileRenderer & { readonly [names]?: readonly string[] };
 type Answers = Readonly<Record<string, TileResult>>;
-type Group = TileAnswer & { readonly [extra]?: Answers; readonly [first]?: string };
+type Group = TileAnswer & {
+	readonly [extra]?: Answers;
+	readonly [first]?: string;
+	readonly [more]?: boolean;
+};
 
 /**
  * The queries a tile reads beside or in place of "main": the one its drill, notes and file are of
@@ -96,9 +101,17 @@ export function availableKinds(renderers: Readonly<Record<string, TileRenderer>>
 	);
 }
 
-export function withAnswers(main: TileAnswer, answers: Answers, lead = "main"): Group {
-	return { ...main, [extra]: answers, [first]: lead };
+/** A tile's own answer with the others read with it; `waiting` while one it can be drawn without is out. */
+export function withAnswers(
+	main: TileAnswer,
+	answers: Answers,
+	{ lead = "main", waiting = false }: { lead?: string | undefined; waiting?: boolean } = {},
+): Group {
+	return { ...main, [extra]: answers, [first]: lead, [more]: waiting };
 }
+
+/** Whether a query the tile can be drawn without has still to answer. */
+export const isWaiting = (answer: Group) => answer[more] === true;
 
 export function answersOf(main: Group) {
 	return main[extra];

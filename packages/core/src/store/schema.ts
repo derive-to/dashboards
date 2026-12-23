@@ -50,6 +50,8 @@ export const TABLES = {
 			request_id: optionalText,
 			/** A hash of the document that request made, so the same id sent for another is refused. */
 			request_digest: optionalText,
+			/** The last whole saves that changed nothing, so a retry of one answers as it did. */
+			quiet_saves: { type: "json", nullable: true },
 			archived_at: { type: "timestamp", nullable: true },
 			created_at: at,
 			updated_at: at,

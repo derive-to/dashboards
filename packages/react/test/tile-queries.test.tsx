@@ -18,7 +18,7 @@ import {
 	withQueries,
 } from "../src/index";
 import { tileBatch } from "../src/tile-batch";
-import { answeredWith, answersOf, withAnswers } from "../src/tile-queries";
+import { type Asked, answeredWith, answersOf, isWaiting, withAnswers } from "../src/tile-queries";
 import { createTileStore } from "../src/tile-store";
 import { type TileSource, useTiles } from "../src/useTiles";
 import { client as builderClient } from "./builder-client";
@@ -395,4 +395,53 @@ it("reuses only matching groups during a failed refresh", async () => {
 		expect(store.shown("open", "refresh", "source", names)).toBe(failed);
 		expect(store.stale("open", "refresh", names)).toBeUndefined();
 	}
+});
+
+const goal = { lead: "main", others: ["other"], optional: new Set(["other"]) };
+const refusal = (i: number) =>
+	({ i, ok: false, error: { code: "TILE_FAILED", message: "No" } }) as const;
+const read = (asked: Asked, lines: readonly Extract<TileLine, { i: number }>[]) => {
+	const batch = tileBatch([["open", "key"]], new Map([["open", asked]]));
+	return lines.map((line) => batch.accept(line)?.line);
+};
+const shownOf = (line: TileLine | undefined) =>
+	line !== undefined && "ok" in line && line.ok
+		? { rows: line.result.rows, others: answersOf(line.result), waiting: isWaiting(line.result) }
+		: line;
+
+it("draws a tile once what it needs is in, and again when an optional query comes", () => {
+	const [early, late] = read(goal, [ok(0, 5), ok(1, 3)]);
+	expect(shownOf(early)).toEqual({ rows: [[5]], others: {}, waiting: true });
+	expect(shownOf(late)).toEqual({ rows: [[5]], others: { other: answer(3) }, waiting: false });
+	const [before, both] = read(goal, [ok(1, 3), ok(0, 5)]);
+	expect(before).toBeUndefined();
+	expect(shownOf(both)).toEqual(shownOf(late));
+});
+
+it("draws a tile whose queries are all optional from any that was read", () => {
+	const asked = { ...goal, optional: new Set(["main", "other"]) };
+	const [none, second] = read(asked, [refusal(0), ok(1, 3)]);
+	expect(none).toBeUndefined();
+	expect(shownOf(second)).toEqual({
+		rows: [[3]],
+		others: { main: { widgetId: "open", error: { code: "TILE_FAILED", message: "No" } } },
+		waiting: false,
+	});
+	expect(read(asked, [refusal(0), refusal(1)])).toEqual([undefined, refusal(1)]);
+});
+
+it("asks again for a tile whose optional query never came", async () => {
+	const draw = vi.fn<() => void>();
+	const store = createTileStore(draw);
+	const partial = withAnswers(answer(5), {}, { waiting: true });
+	store.put("open", "key", partial);
+	await expect.poll(() => draw.mock.calls.length).toBe(1);
+	expect(store.shown("open", "key")).toBe(partial);
+	expect([store.answered("key"), store.has("key")]).toEqual([true, false]);
+	store.put("open", "key", { widgetId: "open", error: { code: "TILES_FAILED", message: "Off" } });
+	await expect.poll(() => draw.mock.calls.length).toBe(2);
+	expect(store.shown("open", "key")).toBe(partial);
+	expect([store.has("key"), store.hasFailed()]).toEqual([true, true]);
+	store.forgetFailed();
+	expect(store.has("key")).toBe(false);
 });

@@ -2,7 +2,7 @@ import { canonical } from "../value/canonical";
 import { normalDoc } from "./normal";
 import { recordEdits } from "./record-edit";
 import { reduceAll } from "./reduce";
-import type { CommandBody, Doc, Scope, Widget, WidgetId } from "./types";
+import type { CommandBody, Doc, Scope, Tab, Widget, WidgetId } from "./types";
 
 /**
  * The commands that turn one document into another. This is how an app that keeps its dashboards
@@ -182,15 +182,31 @@ const applied = (doc: Doc, commands: readonly CommandBody[]): Doc => {
 	return outcome.ok ? outcome.doc : doc;
 };
 
+const layoutOf = (doc: Doc, id: string) => doc.tabs.find((tab) => tab.id === id)?.layout;
+
+/**
+ * The command that gives a tab its places. It names only the widgets that moved, so another
+ * person's move of any other stays; all of them only where that would not end in the same layout.
+ */
+function arrangeTo(doc: Doc, { id, layout }: Tab): { doc: Doc; command: CommandBody } {
+	const was = new Map(layoutOf(doc, id)?.map((item) => [item.widget, item]));
+	const moved = layout.filter((item) => !same(was.get(item.widget), item));
+	const command: CommandBody = { type: "tab.arrange", id, layout: moved };
+	const next = applied(doc, [command]);
+	if (same(layoutOf(next, id), layout)) return { doc: next, command };
+	const whole: CommandBody = { ...command, layout };
+	return { doc: applied(doc, [whole]), command: whole };
+}
+
 /** Each tab whose places are not yet the ones wanted, arranged. */
 function arrangeOnce(from: Doc, after: Doc): { doc: Doc; commands: CommandBody[] } {
 	let doc = from;
 	const commands: CommandBody[] = [];
-	for (const { id, layout } of after.tabs) {
-		if (same(doc.tabs.find((tab) => tab.id === id)?.layout, layout)) continue;
-		const arrange: CommandBody = { type: "tab.arrange", id, layout };
-		commands.push(arrange);
-		doc = applied(doc, [arrange]);
+	for (const tab of after.tabs) {
+		if (same(layoutOf(doc, tab.id), tab.layout)) continue;
+		const made = arrangeTo(doc, tab);
+		commands.push(made.command);
+		doc = made.doc;
 	}
 	return { doc, commands };
 }

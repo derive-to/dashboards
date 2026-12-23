@@ -84,7 +84,7 @@ function SlotTile(a: { slots: BuiltSlots; b: Builder; tile: TileAnswer; widget: 
 	const lead = askedOf(renderers[widget.kind], widget)?.lead;
 	return (
 		<Renderer
-			answer={withAnswers(tile, {}, lead)}
+			answer={withAnswers(tile, {}, { lead })}
 			widget={widget}
 			messages={messages}
 			timeZone={tile.receipt.calendar.timezone}

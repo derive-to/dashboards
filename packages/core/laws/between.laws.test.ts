@@ -166,6 +166,45 @@ describe("two people's edits of one document", () => {
 			}
 	});
 
+	it("both stay when each resizes or moves a tile of their own", () => {
+		const board = run([
+			{ type: "widget.add", tab: "main", id: "c", widget, at: { x: 4, y: 0, w: 4, h: 3 } },
+		]);
+		const layoutOf = (doc: Doc) => doc.tabs[0]?.layout;
+		const sized = (id: string, to: { x: number; y: number; w: number; h: number }) =>
+			run([{ type: "tab.arrange", id: "main", layout: [{ widget: id, ...to }] }], board);
+		for (const w of [1, 2, 3])
+			for (const x of [4, 5, 6, 7]) {
+				const mine = sized("a", { x: 0, y: 0, w, h: 3 });
+				const theirs = sized("c", { x, y: 0, w: 5, h: 3 });
+				const both = [
+					{ widget: "a", x: 0, y: 0, w, h: 3 },
+					{ widget: "c", x, y: 0, w: 5, h: 3 },
+				];
+				expect(layoutOf(run(commandsBetween(board, mine), theirs))).toEqual(both);
+				expect(layoutOf(run(commandsBetween(board, theirs), mine))).toEqual(both);
+			}
+	});
+
+	it("clash on a map one of them made something else, or took out", () => {
+		const set = (value: unknown) =>
+			run([{ type: "widget.update", id: "a", options: { set: { colors: value } } }]);
+		const out = run([{ type: "widget.update", id: "a", options: { remove: ["colors"] } }]);
+		const added = run([
+			{ type: "widget.update", id: "a", options: { in: "colors", set: { c: "pink" } } },
+		]);
+		const colors = ["widgets", "a", "display", "colors"];
+		for (const [mine, theirs] of [
+			[set({}), set("auto")],
+			[added, set("auto")],
+			[out, added],
+			[out, set("auto")],
+		] as const) {
+			expect(clashesOf(start, mine, theirs).map((clash) => clash.at)).toEqual([colors]);
+			expect(clashesOf(start, theirs, mine).map((clash) => clash.at)).toEqual([colors]);
+		}
+	});
+
 	it("name both values where they clash, and either can be kept", () => {
 		const mine = run([
 			{ type: "widget.update", id: "a", title: "Mine", options: { set: { full: 1 } } },

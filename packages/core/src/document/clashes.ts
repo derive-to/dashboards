@@ -26,17 +26,20 @@ export type Clash = {
 
 type Values = Map<string, { at: At; value: unknown }>;
 
+/** Whether a map at a place is one value, not a value to each of its entries. */
+type Whole = (at: At) => boolean;
+
 /** A record's values by key, and a map's in it by entry: what one edit can name (`RecordEdit`). */
-function entries(at: At, record: object): [At, unknown][] {
+function entries(at: At, record: object, whole: Whole): [At, unknown][] {
 	return Object.entries(record).flatMap(([key, value]: [string, unknown]): [At, unknown][] =>
-		isRecord(value)
+		isRecord(value) && !whole([...at, key])
 			? Object.entries(value).map(([name, inner]) => [[...at, key, name], inner])
 			: [[[...at, key], value]],
 	);
 }
 
 /** The named values of a widget. Its place is not one: a layout is laid out again on the newer one. */
-function widgetValues(doc: Doc, id: WidgetId): [At, unknown][] {
+function widgetValues(doc: Doc, id: WidgetId, whole: Whole): [At, unknown][] {
 	const widget = doc.widgets[id];
 	if (widget === undefined) return [];
 	const at = ["widgets", id];
@@ -44,7 +47,7 @@ function widgetValues(doc: Doc, id: WidgetId): [At, unknown][] {
 		[[...at, "title"], widget.title],
 		[[...at, "kind"], widget.kind],
 		[[...at, "description"], widget.description],
-		...entries([...at, "display"], widget.display ?? {}),
+		...entries([...at, "display"], widget.display ?? {}, whole),
 		// A query is one value: two halves of two people's questions are neither's question.
 		...Object.entries(widget.queries).map(([name, query]): [At, unknown] => [
 			[...at, "queries", name],
@@ -53,12 +56,12 @@ function widgetValues(doc: Doc, id: WidgetId): [At, unknown][] {
 	];
 }
 
-function valuesOf(doc: Doc): Values {
+function valuesOf(doc: Doc, whole: Whole): Values {
 	const all: [At, unknown][] = [
 		[["meta", "title"], doc.meta.title],
 		[["meta", "description"], doc.meta.description],
 		...doc.tabs.map((tab): [At, unknown] => [["tabs", tab.id, "title"], tab.title]),
-		...Object.keys(doc.widgets).flatMap((id) => widgetValues(doc, id)),
+		...Object.keys(doc.widgets).flatMap((id) => widgetValues(doc, id, whole)),
 		...doc.controls.map((control): [At, unknown] => [["controls", control.id], control]),
 		...Object.entries(doc.scope.bySource).map(([source, filter]): [At, unknown] => [
 			["scope", "bySource", source],
@@ -67,11 +70,26 @@ function valuesOf(doc: Doc): Values {
 		[["scope", "dateRange"], doc.scope.dateRange],
 		[["scope", "timezone"], doc.scope.timezone],
 		...(doc.scope.lock ?? []).map((entry): [At, unknown] => [["scope", "lock", entry.id], entry]),
-		...Object.entries(doc.ext ?? {}).flatMap(([app, slice]) => entries(["ext", app], slice)),
+		...Object.entries(doc.ext ?? {}).flatMap(([app, slice]) => entries(["ext", app], slice, whole)),
 	];
 	return new Map(
 		all.flatMap(([at, value]) => (value === undefined ? [] : [[canonical(at), { at, value }]])),
 	);
+}
+
+/**
+ * The maps that are one value here: one that someone made something else, or took out, is not a
+ * place another person's edit of an entry can go.
+ */
+function wholeIn(docs: readonly [Doc, Doc, Doc]): Whole {
+	const [base, ...edited] = docs.map((doc) => valuesOf(doc, () => true));
+	return (at) => {
+		const key = canonical(at);
+		const was = base?.get(key)?.value;
+		const now = edited.map((values) => values.get(key)?.value);
+		if (was !== undefined && now.includes(undefined)) return true;
+		return [was, ...now].some((value) => value !== undefined && !isRecord(value));
+	};
 }
 
 /** Whether two values are one: null is a value of its own, never the same as not being there. */
@@ -99,8 +117,10 @@ function widgetAt(doc: Doc, [part, id = ""]: At): Pick<Clash, "widget"> {
  * edit the removal takes with it (`Preview.refused`, `Preview.overlaps`).
  */
 export function clashesOf(base: Doc, yours: Doc, theirs: Doc): Clash[] {
-	const read = (doc: Doc) => valuesOf(normalDoc(doc));
-	const [was, mine, other] = [read(base), read(yours), read(theirs)];
+	const docs = [normalDoc(base), normalDoc(yours), normalDoc(theirs)] as const;
+	const whole = wholeIn([...docs]);
+	const read = (doc: Doc) => valuesOf(doc, whole);
+	const [was, mine, other] = [read(docs[0]), read(docs[1]), read(docs[2])];
 	const keys = new Set([...was.keys(), ...mine.keys(), ...other.keys()]);
 	return [...keys].flatMap((key): Clash[] => {
 		const three = [was.get(key), mine.get(key), other.get(key)] as const;

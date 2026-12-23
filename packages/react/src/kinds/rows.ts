@@ -14,7 +14,16 @@ import { isNumeric, isValue } from "../columns";
 import type { DrillMarkProps, TileDrill } from "../drill/props";
 import { formatCell, isTotal, plotValue } from "../format";
 import type { CellFormat, Messages } from "../messages";
-import type { ColumnType, OwnRows, Ready, TileColumn, TileRow, Value } from "./types";
+import type {
+	ColumnType,
+	OwnAnswer,
+	OwnReady,
+	OwnRows,
+	Ready,
+	TileColumn,
+	TileRow,
+	Value,
+} from "./types";
 
 // An answer as the rows a kind's Tile reads: by the ids the widget's query gives its entries,
 // each value as it is and as the library writes it. Rows a tile reads itself are made an answer
@@ -39,7 +48,7 @@ function valueIn(cell: ResultCell, column: ResultColumn): Value {
 	return cell;
 }
 
-const written = (answer: TileAnswer, cell: ResultCell, column: ResultColumn, format: Format) =>
+const written = (answer: OwnAnswer, cell: ResultCell, column: ResultColumn, format: Format) =>
 	isValue(column) ? formatCell(cell, column, format) : groupName(answer, { cell, column }, format);
 
 /** How numbers are written, of a setting that may say more than that. */
@@ -81,7 +90,7 @@ function opens(open: () => void, label: string): DrillMarkProps {
 }
 
 type Source = {
-	answer: TileAnswer;
+	answer: OwnAnswer;
 	/** The answer's columns, by the ids a tile names them by. */
 	names: readonly string[];
 	format: Format;
@@ -165,7 +174,7 @@ const measures = (column: OwnRows["columns"][number]) =>
 		(column.type === "number" || column.type === "duration" ? "measure" : "group")) === "measure";
 
 /** Rows a tile read itself, as an answer: what no query asked has no receipt to show. */
-export function answerFrom(own: OwnRows, widgetId: string): TileAnswer {
+export function answerFrom(own: OwnRows, widgetId: string): OwnAnswer {
 	const columns = own.columns.map(
 		(column): ResultColumn => ({
 			id: column.id,
@@ -177,12 +186,11 @@ export function answerFrom(own: OwnRows, widgetId: string): TileAnswer {
 	);
 	const rows = own.rows.map((row) => own.columns.map((column) => row.cells[column.id] ?? null));
 	const status = own.count !== undefined && own.count > rows.length ? "truncated" : "complete";
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a receipt says how the server read an answer, and it read none of these rows; the frame reads no receipt of a tile that asks for nothing
-	return { widgetId, columns, rows, status } as unknown as TileAnswer;
+	return { widgetId, columns, rows, status };
 }
 
 /** A tile's own rows as its Tile reads them. */
-export function readyOwn(own: OwnRows, at: { widgetId: string; format: Format }): Ready {
+export function readyOwn(own: OwnRows, at: { widgetId: string; format: Format }): OwnReady {
 	const answer = answerFrom(own, at.widgetId);
 	const names = own.columns.map((column) => column.id);
 	const source = { answer, names, format: at.format, own: own.rows };

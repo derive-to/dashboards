@@ -6197,6 +6197,14 @@
 		.dd-item,
 		.dd-drill-bar-row,
 		.dd-drill-see,
+		.dd-widths > button::after {
+			content: attr(data-share);
+			margin-inline: auto;
+			font-size: 13px;
+		}
+		.dd-widths > button > span {
+			display: none;
+		}
 		.dd-widths > button,
 		.dd-add > button,
 		.dd-select-bar .dd-button,

@@ -1,4 +1,3 @@
-import { readOptions, type Widget } from "@derive-to/dashboards-core";
 import { useContext, useMemo } from "react";
 import { useDashboards } from "../context";
 import { ENGLISH } from "../english";
@@ -7,7 +6,8 @@ import { Loading, NotRead, Refused } from "../StateSaid";
 import { answersOf, leadOf } from "../tile-queries";
 import { BoardFactsContext, TileEditingContext } from "./context";
 import { readyFrom } from "./rows";
-import type { Frame, KindView, Ready, TileData } from "./types";
+import type { Frame, KindView, TileData } from "./types";
+import { useOptions } from "./useOptions";
 import { useOwnRows } from "./useOwnRows";
 
 // A kind's view drawn as a tile: its options read as its kind reads them, what its queries
@@ -45,10 +45,6 @@ function frameOf(
 	return { ...frame, ...on, widgetId, title: widget.title };
 }
 
-function useOptions(view: KindView, display: Widget["display"]) {
-	return useMemo(() => readOptions(view.kind, display), [view.kind, display]);
-}
-
 type Told = { frame: Frame; options: unknown };
 
 /** A view of what the server answered. */
@@ -60,8 +56,7 @@ function Asked({ view, tile, frame, options }: Drawn & Told) {
 	return (
 		<view.Tile
 			{...frame}
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `slotsOf` gives each query the kind names, and `kindView` tied the Tile to those names
-			data={data as Record<string, TileData> & { own: Ready }}
+			data={data}
 			options={options}
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `kindView` tied the view to its kind's context; the provider holds the host's own
 			context={context as never}
@@ -74,7 +69,9 @@ function Asked({ view, tile, frame, options }: Drawn & Told) {
 function Own({ view, tile, frame, options, read }: Drawn & Told & { read: Reads }) {
 	const { context } = useDashboards();
 	const editing = useContext(TileEditingContext);
-	const own = useOwnRows({ read, options, context, format: tile, widgetId: frame.widgetId });
+	const { display } = tile.widget;
+	const { widgetId } = frame;
+	const own = useOwnRows({ read, options, display, context, format: tile, widgetId });
 	if (own.state === "loading") return <Loading />;
 	if (own.state === "failed") return <NotRead said={own.error.message} again={own.retry} />;
 	return (
@@ -96,9 +93,9 @@ export function KindTile({ view, tile }: Drawn) {
 	const { messages } = tile;
 	const editing = useContext(TileEditingContext);
 	const dashboardId = useContext(BoardFactsContext)?.dashboardId;
-	const read = useOptions(view, tile.widget.display);
+	const read = useOptions(view.kind, tile.widget.display, editing?.active === true);
 	const widgetId = tile.answer.widgetId === "" ? (editing?.widgetId ?? "") : tile.answer.widgetId;
-	if (!read.ok)
+	if (read.options === undefined)
 		return <Refused message={(messages.optionsUnread ?? ENGLISH.optionsUnread)(view.kind.label)} />;
 	const told = {
 		view,

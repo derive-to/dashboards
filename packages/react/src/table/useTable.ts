@@ -1,6 +1,6 @@
 import { type ColumnSetting, type ColumnSettings, placedColumns } from "@derive-to/dashboards-core";
 import { useMemo, useState } from "react";
-import type { Ready, SortBy, TileColumn, TileRow } from "../kinds/types";
+import type { OwnReady, Ready, SortBy, TileColumn, TileRow } from "../kinds/types";
 import { isTotal } from "../renderers/table-scale";
 import { orderOf } from "../renderers/table-sort";
 import { type ColumnEdit, type ColumnsUpdate, columnEdit } from "./edit";
@@ -31,7 +31,11 @@ const writing = (row: TileRow, settings: ReadonlyMap<string, ColumnSetting>): Ti
 });
 
 /** The rows here in an order, worked out here: Other after the rest, a row with no value last. */
-function sortedHere(data: Ready, by: SortBy | undefined, locale?: string): readonly TileRow[] {
+function sortedHere(
+	data: Ready | OwnReady,
+	by: SortBy | undefined,
+	locale?: string,
+): readonly TileRow[] {
 	if (by === undefined || data.sort !== undefined) return data.rows;
 	const { answer, columns } = data;
 	const id = answer.columns[columns.findIndex((column) => column.id === by.id)]?.id;
@@ -52,7 +56,7 @@ function sortedHere(data: Ready, by: SortBy | undefined, locale?: string): reado
  * offers. It draws nothing: the markup is the host's.
  */
 export function useTable(
-	data: Ready,
+	data: Ready | OwnReady,
 	how: ColumnSettings & {
 		editing?: { update: ColumnsUpdate } | undefined;
 		locale?: string | undefined;

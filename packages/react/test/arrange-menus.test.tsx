@@ -95,6 +95,10 @@ describe("a tile's menu", () => {
 		await pick("D", "Move to More");
 		const now = await steps(fake, 3);
 		expect(Object.keys(layoutOf(now, 1))).toEqual(["d"]);
+		// Its button went with it: a keyboard goes on from the tile that is next.
+		await waitFor(() => {
+			expect(document.activeElement?.getAttribute("aria-label")).toBe("Edit B");
+		});
 	});
 
 	it("copies it in one step, and offers no step that would change nothing", async () => {

@@ -1,12 +1,11 @@
 import {
 	type KindSize,
-	readOptions,
 	type StoredQuery,
 	TITLE_MOST,
 	type Widget,
 	widgetEdits,
 } from "@derive-to/dashboards-core";
-import { type ReactNode, Suspense, useMemo, useRef, useState } from "react";
+import { type ReactNode, Suspense, useRef, useState } from "react";
 import { addCommands } from "../adding";
 import { type BuilderState, emptyBuilder } from "../builder/base";
 import { useEscapeToLeave } from "../builder/escape";
@@ -18,6 +17,7 @@ import { Loading, Refused } from "../StateSaid";
 import { TileBoundary } from "../tile-boundary";
 import { startOf } from "./opens";
 import type { KindView, Update } from "./types";
+import { useOptions } from "./useOptions";
 
 // The pages a host's kind is edited on: the query builder, for each query it names, or the
 // kind's own Editor. Both start from the widget as it is, or from what the kind starts one as,
@@ -30,10 +30,10 @@ function useEdited({ doc, tab, edit, widgetId, below, w, view, onDone }: KindPag
 	const { context } = useDashboards();
 	const [id] = useState(() => widgetId ?? `w${crypto.randomUUID().slice(0, 8)}`);
 	const before = widgetId === undefined ? undefined : doc.widgets[widgetId];
-	const [start] = useState<{ widget: Widget; size?: KindSize }>(() =>
+	const [start] = useState<{ widget: Widget; size?: KindSize; titled: boolean }>(() =>
 		before === undefined
 			? startOf(view, { scope: doc.scope, tab: tab.id, context })
-			: { widget: before },
+			: { widget: before, titled: true },
 	);
 	const save = (widget: Widget) => {
 		const size = start.size ?? { w: 6, h: 4 };
@@ -47,15 +47,15 @@ function useEdited({ doc, tab, edit, widgetId, below, w, view, onDone }: KindPag
 				onDone(id);
 			});
 	};
-	return { start: start.widget, isNew: before === undefined, save };
+	return { start: start.widget, titled: start.titled, isNew: before === undefined, save };
 }
 
 /** The builder on one query of a widget: the others are the page's to keep. */
-function slotState(widget: Widget, query: StoredQuery | undefined, isNew: boolean): BuilderState {
+function slotState(widget: Widget, query: StoredQuery | undefined, titled: boolean): BuilderState {
 	const { kind, title, description, display } = widget;
 	return {
-		title: isNew ? "" : title,
-		titleSet: !isNew,
+		title: titled ? title : "",
+		titleSet: titled,
 		kind,
 		kindSet: true,
 		query,
@@ -105,11 +105,11 @@ function wholeOf(
 export function KindBuildPage(props: KindPageProps) {
 	const { doc, tab, edit, view, onDone } = props;
 	const { messages } = useDashboards();
-	const { start, isNew, save } = useEdited(props);
+	const { start, titled, isNew, save } = useEdited(props);
 	const names = Object.keys(view.kind.queries);
 	const [slot, setSlot] = useState(names[0] ?? "main");
 	const [states, setStates] = useState<Readonly<Record<string, BuilderState>>>(() =>
-		Object.fromEntries(names.map((name) => [name, slotState(start, start.queries[name], isNew)])),
+		Object.fromEntries(names.map((name) => [name, slotState(start, start.queries[name], titled)])),
 	);
 	const range = startRangeOf(doc, tab);
 	const state = {
@@ -250,7 +250,7 @@ export function KindPage(props: KindPageProps) {
 	const held = useHeld(start);
 	const { widget, setWidget } = held;
 	const given = useEditorProps(props, held);
-	const read = useMemo(() => readOptions(view.kind, widget.display), [view.kind, widget.display]);
+	const { options, issues } = useOptions(view.kind, widget.display, true);
 	const root = useRef<HTMLDivElement>(null);
 	const cancel = () => {
 		onDone();
@@ -258,12 +258,15 @@ export function KindPage(props: KindPageProps) {
 	useEscapeToLeave(root, JSON.stringify(widget), cancel);
 	const { Editor } = view;
 	const untitled = widget.title.trim() === "" && view.kind.title !== "optional";
+	// Options that never fitted are refused in the Editor's place instead.
+	const unfitSaid = options === undefined ? [] : (issues ?? []).map(({ message }) => message);
 	const shown = (): ReactNode => {
-		if (!read.ok)
+		if (options === undefined)
 			return (
 				<Refused message={(messages.optionsUnread ?? ENGLISH.optionsUnread)(view.kind.label)} />
 			);
-		return Editor === undefined ? null : <Editor {...given} options={read.options} />;
+		const unfit = issues === undefined ? {} : { issues };
+		return Editor === undefined ? null : <Editor {...given} {...unfit} options={options} />;
 	};
 	return (
 		<div className="dd-builder" ref={root}>
@@ -283,13 +286,13 @@ export function KindPage(props: KindPageProps) {
 				saveLabel={
 					edit.retrying ? messages.retrySave : isNew ? messages.addToDashboard : messages.save
 				}
-				off={edit.busy || untitled || !read.ok}
+				off={edit.busy || untitled || issues !== undefined}
 			/>
-			{edit.error === undefined ? null : (
-				<p className="dd-builder-error" role="alert">
-					{edit.error}
+			{[...(edit.error === undefined ? [] : [edit.error]), ...unfitSaid].map((said) => (
+				<p key={said} className="dd-builder-error" role="alert">
+					{said}
 				</p>
-			)}
+			))}
 			<div className="dd-builder-own">
 				<TileBoundary
 					of={[Editor]}

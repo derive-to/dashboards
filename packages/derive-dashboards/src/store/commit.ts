@@ -24,7 +24,11 @@ type StoredStep = { commands: readonly CommandBody[]; by?: string };
 /** The kept commands of a draft, step by step, oldest first. */
 export function stepsOf(kept: readonly Kept[]): StoredStep[] {
 	const steps = new Map<number, Kept[]>();
-	for (const k of kept) steps.set(k.revision, [...(steps.get(k.revision) ?? []), k]);
+	for (const k of kept) {
+		const step = steps.get(k.revision);
+		if (step === undefined) steps.set(k.revision, [k]);
+		else step.push(k);
+	}
 	return [...steps.entries()]
 		.toSorted(([a], [b]) => a - b)
 		.map(([, commands]) => {

@@ -1,6 +1,7 @@
 import type { CommandBody, Doc, Tab } from "@derive-to/dashboards-core";
 import { createContext, useMemo, useRef, useState } from "react";
 import type { DraftEditor } from "./draft";
+import { focusAfterGone } from "./focus-tile";
 import { useStable } from "./stable";
 
 /** The tiles picked to change together, on the tab shown. */
@@ -54,12 +55,17 @@ export function useTileSteps(a: {
 				return edit.draft === undefined ? undefined : { doc, tab, selected: selection.ids };
 			},
 			send: (commands) => {
-				const { edit, onMade } = latest.current;
+				const { edit, onMade, tab } = latest.current;
 				if (commands.length === 0 || edit.busy) return;
 				const [made] = commands.flatMap((c) => (c.type === "widget.add" ? [c.id] : []));
-				void edit.apply(commands, () => {
-					if (made !== undefined) onMade(made);
-				});
+				const send = async () => {
+					const saved = await edit.apply(commands, () => {
+						if (made !== undefined) onMade(made);
+					});
+					// A tile taken to another tab takes the button that was pressed with it.
+					if (saved) focusAfterGone(tab, () => latest.current.tab);
+				};
+				void send();
 			},
 			addBelow: (widget) => {
 				latest.current.onAddBelow(widget);

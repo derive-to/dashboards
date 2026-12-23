@@ -219,14 +219,17 @@ export function inColumns(layout: Layout, columns: 2 | 3 | 4): LayoutItem[] {
 }
 
 const same = (a: LayoutItem | undefined, b: LayoutItem) =>
-	a !== undefined && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+	a !== undefined && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.row === b.row;
 
-/** The command that gives a tab a layout, or none where it has it. */
+/**
+ * The command that gives a tab a layout, or none where it has it. It names only the tiles that
+ * moved or are new to it: another person's move of any other stays.
+ */
 export function arrangeCommands(tab: Tab, layout: Layout | undefined): CommandBody[] {
 	if (layout === undefined) return [];
 	const was = new Map(tab.layout.map((item) => [item.widget, item]));
-	const unchanged = layout.length === was.size && layout.every((i) => same(was.get(i.widget), i));
-	return unchanged ? [] : [{ type: "tab.arrange", id: tab.id, layout }];
+	const moved = layout.filter((item) => !same(was.get(item.widget), item));
+	return moved.length === 0 ? [] : [{ type: "tab.arrange", id: tab.id, layout: moved }];
 }
 
 /** The items of these widgets on a tab, in reading order and closed up, as they stand to each other. */
@@ -280,14 +283,7 @@ export function duplicateCommands(
 	});
 	return added.length === 0
 		? []
-		: [
-				...added,
-				{
-					type: "tab.arrange",
-					id: tab.id,
-					layout: insertedBelow(tab.layout, last?.widget, copies),
-				},
-			];
+		: [...added, ...arrangeCommands(tab, insertedBelow(tab.layout, last?.widget, copies))];
 }
 
 /** Whether a layout is one a tab can hold as it is: inside the grid, and no tile over another. */
