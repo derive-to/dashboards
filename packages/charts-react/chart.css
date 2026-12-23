@@ -263,7 +263,7 @@
 	button.dd-metric-card {
 		cursor: pointer;
 	}
-	button.dd-metric-card[aria-pressed="false"]:hover {
+	button.dd-metric-card:not([aria-pressed="true"]):hover {
 		color: var(--dd-ink);
 		border-color: var(--dd-accent);
 	}

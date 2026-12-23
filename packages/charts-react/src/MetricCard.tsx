@@ -4,7 +4,11 @@ export type MetricCardProps = {
 	value: string | number | null;
 	detail?: string;
 	className?: string;
-} & ({ onSelect: () => void; selected: boolean } | { onSelect?: never; selected?: never });
+	/** Choosing the card: what it opens or shows. */
+	onSelect?: () => void;
+	/** Whether it is the one chosen, for a card that stays chosen. Left out where it opens something. */
+	selected?: boolean;
+};
 
 /** A single focus target when selectable, ordinary text when read-only. */
 export function MetricCard({
