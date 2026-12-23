@@ -2,6 +2,7 @@ import {
 	type CommandBody,
 	type DateRange,
 	type Doc,
+	GRID_COLUMNS,
 	type Tab,
 	type Widget,
 	widgetEdits,
@@ -178,13 +179,24 @@ export function TileActions(props: {
 export const sizeFor = (widget: Widget) =>
 	widget.kind === "number" ? { w: 3, h: 2 } : { w: 6, h: 4 };
 
+type Size = { w: number; h: number };
+
+/** The edit that gives a widget on the tab another size where it stands; none where it has it. */
+function resizeCommands(tab: Tab, id: string, size: Size): CommandBody[] {
+	const at = tab.layout.find((item) => item.widget === id);
+	if (at === undefined || (at.w === size.w && at.h === size.h)) return [];
+	const x = Math.min(at.x, GRID_COLUMNS - size.w);
+	return [{ type: "widget.move", id, tab: tab.id, at: { x, y: at.y, ...size } }];
+}
+
 /** The edits that save a built widget: add it to the tab, or change the one being edited. */
-function saveCommands(at: EditPageProps, id: string, widget: Widget): CommandBody[] {
+function saveCommands(at: EditPageProps, id: string, widget: Widget, size?: Size): CommandBody[] {
 	const { doc, tab, below, w } = at;
 	const before = doc.widgets[id];
-	return before === undefined
-		? addCommands({ tab, id, widget, size: sizeFor(widget), below, w })
-		: widgetEdits(id, before, widget);
+	if (before === undefined)
+		return addCommands({ tab, id, widget, size: size ?? sizeFor(widget), below, w });
+	const edits = widgetEdits(id, before, widget);
+	return size === undefined ? edits : [...edits, ...resizeCommands(tab, id, size)];
 }
 
 /**
@@ -245,8 +257,8 @@ export type WidgetPageProps = {
 	error?: string;
 	/** Sends a save whose answer never came again. */
 	retrySave?: () => void;
-	/** Saves it into the draft, with what else belongs to the same step. */
-	onSave: (widget: Widget, also?: readonly CommandBody[]) => void;
+	/** Saves it into the draft, at a size of the host's own (columns of 12, rows) and with what else is the same step. */
+	onSave: (widget: Widget, how?: { size?: Size; also?: readonly CommandBody[] }) => void;
 	onCancel: () => void;
 };
 
@@ -295,8 +307,8 @@ function BuildPage(props: EditPageProps) {
 	const cancel = () => {
 		onDone();
 	};
-	const save = (widget: Widget, also: readonly CommandBody[] = []) => {
-		void edit.apply([...saveCommands(props, id, widget), ...also], () => {
+	const save: WidgetPageProps["onSave"] = (widget, { size, also = [] } = {}) => {
+		void edit.apply([...saveCommands(props, id, widget, size), ...also], () => {
 			onDone(id);
 		});
 	};

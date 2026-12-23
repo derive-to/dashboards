@@ -1,5 +1,6 @@
 import {
 	type Command,
+	type CommandBody,
 	clashesOf,
 	commandsBetween,
 	type Doc,
@@ -89,13 +90,44 @@ function drawnAtOnce(command: Command): boolean {
 	return ["meta.set", "tab.update", "tab.move"].includes(command.type);
 }
 
-/** The document as its editor sees it: with the edits that wait. One refused here waits for the server's word. */
-export function shownWith(doc: Doc, held: Outbox): Doc {
-	const waiting = held.flatMap((batch) => batch.commands.filter((c) => drawnAtOnce(c)));
-	return waiting.reduce((shown, command) => {
+/** The document with these edits. One refused here waits for the server's word. */
+const having = (doc: Doc, waiting: readonly Command[]) =>
+	waiting.reduce((shown, command) => {
 		const next = reduce(shown, command);
 		return next.ok ? next.doc : shown;
 	}, doc);
+
+/** The document as its editor sees it: with the edits that wait. */
+export const shownWith = (doc: Doc, held: Outbox): Doc =>
+	having(
+		doc,
+		held.flatMap((batch) => batch.commands.filter((c) => drawnAtOnce(c))),
+	);
+
+/** The document with every edit that waits, those no tile is drawn with yet too: what the next edit starts from. */
+export const madeWith = (doc: Doc, held: Outbox): Doc =>
+	having(
+		doc,
+		held.flatMap((batch) => batch.commands),
+	);
+
+/**
+ * What `to` makes of the document, as the edits between. In a run of typing (`step`) they take the
+ * place of the run's edits so far, so however long the run is, it is sent as what it came to.
+ */
+export function changed(
+	doc: Doc,
+	held: Outbox,
+	to: (doc: Doc) => Doc,
+	step: string | undefined,
+): { before: Outbox; commands: CommandBody[] } {
+	const last = held.at(-1);
+	const inRun = step !== undefined && last?.step === step && last.sent !== true;
+	const before = inRun ? held.slice(0, -1) : held;
+	return {
+		before,
+		commands: commandsBetween(madeWith(doc, before), to(madeWith(doc, held))),
+	};
 }
 
 /**

@@ -110,7 +110,7 @@ const stateOf = (board: Board, tile: string | undefined): EditorState => {
 		canUndo: edit.canUndo,
 		canRedo: edit.canRedo,
 		changes: edit.draft?.changes ?? NO_CHANGES,
-		doc: shown?.doc,
+		doc: edit.made ?? shown?.doc,
 		tab: shown?.tab?.id,
 		version: board.version,
 		tile,

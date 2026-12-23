@@ -364,9 +364,20 @@ describe("the page round a dashboard", () => {
 				type="button"
 				onClick={() => {
 					if (widget === undefined) return;
-					onSave({ ...widget, title: "Renamed" }, [
-						{ type: "ext.set", app: "host", v: 1, edit: { in: "widgets", set: { [id]: "kept" } } },
-					]);
+					onSave(
+						{ ...widget, title: "Renamed" },
+						{
+							size: { w: 12, h: 4 },
+							also: [
+								{
+									type: "ext.set",
+									app: "host",
+									v: 1,
+									edit: { in: "widgets", set: { [id]: "kept" } },
+								},
+							],
+						},
+					);
 				}}
 			>
 				Save {id}
@@ -380,6 +391,7 @@ describe("the page round a dashboard", () => {
 		});
 		expect(applied[0]).toMatchObject([
 			{ type: "widget.update", id: "c", title: "Renamed" },
+			{ type: "widget.move", id: "c", at: { x: 0, y: 2, w: 12, h: 4 } },
 			{ type: "ext.set", app: "host", edit: { set: { c: "kept" } } },
 		]);
 		// Back on the dashboard, once the draft has it.
@@ -418,6 +430,40 @@ describe("the page round a dashboard", () => {
 		expect(applied).toMatchObject([
 			[{ type: "meta.set", title: `${title} A` }],
 			[{ type: "meta.set", title: `${title} A B` }],
+		]);
+	});
+
+	it("sends a run of typing over the whole dashboard as one step, each key on top of the last", async () => {
+		const Above = () => {
+			const { change } = useDashboardEditor(ID);
+			const said = useDashboardEditor(ID, ({ doc }) => {
+				const host = doc?.ext?.["host"];
+				return host !== undefined && "note" in host ? host.note : undefined;
+			});
+			return (
+				<input
+					aria-label="Note"
+					value={typeof said === "string" ? said : ""}
+					onChange={(event) => {
+						const note = event.target.value;
+						void change((now) => ({ ...now, ext: { host: { v: 1, note } } }), { step: "note" });
+					}}
+				/>
+			);
+		};
+		const { applied } = page({ above: <Above /> });
+		await screen.findByRole("button", { name: "Edit Tasks" });
+		const note = screen.getByLabelText<HTMLInputElement>("Note");
+		for (const value of ["a", "ab", "abc"]) {
+			fireEvent.change(note, { target: { value } });
+			// What was typed shows at once, though no tile is drawn with it before the server has it.
+			expect(note.value).toBe(value);
+		}
+		await waitFor(() => {
+			expect(applied).toHaveLength(1);
+		});
+		expect(applied[0]).toMatchObject([
+			{ type: "ext.set", app: "host", v: 1, edit: { set: { note: "abc" } } },
 		]);
 	});
 

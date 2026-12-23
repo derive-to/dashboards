@@ -55,7 +55,7 @@ export type EditorActions = {
 	 * none, and what differs in the document it returns is saved as edits, one step of Undo. For a
 	 * page that keeps settings of its own on the document, or changes several things at once.
 	 */
-	change: (to: (doc: Doc) => Doc) => Promise<boolean>;
+	change: (to: (doc: Doc) => Doc, how?: { step?: string }) => Promise<boolean>;
 	undo: () => Promise<boolean>;
 	redo: () => Promise<boolean>;
 	discard: () => Promise<boolean>;
@@ -175,7 +175,7 @@ function steady(store: Store): EditorActions {
 	return {
 		start: () => now()?.start() ?? refused(),
 		apply: (commands) => now()?.apply(commands) ?? refused(),
-		change: (to) => now()?.change(to) ?? refused(),
+		change: (to, how) => now()?.change(to, how) ?? refused(),
 		undo: () => now()?.undo() ?? refused(),
 		redo: () => now()?.redo() ?? refused(),
 		discard: () => now()?.discard() ?? refused(),

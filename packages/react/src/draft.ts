@@ -1,10 +1,9 @@
-import {
-	type Command,
-	type CommandBody,
-	commandsBetween,
-	type Doc,
-	type DraftResponse,
-	type PublishResponse,
+import type {
+	Command,
+	CommandBody,
+	Doc,
+	DraftResponse,
+	PublishResponse,
 } from "@derive-to/dashboards-core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DashboardsError } from "./client";
@@ -15,6 +14,8 @@ import type { Messages } from "./messages";
 import {
 	added,
 	type Batch,
+	changed,
+	madeWith,
 	markedSent,
 	type Outbox,
 	shownWith,
@@ -259,8 +260,6 @@ function useSending(
 	});
 	return {
 		outbox: outbox.value,
-		/** The edits that wait now, whatever was drawn last. */
-		waiting: outbox.current,
 		asking: asking.value,
 		flush,
 		/** Sends edits now, after any that wait. */
@@ -275,6 +274,21 @@ function useSending(
 			hold(added(outbox.current(), make(bodies, step)));
 			clearTimeout(timer.current);
 			timer.current = setTimeout(() => void flush(), TYPING_PAUSE_MS);
+		},
+		/** Saves what a change of the whole document makes of it. A run of typing is sent once it pauses. */
+		change: (
+			doc: Doc,
+			to: (doc: Doc) => Doc,
+			{ step, made }: { step?: string | undefined; made: () => void },
+		): Promise<boolean> => {
+			const { before, commands } = changed(doc, outbox.current(), to, step);
+			if (commands.length === 0 && before === outbox.current()) return Promise.resolve(true);
+			hold(commands.length === 0 ? before : [...before, make(commands, step)]);
+			made();
+			if (step === undefined) return flush();
+			clearTimeout(timer.current);
+			timer.current = setTimeout(() => void flush(), TYPING_PAUSE_MS);
+			return Promise.resolve(true);
 		},
 		retry: async () => {
 			const { ok } = await requests.retry();
@@ -519,11 +533,17 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 				: { ...value, doc: shownWith(value.doc, sending.outbox) },
 		[value, sending.outbox],
 	);
+	const made = useMemo(
+		() => (value === undefined ? undefined : madeWith(value.doc, sending.outbox)),
+		[value, sending.outbox],
+	);
 	const { status } = requests;
 	return {
 		...closing,
 		/** The draft as its editor sees it: with the edits the server does not have yet. */
 		draft: shown,
+		/** The document with every edit made, those no tile is drawn with yet too. */
+		made,
 		/** The draft as the latest answer left it, for a request that runs after others. */
 		current: draft.current,
 		/** Replaces the draft with one the server returned (after a review decision). */
@@ -550,14 +570,16 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 		},
 		error: status.error,
 		apply,
-		/** Opens the draft where there is none, and saves what `to` makes of it as the edits between. */
-		change: async (to: (doc: Doc) => Doc): Promise<boolean> => {
-			if (!(await start())) return false;
+		/**
+		 * Opens the draft where there is none, and saves what `to` makes of it as the edits between.
+		 * `step` names a run of typing, drawn at once and one step to undo (`type`).
+		 */
+		change: async (to: (doc: Doc) => Doc, how: { step?: string } = {}): Promise<boolean> => {
+			// With the draft open nothing is waited for, so a field typed in keeps its caret.
+			if (draft.current() === undefined && !(await start())) return false;
 			const now = draft.current();
 			if (now === undefined) return false;
-			const doc = shownWith(now.doc, sending.waiting());
-			const commands = commandsBetween(doc, to(doc));
-			return commands.length === 0 || apply(commands);
+			return sending.change(now.doc, to, { step: how.step, made: steps.forget });
 		},
 		/** Edits of a run of typing: drawn at once, sent when it pauses, and one step to undo. */
 		type: (bodies: readonly CommandBody[], step: string) => {

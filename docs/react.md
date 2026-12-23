@@ -1176,8 +1176,8 @@ goes in `<Dashboard header={Header}>`, given `{ dashboardId, doc, editor, filter
 library of widgets in `addWidget`, given `{ onAdd, onPlace, onClose }`: `onAdd(kind)` starts a new
 one of that kind, and `onPlace({ widget, size })` adds one the library made whole. `builder` passes
 the builder's options, or `{ page }`: a component of the host's own that a widget is built on in the
-builder's place. It is given the widget, its `id` and `onSave(widget, also)`, where `also` is what
-the host keeps beside the widget (`ext`), saved in the same step.
+builder's place. It is given the widget, its `id` and `onSave(widget, { size, also })`, where
+`also` is what the host keeps beside the widget (`ext`), saved in the same step.
 
 A page whose own filters make the provider's `context` is drawn above the provider. Wrap it in
 `<DashboardEditors>`, and `useDashboardEditor` works in the page and under the provider alike.
@@ -1185,7 +1185,8 @@ A page whose own filters make the provider's `context` is drawn above the provid
 
 `change((doc) => next)` changes the dashboard as a whole: it opens the draft where there is none,
 gives the document as it is now, and saves what differs in the one returned as edits, one step of
-Undo. It suits a page with settings of its own on the document (`ext`).
+Undo. It suits a page with settings of its own on the document (`ext`). While someone types, pass
+`{ step: "a name" }`: each change is drawn at once and the run of them is one step.
 
 | `useReview(id, edit)` | |
 | --- | --- |
