@@ -72,8 +72,9 @@ export type DashOptions = {
 	/**
 	 * Fills a saved document in for one viewer before it is shown or run: a value the host works
 	 * out per person or per context, such as the site they are at. Editing and saving always use
-	 * the document as saved. It may change titles, options and queries, never which tabs, widgets,
-	 * kinds, controls or lock there are.
+	 * the document as saved. It may change titles, options, queries and what a widget is drawn as
+	 * (a kind that says a viewer may not see it), never which tabs, widgets, controls or lock
+	 * there are.
 	 */
 	resolveDocument?: (
 		document: Doc,

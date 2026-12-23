@@ -84,6 +84,7 @@ async function takeIn(
 			doc: next,
 			basedOn: version,
 			...(change.message === undefined ? {} : { message: change.message }),
+			...(change.at === undefined ? {} : { at: change.at }),
 			...edits,
 		});
 		doc = next;

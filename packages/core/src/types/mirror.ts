@@ -5,10 +5,12 @@ import type { Author, DashAdapter, Tenant } from "./store";
 export type MirrorRef = { tenant: Tenant; id: string };
 
 /** One save made on the copy: the edits it amounts to, or the whole document of a new dashboard. */
-export type MirrorChange = { author: Author; message?: string } & (
-	| { commands: readonly CommandBody[] }
-	| { document: Doc }
-);
+export type MirrorChange = {
+	author: Author;
+	message?: string;
+	/** When it was saved, as ISO text, where the copy knows: a history taken in keeps its dates. */
+	at?: string;
+} & ({ commands: readonly CommandBody[] } | { document: Doc });
 
 /** A version as the copy is told of it. */
 export type MirroredVersion = MirrorRef & {

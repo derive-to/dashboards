@@ -49,6 +49,8 @@ export type Commit = {
 	restoredFrom?: number;
 	message?: string;
 	edits?: readonly StoredStep[];
+	/** When it was saved, where that was before now: a save taken in from a host's copy. */
+	at?: string;
 };
 
 async function insertVersion(tx: DashAdapter, a: Commit) {
@@ -68,7 +70,7 @@ async function insertVersion(tx: DashAdapter, a: Commit) {
 			restored_from: a.restoredFrom ?? null,
 			message: a.message ?? null,
 			edits: a.edits ?? null,
-			created_at: now(),
+			created_at: a.at ?? now(),
 		},
 	});
 }

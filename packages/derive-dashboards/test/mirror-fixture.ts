@@ -17,6 +17,9 @@ import { createTables, deriveDashboards, runOn } from "../src/index";
 import { fixtureOptions } from "./fixture";
 import { pgliteAdapter } from "./pglite-adapter";
 
+/** When every board was first saved, long before the library took it in. */
+export const FIRST_SAVED = "2024-03-05T10:00:00.000Z";
+
 const db = new PGlite();
 export const adapter = pgliteAdapter(db);
 
@@ -79,7 +82,7 @@ const mirror: Mirror = {
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the test wrote it
 		const document = documentFrom(row.board as Board, current?.document);
 		return current === undefined || during.whole === true
-			? [{ author, document }]
+			? [{ author, document, at: FIRST_SAVED }]
 			: [{ author, commands: commandsBetween(current.document, document) }];
 	},
 	saved: async (tx, { id, tenant, document, author, from }) => {

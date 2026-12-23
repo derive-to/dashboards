@@ -5,7 +5,7 @@ import { forHost, scopeOf } from "./scope";
 /** What a host may not change as it resolves a document: everything a client names or a lock keeps. */
 const frame = (doc: Doc) =>
 	canonical({
-		widgets: Object.entries(doc.widgets).map(([id, widget]) => [id, widget.kind]),
+		widgets: Object.keys(doc.widgets),
 		controls: doc.controls.map((control) => control.id),
 		tabs: doc.tabs.map((tab) => tab.id),
 		lock: doc.scope.lock ?? [],
@@ -27,7 +27,7 @@ export async function shownDoc(
 	const shown = await resolve(doc, { ...at, context });
 	if (frame(shown) !== frame(doc))
 		throw new Error(
-			"resolveDocument changed the dashboard's tabs, widgets, their kinds, its controls or its lock. It fills in values; the dashboard stays the one that was saved.",
+			"resolveDocument changed the dashboard's tabs, widgets, controls or lock. It fills in values; the dashboard stays the one that was saved.",
 		);
 	return shown;
 }
