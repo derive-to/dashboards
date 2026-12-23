@@ -15,15 +15,13 @@ type Value<P, K extends keyof P> = Exclude<P[K], undefined>;
 /**
  * How one prop is declared. A boolean left out must stay undefined: Vue would read it as
  * false, and to React `editable` left out means it may be edited. So must a prop of any type
- * (a context), and a prop that may be true or options (`local`), which may be a boolean.
+ * (a context), and a prop that may be a boolean or something else (`local`, `filterBar`).
  */
-type Declared<T> = [T] extends [boolean]
-	? { type: PropType<T>; default: undefined }
-	: true extends T
+type Declared<T> = [Extract<T, boolean>] extends [never]
+	? unknown extends T
 		? { type: PropType<T>; default: undefined }
-		: unknown extends T
-			? { type: PropType<T>; default: undefined }
-			: { type: PropType<T> };
+		: { type: PropType<T> }
+	: { type: PropType<T>; default: undefined };
 
 /** A Vue prop for every prop of a React component, required where React requires it. */
 type PropsOf<P> = {
@@ -57,8 +55,10 @@ export const dashboardProps = {
 	linkFor: prop<Value<Board, "linkFor">>(Function),
 	tiles: prop<Value<Board, "tiles">>(String),
 	tileHeight: prop<Value<Board, "tileHeight">>(String),
-	filterBar: prop<Value<Board, "filterBar">>(Object),
+	// Vue reads a boolean left out as false, which here is a page with no filter bar.
+	filterBar: { ...prop<Value<Board, "filterBar">>([Object, Boolean]), default: undefined },
 	onPublish: prop<Value<Board, "onPublish">>(Function),
+	onRestore: prop<Value<Board, "onRestore">>(Function),
 	onRemoved: prop<Value<Board, "onRemoved">>(Function),
 	onCopied: prop<Value<Board, "onCopied">>(Function),
 	itemLinks: prop<Value<Board, "itemLinks">>(Object),
@@ -73,7 +73,7 @@ export const dashboardProps = {
 	builder: prop<Value<Board, "builder">>(Object),
 	onDrill: prop<Value<Board, "onDrill">>(Function),
 	// An element is an object to Vue's check; `null` passes a prop that is not required.
-	drillIn: prop<Value<Board, "drillIn">>(Object),
+	panelIn: prop<Value<Board, "panelIn">>(Object),
 	startEditing: { type: Boolean, default: undefined },
 	inView: { type: String },
 	onExplore: prop<Value<Board, "onExplore">>(Function),
@@ -114,6 +114,8 @@ export const settingsProps = {
 	locale: { type: String },
 	messages: prop<Value<Settings, "messages">>(Object),
 	viewerKey: { type: String },
+	memory: prop<Value<Settings, "memory">>(Object),
+	deferTiles: { type: Boolean, default: undefined },
 	csv: { type: Boolean, default: undefined },
 	notes: { type: Boolean, default: undefined },
 	authorName: prop<Value<Settings, "authorName">>(Function),

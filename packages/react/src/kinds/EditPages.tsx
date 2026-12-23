@@ -15,7 +15,7 @@ import { type EditPageProps, startRangeOf, WidgetBuilder } from "../Editing";
 import { ENGLISH } from "../english";
 import { Loading, Refused } from "../StateSaid";
 import { TileBoundary } from "../tile-boundary";
-import { startOf } from "./opens";
+import { kindName, startOf } from "./opens";
 import type { KindView, Update } from "./types";
 import { useOptions } from "./useOptions";
 
@@ -27,12 +27,12 @@ type KindPageProps = EditPageProps & { view: KindView };
 
 /** The widget a page edits, its id, and how it is saved. */
 function useEdited({ doc, tab, edit, widgetId, below, w, view, onDone }: KindPageProps) {
-	const { context } = useDashboards();
+	const { context, messages } = useDashboards();
 	const [id] = useState(() => widgetId ?? `w${crypto.randomUUID().slice(0, 8)}`);
 	const before = widgetId === undefined ? undefined : doc.widgets[widgetId];
 	const [start] = useState<{ widget: Widget; size?: KindSize; titled: boolean }>(() =>
 		before === undefined
-			? startOf(view, { scope: doc.scope, tab: tab.id, context })
+			? startOf(view, { scope: doc.scope, tab: tab.id, context, messages })
 			: { widget: before, titled: true },
 	);
 	const save = (widget: Widget) => {
@@ -76,7 +76,7 @@ const shared = ({ title, titleSet, description, display }: BuilderState) => ({
 function wholeOf(
 	view: KindView,
 	start: Widget,
-	at: { states: Readonly<Record<string, BuilderState>>; state: BuilderState },
+	at: { states: Readonly<Record<string, BuilderState>>; state: BuilderState; named: string },
 ): Widget | undefined {
 	const { kind } = view;
 	const names = Object.keys(kind.queries);
@@ -94,7 +94,7 @@ function wholeOf(
 	const { title, description, display = {} } = at.state;
 	return {
 		...kept,
-		title: title === "" && kind.title !== "optional" ? kind.label : title,
+		title: title === "" && kind.title !== "optional" ? at.named : title,
 		queries,
 		...(description === undefined || description === "" ? {} : { description }),
 		...(Object.keys(display).length === 0 ? {} : { display }),
@@ -131,7 +131,11 @@ export function KindBuildPage(props: KindPageProps) {
 			setSlot(name);
 		},
 		whole: (at: BuilderState) =>
-			wholeOf(view, start, { states: { ...states, [slot]: at }, state: at }),
+			wholeOf(view, start, {
+				states: { ...states, [slot]: at },
+				state: at,
+				named: kindName(view, messages),
+			}),
 	};
 	return (
 		<SlotsContext.Provider value={isChart ? undefined : slots}>
@@ -266,7 +270,9 @@ export function KindPage(props: KindPageProps) {
 	const shown = (): ReactNode => {
 		if (options === undefined)
 			return (
-				<Refused message={(messages.optionsUnread ?? ENGLISH.optionsUnread)(view.kind.label)} />
+				<Refused
+					message={(messages.optionsUnread ?? ENGLISH.optionsUnread)(kindName(view, messages))}
+				/>
 			);
 		const unfit = issues === undefined ? {} : { issues };
 		return Editor === undefined ? null : <Editor {...given} {...unfit} options={options} />;

@@ -17,6 +17,14 @@ const howMoved = (first: CommandBody, doc: Doc) =>
 		? arranged(placementOf(doc, first.id), { tab: first.tab, at: first.at })
 		: undefined;
 
+/** The title an edit is of: its widget's, or the dashboard's new one, none where that did not change. */
+function titleIn(command: CommandBody, doc: Doc) {
+	if (command.type === "meta.set") return command.title;
+	const widget = commandWidget(command);
+	const added = command.type === "widget.add" ? command.widget.title : undefined;
+	return widget === undefined ? undefined : (doc.widgets[widget]?.title ?? added);
+}
+
 /** A step's edits in words, from the first of them: "moved “Hours”". */
 export function stepWords(
 	commands: readonly CommandBody[],
@@ -25,15 +33,11 @@ export function stepWords(
 ) {
 	const [first] = commands;
 	if (first === undefined) return "";
-	const widget = commandWidget(first);
-	const title =
-		widget === undefined
-			? undefined
-			: (doc.widgets[widget]?.title ??
-				(first.type === "widget.add" ? first.widget.title : undefined));
-	const batch = commands.length > 1 && commands.every((c) => c.type === "widget.add");
-	return batch
-		? words.changeCount(commands.length)
+	const title = titleIn(first, doc);
+	const alike = commands.filter((c) => c.type === first.type).map((c) => commandWidget(c));
+	const tiles = new Set(alike.filter((id) => id !== undefined)).size;
+	return tiles > 1
+		? words.changeCount(tiles)
 		: words.undone(first.type, title, howMoved(first, doc));
 }
 
@@ -167,7 +171,8 @@ export function EditBar(props: {
 			<ReviewButton
 				// A first publish needs something to show: an empty new dashboard waits for a widget.
 				ready={count > 0 || (props.firstPublish && Object.keys(props.doc.widgets).length > 0)}
-				busy={edit.busy || edit.retrying}
+				// Saving is no wait: the review saves what is typed before it reads.
+				busy={edit.retrying}
 				onReview={onReview}
 			/>
 		</div>

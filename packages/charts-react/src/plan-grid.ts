@@ -167,7 +167,45 @@ function byRows(drawn: Drawn, from: From): Grid {
 	const texts = keyed.map(({ i }) =>
 		series.map((s) => pointText(from.answer, drawn, { point: i, series: s }, from.format)),
 	);
-	return { data: { rows, columns, values, texts }, cells };
+	return { data: filledGrid({ rows, columns, values, texts }, from), cells };
+}
+
+/**
+ * A grid with a place for every value of a field that keeps them all (`everyValue`), in the
+ * order it declares them, so the hours of a day read as a day. A pair with no row of the answer
+ * has no value, mark or drill. Any other field has the values the answer has.
+ */
+function filledGrid(data: GridData<Value>, from: From): GridData<Value> {
+	const [down, across] = keysOf(from.answer).map(({ column }) => column);
+	const rows = everyItem(data.rows, down);
+	const columns = everyItem(data.columns, across);
+	if (rows === undefined && columns === undefined) return data;
+	const [downAll, acrossAll] = [rows ?? placed(data.rows), columns ?? placed(data.columns)];
+	const align = <T>(cells: readonly (readonly T[])[], none: T) =>
+		downAll.map((row) => acrossAll.map((column) => cells[row.at]?.[column.at] ?? none));
+	return {
+		rows: downAll.map(({ item }) => item),
+		columns: acrossAll.map(({ item }) => item),
+		values: align(data.values, null),
+		texts: align(data.texts ?? [], ""),
+	};
+}
+
+type Items = GridData<Value>["rows"];
+
+const placed = (items: Items) => items.map((item, at) => ({ at, item }));
+
+/** Each value of a field that keeps them all, with its place among the items drawn; none where one drawn is not declared. */
+function everyItem(items: Items, column: ResultColumn | undefined) {
+	if (column?.everyValue !== true) return;
+	const declared = column.values ?? [];
+	const places = new Map(items.map((item, at) => [item.label, at]));
+	const known = new Set(declared);
+	if (items.some((item) => !known.has(item.label))) return;
+	return declared.map((label) => {
+		const at = places.get(label) ?? -1;
+		return { at, item: items[at] ?? { label, key: label } };
+	});
 }
 
 /**
@@ -191,6 +229,9 @@ function rowsUnordered(from: From, timed: boolean): boolean {
 	const [first, second] = keysOf(from.answer);
 	return orderOf((timed ? second : first)?.column) === undefined;
 }
+
+/** Whether the grid's rows have a place for every value of their field, those with none too. */
+const keepsEveryRow = (from: From) => keysOf(from.answer)[0]?.column.everyValue === true;
 
 /** A heatmap of the answer's first value by its two fields. None for an answer with no value. */
 export function gridPlan(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
@@ -216,6 +257,7 @@ export function gridPlan(props: TileRendererProps, drawn: Drawn, from: From): Pl
 					...(grid.time === undefined ? {} : { time: grid.time }),
 					// Rows that are names and do not all fit: the busiest are drawn, not the first.
 					...(rowsUnordered(from, timed !== undefined) ? { keepLargest: true } : {}),
+					...(timed === undefined && keepsEveryRow(from) ? { keepFilled: true } : {}),
 					...titles,
 					...slot,
 					// A cell a reader opened is the one marked: the best cell's outline gives way to it.

@@ -30,7 +30,7 @@ function documentOf(a: TileCtx): Pick<Ctx, "document"> {
 export async function tileContext(rt: Runtime, a: TileCtx): Promise<Ctx> {
 	const principal = userOf(a.principal);
 	const loaded = await docFor(rt, a, principal);
-	const at = { request: a.request, viewer: principal.viewer };
+	const at = { request: a.request, viewer: principal.viewer, widgets: a.widgets };
 	return {
 		rt,
 		request: a.request,

@@ -217,6 +217,11 @@ export type MeasureDef = MemberMeta & {
 	 */
 	better?: Better;
 	/**
+	 * How many places after the point its values are written with, where the library's own rule
+	 * (a whole percent from 10% up) is not the host's. An entry's own `places` is over it.
+	 */
+	places?: number;
+	/**
 	 * `false` when the host cannot read this measure's rows beside it (a figure summed from
 	 * rollups with no rows behind it): a tile of it offers no Rows and no drill.
 	 */
@@ -264,6 +269,11 @@ export type DimensionDef = MemberMeta &
 				kind: "string";
 				column: Column;
 				values?: readonly string[] | "lookup";
+				/**
+				 * Every one of its `values` keeps its place on a grid, with a row or without: the hours
+				 * of a day, the days of a week, the stages of a process.
+				 */
+				everyValue?: true;
 				search?: boolean;
 				collation: "binary" | "ci";
 				/**

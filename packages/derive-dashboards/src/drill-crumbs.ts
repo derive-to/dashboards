@@ -62,6 +62,10 @@ export function groupCrumb(fields: readonly Field[]): DrillCrumb {
 	};
 }
 
+/** When the answer the drill is of was read, which a bucket still running stops at. */
+const drawnAt = ({ pinned, x }: Opened): Date =>
+	pinned.now === undefined ? x.now : new Date(pinned.now);
+
 /**
  * One step as a breadcrumb: its fields and its values; a time point with its grain and the part
  * of it the window reads (`range`), so the panel says "so far" of a week still running.
@@ -79,7 +83,7 @@ function crumbOf(
 			value: from,
 			kind: "time",
 			...(grain === undefined ? {} : { grain }),
-			bucket: bucketWithin({ from, to }, range),
+			bucket: bucketWithin({ from, to }, range, drawnAt(o)),
 		};
 	}
 	if ("other" in step)

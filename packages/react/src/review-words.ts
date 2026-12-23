@@ -95,6 +95,10 @@ const ARRANGED: Record<Arranged, string> = {
 const list = (items: readonly string[]) =>
 	items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
 
+/** A widget by its name, or as one where it has none (a note may go without). */
+const named = (title: string | undefined) =>
+	title === undefined || title === "" ? "a widget" : `“${title}”`;
+
 type WidgetChange = Extract<Change, { widget: string }>;
 
 const isWidgetChange = (change: Change): change is WidgetChange => "widget" in change;
@@ -103,15 +107,15 @@ const isWidgetChange = (change: Change): change is WidgetChange => "widget" in c
 function widgetInEnglish(c: WidgetChange): string {
 	switch (c.kind) {
 		case "widget.added":
-			return `Added “${c.title}”`;
+			return `Added ${named(c.title)}`;
 		case "widget.removed":
-			return `Removed “${c.title}”`;
+			return `Removed ${named(c.title)}`;
 		case "widget.edited":
-			return `Changed the ${list(c.parts.map((p) => PARTS[p]))} of “${c.title}”`;
+			return `Changed the ${list(c.parts.map((p) => PARTS[p]))} of ${named(c.title)}`;
 		case "widget.moved":
 			return c.from?.tab === c.to?.tab
-				? `${ARRANGED[arranged(c.from, c.to)]} “${c.title}”`
-				: `Moved “${c.title}” to another tab`;
+				? `${ARRANGED[arranged(c.from, c.to)]} ${named(c.title)}`
+				: `Moved ${named(c.title)} to another tab`;
 	}
 }
 
@@ -153,7 +157,7 @@ function changeInEnglish(change: Change): string {
 		case "scope":
 			return "Changed what this dashboard shows by default";
 		case "ext":
-			return "Changed what an app keeps with this dashboard";
+			return "Changed this dashboard's settings";
 		case "lock":
 			return "Changed what this dashboard is locked to";
 	}
@@ -171,15 +175,15 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	undid: (what) => `Undid: ${what}`,
 	redid: (what) => `Redid: ${what}`,
 	undone: (type, title, how = "moved") => {
-		const named = title === undefined ? "a widget" : `“${title}”`;
+		const it = named(title);
 		const words: Record<CommandBody["type"], string> = {
-			"meta.set": "renamed the dashboard",
-			"widget.add": `added ${named}`,
-			"widget.remove": `removed ${named}`,
-			"widget.setQuery": `changed the data of ${named}`,
-			"widget.removeQuery": `changed the data of ${named}`,
-			"widget.update": `edited ${named}`,
-			"widget.move": `${ARRANGED[how].toLowerCase()} ${named}`,
+			"meta.set": title === undefined ? "changed the description" : "renamed the dashboard",
+			"widget.add": `added ${it}`,
+			"widget.remove": `removed ${it}`,
+			"widget.setQuery": `changed the data of ${it}`,
+			"widget.removeQuery": `changed the data of ${it}`,
+			"widget.update": `edited ${it}`,
+			"widget.move": `${ARRANGED[how].toLowerCase()} ${it}`,
 			"control.add": "added a filter",
 			"control.update": "changed a filter",
 			"control.move": "moved a filter",
@@ -192,8 +196,8 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 			"tab.move": "moved a tab",
 			"tab.arrange": "arranged the tab",
 			"tab.remove": "removed a tab",
-			"ext.set": "changed what an app keeps",
-			"ext.remove": "changed what an app keeps",
+			"ext.set": "changed the settings",
+			"ext.remove": "changed the settings",
 		};
 		return words[type];
 	},
@@ -206,7 +210,7 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	yourChanges: "Your changes",
 	cannotApply: "No longer applies",
 	dropChange: "Drop this change",
-	dropForGood: "Drop it for good: Undo can't bring it back",
+	dropForGood: "Drop your change: Undo can't bring it back",
 	bothChanged: "Changed by both of you",
 	alsoChanged: (who, n, parts) => {
 		const by = `${who ?? "Someone"} changed it in version ${String(n)}`;

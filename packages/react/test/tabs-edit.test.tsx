@@ -1,5 +1,5 @@
 import { type CommandBody, type Doc, TITLE_MOST } from "@derive-to/dashboards-core";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, type DashboardsClient, DashboardsProvider } from "../src/index";
 import { TabStrip } from "../src/TabStrip";
@@ -41,7 +41,6 @@ async function editing(start: Doc = three) {
 	return fake;
 }
 
-const idle = () => screen.getByRole("button", { name: "Add tab" }).getAttribute("aria-disabled");
 const tab = (name: string) => screen.getByRole("tab", { name });
 const selected = () =>
 	screen
@@ -372,7 +371,7 @@ describe("removing a tab", () => {
 });
 
 describe("while a request runs", () => {
-	it("sends nothing more: the actions are off, not gone", async () => {
+	it("keeps every step pressed meanwhile, each worked out from the ones before it", async () => {
 		const fake = draftClient(three);
 		const gate: { open: () => void } = { open: () => {} };
 		const sent: unknown[] = [];
@@ -390,19 +389,24 @@ describe("while a request runs", () => {
 		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
 		const add = await screen.findByRole("button", { name: "Add tab" });
 		fireEvent.click(add);
-		await expect.poll(idle).toBe("true");
+		await expect.poll(() => sent.length).toBe(1);
 		fireEvent.click(add);
-		fireEvent.doubleClick(tab("Offers"));
-		expect(screen.queryByRole("textbox", { name: "Tab name" })).toBeNull();
 		openMenu("Offers");
-		expect(item("Move right").getAttribute("aria-disabled")).toBe("true");
 		fireEvent.click(item("Move right"));
-		fireEvent.click(item("Remove tab"));
-		fireEvent.click(item("Remove tab"));
-		expect(sent).toHaveLength(1);
+		// One at a time, in order: the next goes once the one before it is answered.
+		for (const count of [2, 3]) {
+			expect(sent).toHaveLength(count - 1);
+			gate.open();
+			// oxlint-disable-next-line no-await-in-loop -- each answer sends the next
+			await expect.poll(() => sent.length).toBe(count);
+		}
 		gate.open();
-		await expect.poll(idle).toBe("false");
-		expect(sent).toHaveLength(1);
+		await expect.poll(() => fake.applied.length).toBe(3);
+		expect(fake.applied).toMatchObject([
+			[{ type: "tab.add", title: "New tab" }],
+			[{ type: "tab.add", title: "New tab 2" }],
+			[{ type: "tab.move" }],
+		]);
 	});
 });
 
@@ -421,5 +425,43 @@ describe("the tab strip on a phone", () => {
 		const hiding = media("(hover: hover) and (min-width: 721px)").join("");
 		expect(hiding).toContain(".dd-tab-menu");
 		expect(theme).not.toMatch(/\.dd-tab-menu[^{]*\{[^}]*(display: none|visibility: hidden)/u);
+	});
+});
+
+describe("a tab dragged along the strip", () => {
+	/** The tabs drawn 100 wide, one after another: a test page lays nothing out. */
+	const layOut = () => {
+		for (const [i, each] of screen.getAllByRole("tab").entries())
+			each.getBoundingClientRect = () => new DOMRect(i * 100, 0, 100, 30);
+	};
+	const pointer = (type: string, x: number) =>
+		new MouseEvent(type, { bubbles: true, button: 0, clientX: x });
+
+	it("moves to where it is let go, in one step, and shows where that is on the way", async () => {
+		const { applied } = await editing();
+		layOut();
+		fireEvent(tab("Notes"), pointer("pointerdown", 250));
+		fireEvent(tab("Notes"), pointer("pointermove", 20));
+		expect(tab("Overview").parentElement?.dataset["drop"]).toBe("before");
+		fireEvent(tab("Notes"), pointer("pointerup", 20));
+		await waitFor(() => {
+			expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+				"Notes",
+				"Overview",
+				"Offers",
+			]);
+		});
+		expect(applied).toMatchObject([[{ type: "tab.move", id: "notes", to: 0 }]]);
+	});
+
+	it("is only picked by a press that hardly moves", async () => {
+		const { applied } = await editing();
+		layOut();
+		fireEvent(tab("Notes"), pointer("pointerdown", 250));
+		fireEvent(tab("Notes"), pointer("pointermove", 252));
+		fireEvent(tab("Notes"), pointer("pointerup", 252));
+		fireEvent.click(tab("Notes"));
+		expect(selected()).toEqual(["Notes"]);
+		expect(applied).toEqual([]);
 	});
 });

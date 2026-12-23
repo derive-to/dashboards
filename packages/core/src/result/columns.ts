@@ -58,6 +58,7 @@ function readsAs(def: MeasureDef | undefined) {
 		...(unit === undefined ? {} : { unit }),
 		...(percent ? { format: "percent" as const, fraction: true as const } : {}),
 		...(duration ? { format: "duration" as const } : {}),
+		...(def?.places === undefined ? {} : { places: def.places }),
 		...betterOf(def),
 	};
 }
@@ -268,9 +269,11 @@ function shownMember(
 }
 
 /** The values a string dimension declares, for a chart to colour by; none for a lookup or a free field. */
-function declaredValues(def: DimensionDef | undefined): { values?: readonly string[] } {
-	const values = def?.kind === "string" ? def.values : undefined;
-	return values === undefined || values === "lookup" ? {} : { values };
+function declaredValues(
+	def: DimensionDef | undefined,
+): Pick<ResultColumn, "values" | "everyValue"> {
+	if (def?.kind !== "string" || def.values === undefined || def.values === "lookup") return {};
+	return { values: def.values, ...(def.everyValue === true ? { everyValue: true } : {}) };
 }
 
 /**

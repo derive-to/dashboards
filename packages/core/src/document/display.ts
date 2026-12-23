@@ -14,6 +14,7 @@ import { COLUMN_LEAST, COLUMN_MOST, type ColumnSetting, isColumnSetting } from "
 export type OptionType =
 	| "boolean"
 	| "text"
+	| "zone"
 	| "link"
 	| "texts"
 	| "fit"
@@ -36,7 +37,7 @@ type ValueOf<T, Field extends string = string> = T extends "comparisons"
 		? "line" | "smooth"
 		: T extends "boolean"
 			? boolean
-			: T extends "text" | "link"
+			: T extends "text" | "zone" | "link"
 				? string
 				: T extends "texts"
 					? readonly string[]
@@ -45,7 +46,13 @@ type ValueOf<T, Field extends string = string> = T extends "comparisons"
 						: Readonly<Record<string, string>>;
 
 /** Options every widget takes. */
-const SHARED = { keepDateRange: "boolean", keepFilters: "boolean", empty: "text" } as const;
+const SHARED = {
+	keepDateRange: "boolean",
+	keepFilters: "boolean",
+	empty: "text",
+	calendarTimezone: "zone",
+	compareQueries: "texts",
+} as const;
 const CHART = { ...SHARED, colors: "colors" } as const;
 
 /** The names of the options every widget takes, a host's own kind's too. */
@@ -122,6 +129,10 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 	keepDateRange: "Keep the widget's own date range over the viewer's and the dashboard's.",
 	keepFilters: "Keep the widget's own filters: the viewer's filter picks do not narrow it.",
 	empty: "What the tile says when its answer has no rows.",
+	calendarTimezone:
+		"The time zone the widget counts its days in, over the dashboard's and the viewer's: an IANA name.",
+	compareQueries:
+		"The names of the widget's other queries whose values are drawn beside main's, on one chart: each is read as main is, and its rows are joined to main's by their groups.",
 	value:
 		"The query entry a number tile shows large. Without it: a calc when the query has one, else its first value.",
 	secondary:
@@ -213,6 +224,17 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 const isText = (value: unknown) => typeof value === "string";
 
+/** Whether the runtime knows a zone's name, asked of Intl: a browser reading a display loads no calendar for it. */
+function isZone(value: unknown): boolean {
+	if (typeof value !== "string") return false;
+	try {
+		new Intl.DateTimeFormat("en", { timeZone: value }).format(0);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 const isComparisonFields = (fields: unknown) =>
 	Array.isArray(fields) &&
 	fields.length > 0 &&
@@ -234,6 +256,7 @@ type OptionRule = {
 const TYPES: Record<OptionType, OptionRule> = {
 	boolean: { fits: (v) => typeof v === "boolean", takes: "true or false" },
 	text: { fits: isText, takes: "text" },
+	zone: { fits: isZone, takes: 'a time zone ("Europe/Paris")' },
 	fit: { fits: (v) => v === "line" || v === "smooth", takes: '"line" or "smooth"' },
 	// A link a viewer follows: an unsafe stored one (javascript:, another site by "//") is never read.
 	link: {
@@ -363,5 +386,5 @@ function read(options: Readonly<Record<string, OptionType>>, display: unknown) {
 /** The options every widget takes, whatever draws it. */
 export type SharedDisplay = { readonly [P in keyof typeof SHARED]?: ValueOf<(typeof SHARED)[P]> };
 
-/** The options every widget takes, whatever draws it: `keepDateRange`, `keepFilters` and `empty`, and no option of any one kind. */
+/** The options every widget takes, whatever draws it (`SHARED_OPTIONS`), and no option of any one kind. */
 export const sharedDisplay = (display: unknown): SharedDisplay => read(SHARED, display);

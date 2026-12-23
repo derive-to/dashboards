@@ -5,6 +5,7 @@ import type { TileRendererProps } from "../renderers/props";
 import { Loading, NotRead, Refused } from "../StateSaid";
 import { answersOf, leadOf, outOf } from "../tile-queries";
 import { BoardFactsContext, TileEditingContext } from "./context";
+import { kindName } from "./opens";
 import { readyFrom } from "./rows";
 import type { Frame, KindView, TileData } from "./types";
 import { useOptions } from "./useOptions";
@@ -96,7 +97,11 @@ export function KindTile({ view, tile }: Drawn) {
 	const read = useOptions(view.kind, tile.widget.display, editing?.active === true);
 	const widgetId = tile.answer.widgetId === "" ? (editing?.widgetId ?? "") : tile.answer.widgetId;
 	if (read.options === undefined)
-		return <Refused message={(messages.optionsUnread ?? ENGLISH.optionsUnread)(view.kind.label)} />;
+		return (
+			<Refused
+				message={(messages.optionsUnread ?? ENGLISH.optionsUnread)(kindName(view, messages))}
+			/>
+		);
 	const told = {
 		view,
 		tile,

@@ -211,7 +211,10 @@ describe("relative ranges", () => {
 				now,
 				calendarIn("America/New_York"),
 			);
-		expect(rolled(1, "hour")).toEqual({ from: at("2026-11-11T14:43:00Z"), to: now });
+		expect(rolled(1, "hour")).toEqual({
+			from: at("2026-11-11T14:43:00Z"),
+			to: at("2026-11-11T15:43:00Z"),
+		});
 		expect(rolled(1, "hour", false)).toEqual({
 			from: at("2026-11-11T14:42:00Z"),
 			to: at("2026-11-11T15:42:00Z"),

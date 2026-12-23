@@ -91,6 +91,7 @@ export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement |
 	});
 	useShortcuts({
 		edit,
+		board: root,
 		onReview: panels.openReview,
 		onEscape: () => {
 			preview.set(false);

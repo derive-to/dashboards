@@ -84,6 +84,15 @@ const sizeOf = (values: readonly (number | null)[]) =>
 		0,
 	);
 
+/** What a tile of stacked columns or bands is drawn with. */
+export type StackedTileProps = TileRendererProps & {
+	/** Draw every series, however many, where a stack without its smaller parts would read short. */
+	everySeries?: boolean;
+};
+
+/** The same picture with no series left out for want of a colour of its own. */
+export const everySeriesOf = (how: OverTime): OverTime => ({ ...how, filled: false });
+
 /**
  * The series a chart over time draws: all of them, or, past the palette, the largest few and
  * Other. A colour worn twice is told apart by a dashed or hollow mark, which on two dozen
@@ -147,6 +156,6 @@ export function overTime(
 		seriesOf: (item) => series.find((s) => s.key === item.key),
 		notDrawn: leftOut(right, { drawn, props, more: timed.unplaced }),
 		points: timed.data.x.buckets.length,
-		empty: timed.data.series.every((s) => nothingOverTime(s)),
+		empty: timed.data.series.every((s) => nothingOverTime(s, timed.data.x.grain)),
 	};
 }

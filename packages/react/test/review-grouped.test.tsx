@@ -40,7 +40,7 @@ describe("a widget whose several changes no longer apply", () => {
 			1,
 		);
 		fireEvent.click(within(panel).getByRole("button", { name: "Drop this change" }));
-		fireEvent.click(within(panel).getByRole("button", { name: /Drop it for good/u }));
+		fireEvent.click(within(panel).getByRole("button", { name: /Drop your change/u }));
 		await expect
 			.poll(() => rebased.at(-1))
 			.toMatchObject({ dashboardId: "default:acme", head: 3, drop: ["c1", "c3"] });

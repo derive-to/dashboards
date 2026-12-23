@@ -11,6 +11,8 @@ const typed = fc.record({
 	widget: fc.constantFrom("open", "revenue"),
 	set: fc.dictionary(key, fc.integer({ min: 0, max: 9 }), { maxKeys: 2 }),
 	remove: fc.uniqueArray(key, { maxLength: 2 }),
+	/** What the page keeps beside the widget, changed with it: a batch of two edits. */
+	beside: fc.option(fc.dictionary(key, fc.integer({ min: 0, max: 9 }), { maxKeys: 2 })),
 	step: fc.constantFrom("typing:1", "typing:2"),
 	send: fc.boolean(),
 });
@@ -32,7 +34,19 @@ const batchOf = (t: Typed, n: number): Batch => {
 		step: t.step,
 		commandId: `c${String(n)}`,
 	};
-	return { id: `b${String(n)}`, commands: [command], step: t.step };
+	const beside: Command[] =
+		t.beside === null
+			? []
+			: [
+					{
+						type: "ext.set",
+						app: "host",
+						v: 1,
+						edit: { set: t.beside },
+						commandId: `e${String(n)}`,
+					},
+				];
+	return { id: `b${String(n)}`, commands: [command, ...beside], step: t.step };
 };
 
 const run = (edits: readonly Typed[]): Outbox =>

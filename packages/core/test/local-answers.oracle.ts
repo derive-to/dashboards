@@ -368,7 +368,8 @@ const micros = (ms: number) => BigInt(ms) * 1000n;
  * covers them all, ending where the tile does; one "too late" starts a day after the tile does.
  */
 function daysOf(h: History): { from: bigint; to: bigint } {
-	const to = h.range === "to now" ? NOW.epochMilliseconds : TODAY_MS;
+	// To now reads the minute of now to its end.
+	const to = h.range === "to now" ? NOW.epochMilliseconds + 60_000 : TODAY_MS;
 	const from = TODAY_MS - (h.range === "to now" ? h.days - 1 : h.days) * DAY_MS;
 	const year = new Date(from);
 	year.setUTCFullYear(year.getUTCFullYear() - 1);

@@ -70,7 +70,7 @@ describe("deciding changes in the review", () => {
 		const panel = await screen.findByRole("complementary", { name: "Review changes" });
 		const keep = await within(panel).findByRole("button", { name: "Keep theirs" });
 		fireEvent.click(within(panel).getByRole("button", { name: "Drop this change" }));
-		fireEvent.click(within(panel).getByRole("button", { name: /Drop it for good/u }));
+		fireEvent.click(within(panel).getByRole("button", { name: /Drop your change/u }));
 		// Pressed at once, before the first decision's draft has come back.
 		fireEvent.click(keep);
 		fireEvent.click(keep);
@@ -91,7 +91,7 @@ describe("deciding changes in the review", () => {
 		expect(keep.getAttribute("aria-disabled")).toBe("false");
 		expect(rebased).toHaveLength(1);
 		fireEvent.click(keep);
-		fireEvent.click(within(panel).getByRole("button", { name: /Drop it for good/u }));
+		fireEvent.click(within(panel).getByRole("button", { name: /Drop your change/u }));
 		await expect
 			.poll(() => rebased.at(-1))
 			.toEqual({ dashboardId: "default:acme", expectedRevision: 2, head: 3, drop: ["c2"] });

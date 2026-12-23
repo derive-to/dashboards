@@ -4,7 +4,7 @@ import { Canvas } from "./Canvas";
 import { SavedHeightsContext } from "./Cell";
 import { useDashboards } from "./context";
 import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/board";
-import { type BuilderOptions, EditPage } from "./Editing";
+import { type BuilderChoice, EditPage } from "./Editing";
 import type { EditorActions } from "./editor";
 import { ExploreProvider, type OnExplore, useExploreAction } from "./explore-action";
 import type { FilterBarOptions } from "./FilterBar";
@@ -18,7 +18,7 @@ import { TileRequestStatus } from "./TileRequestStatus";
 import { DashboardLoading, Refused } from "./TileState";
 import { useBoard } from "./useBoard";
 import type { DashboardEvents } from "./useDashboard";
-import { useEditing } from "./useEditing";
+import { type MadeWidget, useEditing } from "./useEditing";
 import { NoneUpdatedContext, NotUpdatedContext } from "./useTiles";
 
 /**
@@ -73,9 +73,10 @@ export type DashboardProps = {
 	/**
 	 * Options for the dashboard's filter bar, the built-in one's (`pinned`, `shortcuts`, `icons`,
 	 * ...): `filterBar={{ shortcuts: false }}` on a page with keys of its own. A bar of your own
-	 * (`components.FilterBar`) is handed them as props too.
+	 * (`components.FilterBar`) is handed them as props too. False for a host with filters and dates
+	 * of its own: no bar, and nothing in the edit bar's menu that edits one.
 	 */
-	filterBar?: FilterBarOptions;
+	filterBar?: FilterBarOptions | false;
 	/**
 	 * The dashboard's header. A component is drawn in the built-in one's place, and in the edit
 	 * bar's: it is handed the document, what edits it and the filter bar, and reads what editing
@@ -85,8 +86,11 @@ export type DashboardProps = {
 	header?: boolean | ComponentType<DashboardHeaderProps>;
 	/** What Add widget opens, in place of the list of components: a library of the host's own. */
 	addWidget?: ComponentType<AddWidgetProps>;
-	/** What the host adds to the builder a chart is made in: its saved measures, its own pickers. */
-	builder?: BuilderOptions;
+	/**
+	 * What the host adds to the builder a chart is made in: its saved measures, its own pickers.
+	 * Or `{ page }`: a page of its own that widgets are built on, saved into the draft by the board.
+	 */
+	builder?: BuilderChoice;
 	/**
 	 * Opens the viewer's draft as the dashboard loads, where they may edit it: for a page that
 	 * opens a dashboard to edit, as Explore's Add to dashboard and Save to tile do.
@@ -118,6 +122,8 @@ export type DashboardHeaderProps = {
 export type AddWidgetProps = {
 	/** Adds a component by its kind's name, or with none opens the builder on a new chart; `w` in columns of 12. */
 	onAdd: (kind?: string, w?: number) => void;
+	/** Adds a widget the host made whole: a saved one, one of a template's. */
+	onPlace: (made: MadeWidget) => void;
 	onClose: () => void;
 };
 
@@ -208,7 +214,13 @@ function Board(props: DashboardProps) {
 		<BoardShellContext.Provider value={board.shell}>
 			<ScopeContext.Provider value={scope}>
 				<BoardFactsContext.Provider value={facts}>
-					<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
+					<DrillScope
+						id={props.id}
+						board={board}
+						drill={props}
+						tiles={props.tiles ?? "sheet"}
+						panelElsewhere={props.panelIn !== undefined}
+					>
 						{/* Outside the busy board: a screen reader hears it while the board is busy. */}
 						<ShellStatus shell={board.shell} />
 						<div className="dd-board" ref={root} aria-busy={board.shell}>
@@ -236,7 +248,7 @@ function Board(props: DashboardProps) {
 								signedOut={board.signedOut}
 							/>
 						</div>
-						<Side board={board} props={props} onAdd={editor.added} />
+						<Side board={board} props={props} onAdd={editor.added} onPlace={editor.placed} />
 					</DrillScope>
 				</BoardFactsContext.Provider>
 			</ScopeContext.Provider>

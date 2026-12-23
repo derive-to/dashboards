@@ -1,3 +1,4 @@
+import { PALETTE } from "@derive-to/dashboards-charts";
 import { ENGLISH, formatBucket } from "@derive-to/dashboards-react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -10,7 +11,7 @@ import {
 	LineTile,
 	MultiplesTile,
 } from "../src/index";
-import { answer, DONE, sealedProps, TASKS, tileProps, WEEK } from "./answer-parts";
+import { answer, DONE, STATUS, sealedProps, TASKS, tileProps, time, WEEK } from "./answer-parts";
 import {
 	byStatus,
 	byStatusAndPriority,
@@ -296,6 +297,26 @@ describe("a bar tile by a time with no grain", () => {
 	it("keeps the answer's time order, as the Recharts bar tile does, and does not rank", () => {
 		render(<BarTile {...tileProps(ungrouped, "bar")} />);
 		expect(cells()).toEqual(["5", "12"]);
+	});
+});
+
+describe("a stack over time of more series than the palette has colours", () => {
+	const names = Array.from({ length: PALETTE + 3 }, (_, i) => `status ${String(i)}`);
+	const many = answer(
+		[WEEK, STATUS, TASKS],
+		time.buckets.flatMap(({ label }) => names.map((name, i) => [label, name, 20 - i])),
+		{ time },
+	);
+
+	it.each([
+		["columns", BarTile, "bar"],
+		["an area", AreaTile, "area"],
+	] as const)("names the smallest under %s, or draws them where asked", (_name, Tile, kind) => {
+		const { container, rerender } = render(<Tile {...tileProps(many, kind)} />);
+		expect(container.querySelector(".dd-chart-note")?.textContent).toContain(names.at(-1));
+		rerender(<Tile {...tileProps(many, kind)} everySeries />);
+		expect(container.querySelector(".dd-chart-note")).toBeNull();
+		expect(columnNames()).toEqual(names);
 	});
 });
 

@@ -1,5 +1,7 @@
 import type { Answer } from "../engine/types";
 import type { Calendar, ResolvedRange, WireQuery } from "../query/types";
+import { requestInstant } from "../time/range";
+import type { Moment } from "../time/temporal";
 import { markedRows } from "./marks";
 import { answerStatus } from "./status";
 import { withTime } from "./time-axis";
@@ -23,11 +25,14 @@ export function shapeAnswer(a: {
 	answer: Answer;
 	range: ResolvedRange | undefined;
 	calendar: Calendar;
+	/** When the answer was read: the period this falls in is still running. */
+	now: Moment;
 }): Pick<Result, "rows" | "time" | "whole" | "compare" | "status"> {
 	const { query, columns, calendar } = a;
 	const { truncated: _t, unreadable: _u, compare, unread: _r, whole, ...levels } = a.answer;
+	const now = requestInstant(a.now);
 	const timed = (rows: Result["rows"], range: ResolvedRange | undefined) =>
-		withTime(columns, rows, { range, calendar });
+		withTime(columns, rows, { range, calendar, now });
 	return {
 		...timed(markedRows(query, levels), a.range),
 		...wholeOf(query, whole),

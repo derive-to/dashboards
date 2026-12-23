@@ -1,5 +1,5 @@
 import { type Change, type Doc, diffDocs, type Tab } from "@derive-to/dashboards-core";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
@@ -197,18 +197,26 @@ function stepKey(event: KeyboardEvent): "undo" | "redo" | undefined {
 	return event.shiftKey ? "redo" : "undo";
 }
 
+/** Whether there is nothing to step. Undo works after a publish too: it opens a draft without the last step. */
+const isIdle = (edit: DraftEditor) => edit.draft === undefined && !edit.canUndo;
+
 /** The keys a draft listens for: Undo, Redo, Review and publish, and Escape to close a panel. */
-export function useShortcuts(a: { edit: DraftEditor; onReview: () => void; onEscape: () => void }) {
+export function useShortcuts(a: {
+	edit: DraftEditor;
+	/** The board as drawn: while a page that edits one widget stands in its place, the keys are that page's. */
+	board: RefObject<HTMLElement | null>;
+	onReview: () => void;
+	onEscape: () => void;
+}) {
 	const latest = useRef(a);
 	latest.current = a;
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			const { edit, onReview, onEscape } = latest.current;
+			const { edit, board, onReview, onEscape } = latest.current;
+			if (board.current === null) return;
 			const typing = isTyping(event);
 			if (boardEscape(event, typing)) onEscape();
-			// Undo works after a publish too: it opens a draft without the last step.
-			const idle = edit.draft === undefined && !edit.canUndo;
-			if (idle || typing || !(event.metaKey || event.ctrlKey)) return;
+			if (isIdle(edit) || typing || !(event.metaKey || event.ctrlKey)) return;
 			const step = stepKey(event);
 			if (step !== undefined) {
 				event.preventDefault();

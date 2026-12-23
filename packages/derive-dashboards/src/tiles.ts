@@ -6,6 +6,7 @@ import {
 	type DrillOrigin,
 	type Picks,
 	type Principal,
+	sharedDisplay,
 	type TileAnswer,
 	type TileLine,
 	type TileRequest,
@@ -38,6 +39,9 @@ export type Ctx = {
 	version?: number;
 };
 
+const shownBy = (ctx: Ctx, tile: TileRequest) =>
+	sharedDisplay(ctx.doc.widgets[tile.widgetId]?.display);
+
 /** One tile composed from the document by the written rules, ready to run. */
 export function tileExecution(ctx: Ctx, tile: TileRequest): Execution {
 	const { options } = ctx.rt;
@@ -49,12 +53,16 @@ export function tileExecution(ctx: Ctx, tile: TileRequest): Execution {
 		...(tile.query === undefined ? {} : { queryName: tile.query }),
 		...(options.compose === undefined ? {} : { policy: options.compose }),
 	});
+	// A widget may count its days in a zone of its own. It is read here, before any range is, so
+	// the provider, the receipt and a drill all mean the same days.
+	const calendar = calendarOf(options, ctx.doc, ctx.request);
+	const timezone = shownBy(ctx, tile).calendarTimezone;
 	return {
 		rt: ctx.rt,
 		request: ctx.request,
 		principal: ctx.principal,
 		now: ctx.now,
-		calendar: calendarOf(options, ctx.doc, ctx.request),
+		calendar: timezone === undefined ? calendar : { ...calendar, timezone },
 		query: composed.query,
 		lock: composed.lock,
 		coverage: composed.coverage,
@@ -83,10 +91,24 @@ function originOf(
 }
 
 /**
- * One tile by reference: composed from the document, planned under the viewer's access, run,
- * with what a click on each of its rows drills into.
+ * One tile by reference, with the answers of the queries its widget draws beside "main"
+ * (`display.compareQueries`), each read under the same access and drilled on its own.
  */
 export async function runTile(ctx: Ctx, tile: TileRequest): Promise<TileAnswer> {
+	const names = tile.query === undefined ? (shownBy(ctx, tile).compareQueries ?? []) : [];
+	if (names.length === 0) return runQuery(ctx, tile);
+	const [main, ...answers] = await Promise.all([
+		runQuery(ctx, tile),
+		...names.map(async (query) => ({ query, answer: await runQuery(ctx, { ...tile, query }) })),
+	]);
+	return { ...main, comparisonSeries: answers };
+}
+
+/**
+ * One query of a tile: composed from the document, planned under the viewer's access, run,
+ * with what a click on each of its rows drills into.
+ */
+async function runQuery(ctx: Ctx, tile: TileRequest): Promise<TileAnswer> {
 	const x = tileExecution(ctx, tile);
 	const answer = await execute(x);
 	const { document } = ctx;

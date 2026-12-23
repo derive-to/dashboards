@@ -1,7 +1,17 @@
 import { type Draft, newDoc, type Published } from "@derive-to/dashboards-core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { call } from "./fixture";
-import { adapter, boardNow, dash, during, note, oldSave, place, prepare } from "./mirror-fixture";
+import {
+	adapter,
+	boardNow,
+	dash,
+	during,
+	FIRST_SAVED,
+	note,
+	oldSave,
+	place,
+	prepare,
+} from "./mirror-fixture";
 
 /**
  * A product's own table and the library's, both written, neither losing a save (`Mirror`,
@@ -12,7 +22,7 @@ beforeAll(prepare);
 type Answer = Partial<Draft & Published> & {
 	document?: ReturnType<typeof newDoc>;
 	dashboards?: { id: string; title: string }[];
-	versions?: { version: number; author?: { id: string } }[];
+	versions?: { version: number; author?: { id: string }; createdAt: string }[];
 	error?: { code: string };
 };
 const ask = async (path: string, body?: unknown, viewer = "admin") => {
@@ -48,6 +58,28 @@ describe("a dashboard kept in step with the host's own table", () => {
 		expect(body.document?.widgets.a?.title).toBe("A");
 		const { versions } = (await ask("/dashboards/versions", { dashboardId: "first" })).body;
 		expect(versions?.map((v) => v.author?.id)).toEqual(["old-editor"]);
+		expect(new Date(String(versions?.[0]?.createdAt)).toISOString()).toBe(FIRST_SAVED);
+	});
+
+	it("starts its history with the saves from before the library knew it, asked for once", async () => {
+		await made("aged");
+		// More than one statement writes, so their order is across statements too.
+		during.earlier = Array.from({ length: 45 }, (_, n) => `aged ${String(n + 1)}`);
+		const { body } = await ask("/dashboards/get", { dashboardId: "aged" });
+		expect(body).toMatchObject({ version: 46, document: { meta: { title: "aged" } } });
+		await oldSave("aged", "a", (board) => ({ ...board, name: "aged again" }));
+		expect((await ask("/dashboards/get", { dashboardId: "aged" })).body).toMatchObject({
+			version: 47,
+		});
+		delete during.earlier;
+		const { versions } = (await ask("/dashboards/versions", { dashboardId: "aged" })).body;
+		expect(versions?.slice(0, 3).map((v) => [v.version, v.author?.id])).toEqual([
+			[47, "old-editor"],
+			[46, "old-editor"],
+			[45, "first-editor"],
+		]);
+		const first = await ask("/dashboards/version", { dashboardId: "aged", version: 1 });
+		expect(first.body.document?.meta.title).toBe("aged 1");
 	});
 
 	it("writes a publish to the host's table in the same transaction", async () => {

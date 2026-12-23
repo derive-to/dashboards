@@ -50,6 +50,14 @@ const model = defineModel({
 					merge: "none",
 				},
 				p90: { kind: "percentile", of: "hours", p: 90, merge: "none" },
+				met: {
+					kind: "avg",
+					of: "met",
+					numeric: "float",
+					merge: "none",
+					format: "percent",
+					places: 1,
+				},
 				wait: { kind: "percentile", of: "wait_seconds", p: 50, merge: "none", format: "duration" },
 				cycle: {
 					kind: "percentile",
@@ -95,6 +103,17 @@ describe("result columns", () => {
 		});
 		expect(columns[0]).toMatchObject({ places: 1, durationUnit: "hour" });
 		expect(columns[1]).toMatchObject({ format: "duration", places: 1, durationUnit: "hour" });
+	});
+
+	it("carry the places the model writes a measure with, under the ones a person asked for", () => {
+		const placed = (asked: { places?: number }) =>
+			resultColumns(model, {
+				kind: "aggregate",
+				source: "task",
+				measures: [{ id: "m1", measure: "task.met", ...asked }],
+			});
+		expect(placed({})).toMatchObject([{ format: "percent", places: 1 }]);
+		expect(placed({ places: 3 })).toMatchObject([{ format: "percent", places: 3 }]);
 	});
 
 	it("read a measure over an elapsed as a duration in the microseconds it counts", () => {

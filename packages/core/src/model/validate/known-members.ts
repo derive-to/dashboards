@@ -11,7 +11,7 @@ type Stored<K extends string> = Extract<TimeStorage, Record<K, unknown>>[K];
 
 const META = ["label", "description", "aliases", "sensitive", "hidden", "params"] as const;
 // A measure says which way is better; a dimension does not, so its fields stay `META`.
-const MEASURE_META = [...META, "better", "drill", "quantity"] as const;
+const MEASURE_META = [...META, "better", "drill", "places", "quantity"] as const;
 const HINTS = ["drill", "format", "buckets", "tones", "total"] as const;
 const OVER = ["of", "where", "format", "partitionBy"] as const;
 
@@ -101,6 +101,7 @@ export const DIMENSION = byKind("a dimension", {
 			"kind",
 			"column",
 			"values",
+			"everyValue",
 			"search",
 			"collation",
 			"shownAs",

@@ -14,7 +14,8 @@ function useFocusOnOpen() {
 	const heading = useRef<HTMLHeadingElement>(null);
 	useEffect(() => {
 		const before = document.activeElement;
-		const root = heading.current?.closest(".dd-dashboard");
+		// In a host's own panel the dashboard is elsewhere on the page.
+		const root = heading.current?.closest(".dd-dashboard") ?? document;
 		heading.current?.focus();
 		heading.current?.scrollIntoView?.({ block: "nearest" });
 		return () => {
@@ -25,7 +26,7 @@ function useFocusOnOpen() {
 			// The button that opened it went with what it did (Publish, Discard): focus goes to what
 			// came in its place once it is drawn, the notice or the Edit button.
 			requestAnimationFrame(() => {
-				root?.querySelector<HTMLElement>("[data-focus-after]")?.focus();
+				root.querySelector<HTMLElement>("[data-focus-after]")?.focus();
 			});
 		};
 	}, []);

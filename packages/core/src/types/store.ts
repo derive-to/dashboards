@@ -49,6 +49,8 @@ export interface DashAdapter {
 	findOne(a: { table: TableName; where: readonly Where[] }): Promise<Row | null>;
 	findMany(a: {
 		table: TableName;
+		/** The columns read; all of them without it. An adapter that ignores it returns more than was asked. */
+		fields?: readonly string[];
 		where?: readonly Where[];
 		orderBy?: readonly { field: string; direction: "asc" | "desc" }[];
 		limit?: number;

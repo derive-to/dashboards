@@ -16,6 +16,10 @@ function rangeEnd(text: string, calendar: Calendar): Micros | undefined {
 	return date === undefined ? parseRangeEnd(text) : startOfDate(date, calendar.timezone);
 }
 
+/** Where a range that includes the current unit ends: with the minute being read. */
+export const runningTo = (now: Micros, calendar: Calendar) =>
+	shiftBucket(bucketStart(now, "minute", calendar), "minute", 1, calendar);
+
 /** A rolling range's instants: whole minutes for a minute or an hour, else whole days. */
 function rolledSpan(range: RelativeRange, now: Micros, calendar: Calendar): Span {
 	const step = range.unit === "minute" || range.unit === "hour" ? "minute" : "day";
@@ -26,7 +30,7 @@ function rolledSpan(range: RelativeRange, now: Micros, calendar: Calendar): Span
 	const zone = calendar.timezone;
 	return {
 		from: step === "minute" ? back : startOfDate(zonedAt(back, zone).toPlainDate(), zone),
-		to: range.includeCurrent ? now : current,
+		to: range.includeCurrent ? runningTo(now, calendar) : current,
 	};
 }
 
@@ -36,7 +40,8 @@ function rolledSpan(range: RelativeRange, now: Micros, calendar: Calendar): Span
  * - Explicit: `[from, to)`; a date end means that day's first instant in the calendar's zone.
  * - Relative, `includeCurrent: false`: the last `n` complete units before the current one.
  * - Relative, `includeCurrent: true`: `n` units, the last of them the current, partial one,
- *   ending at `now`, the request's instant (`requestInstant`), which the cache keys by too.
+ *   ending with the minute of `now`, the request's instant (`requestInstant`), which the cache
+ *   keys by too. An instant floored to its minute still reads the rows of that minute.
  *
  * - Relative, `rolling`: `n` units back from the end of today, or of this minute for a unit
  *   shorter than a day, wherever units start. A month back keeps the day, or its month's last.
@@ -55,7 +60,7 @@ export function resolveRange(range: DateRange, now: Micros, calendar: Calendar):
 	const back = range.includeCurrent ? range.last - 1 : range.last;
 	return {
 		from: shiftBucket(current, range.unit, -back, calendar),
-		to: range.includeCurrent ? now : current,
+		to: range.includeCurrent ? runningTo(now, calendar) : current,
 	};
 }
 

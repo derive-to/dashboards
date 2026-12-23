@@ -1,8 +1,8 @@
 import type { ResultColumn, Widget } from "@derive-to/dashboards-core";
 import { isNumeric } from "../columns";
 import type { TileColumn } from "../kinds/types";
-import { lazyPart } from "../lazy";
 import type { Messages } from "../messages";
+import { QueryColumn } from "../table/lazy";
 import { sized } from "./table-columns";
 import { nextSort, type Sort } from "./table-sort";
 
@@ -10,12 +10,6 @@ import { nextSort, type Sort } from "./table-sort";
 
 /** What headings edit, on a dashboard being edited: every column by the name its query gives it. */
 export type HeadingEdits = { columns: readonly TileColumn[]; widget: Widget };
-
-// Only an editor downloads what a heading can do; its name stands in until that has come.
-const QueryColumn = lazyPart(
-	async () => (await import("../table/QueryColumn")).QueryColumn,
-	({ column }: HeadingEdits & { column: TileColumn }) => column.label,
-);
 
 /** A column's name past this many characters breaks over lines; a shorter one keeps to one. */
 const LONG_NAME = 16;

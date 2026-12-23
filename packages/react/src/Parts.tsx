@@ -1,10 +1,11 @@
 import type { DraftResponse } from "@derive-to/dashboards-core";
-import { SWRConfig } from "swr";
-import { ownCache, useDashboards } from "./context";
+import { useDashboards } from "./context";
 import type { AddWidgetProps, DashboardProps } from "./Dashboard";
 import { DrillSide } from "./drill/board";
+import { Hosted } from "./Hosted";
 import { lazyPart } from "./lazy";
 import { PublishedNotice } from "./Notice";
+import { OwnCache } from "./own-cache";
 import type { Board } from "./useBoard";
 import { linkTo } from "./view";
 import { useWriteRetry } from "./write-retry";
@@ -34,6 +35,7 @@ function Published({ board, props }: { board: Board; props: DashboardProps }) {
 			const made = await client.restore(body);
 			board.setNotice({ version: made.version, restored });
 			board.refresh();
+			props.onRestore?.({ version: made.version, restored });
 		});
 	};
 	return (
@@ -42,7 +44,13 @@ function Published({ board, props }: { board: Board; props: DashboardProps }) {
 			error={write.error}
 			busy={write.busy}
 			retrying={write.retry === true}
-			canUndo={board.canEdit && notice.version > 1 && !("restored" in notice)}
+			// A draft since has an Undo of its own.
+			canUndo={
+				board.canEdit &&
+				notice.version > 1 &&
+				!("restored" in notice) &&
+				board.edit.draft === undefined
+			}
 			onUndo={write.retry === true ? write.retryWrite : undo}
 			onHistory={board.panels.openHistory}
 			onDismiss={() => {
@@ -69,7 +77,10 @@ function PreviewBar({ onBack }: { onBack: () => void }) {
 const isDeletable = (board: Board, id: string) =>
 	board.canManage && board.version > 0 && !id.startsWith("default:");
 
-type SideProps = { board: Board; props: DashboardProps; onAdd: AddWidgetProps["onAdd"] };
+type SideProps = { board: Board; props: DashboardProps } & Pick<
+	AddWidgetProps,
+	"onAdd" | "onPlace"
+>;
 
 /** The bar over a draft: a host's own header says what editing is at, so only what needs an answer. */
 function DraftBar({ board, props }: { board: Board; props: DashboardProps }) {
@@ -96,7 +107,7 @@ function DraftBar({ board, props }: { board: Board; props: DashboardProps }) {
 			tab={board.shown?.arrangeable === true ? board.shown.tab : undefined}
 			opens={{
 				onSteps: panels.openSteps,
-				onFilters: panels.openFilters,
+				onFilters: props.filterBar === false ? undefined : panels.openFilters,
 				onPreview: () => {
 					preview.set(true);
 				},
@@ -124,9 +135,11 @@ export function Bars({ board, props }: { board: Board; props: DashboardProps }) 
 						panels.setPreviewing(undefined);
 					}}
 					onRestored={(made) => {
-						board.setNotice({ version: made, restored: panels.previewing ?? made - 1 });
+						const restored = panels.previewing ?? made - 1;
+						board.setNotice({ version: made, restored });
 						panels.close();
 						board.refresh();
+						props.onRestore?.({ version: made, restored });
 					}}
 					onCopied={props.onCopied}
 				/>
@@ -147,7 +160,7 @@ function DraftSide(
 		case "review":
 			return <ReviewPanel review={review} edit={edit} onClose={close} onPoint={panels.setPoint} />;
 		case "add":
-			return <Add onAdd={a.onAdd} onClose={close} />;
+			return <Add onAdd={a.onAdd} onPlace={a.onPlace} onClose={close} />;
 		case "steps":
 			return <StepsPanel edit={edit} doc={draft.doc} onClose={close} />;
 		case "filters":
@@ -157,8 +170,20 @@ function DraftSide(
 	}
 }
 
-/** The side panel: the review, the history timeline, or the drill open. */
+/** The side panel: the review, the history timeline, or the drill open; a panel in the host's own where it lends one. */
 export function Side(a: SideProps) {
+	const { panelIn } = a.props;
+	const { panel } = a.board.panels;
+	if (panelIn === undefined || panel === undefined || a.board.edit.unreadable)
+		return <OpenSide {...a} />;
+	return (
+		<Hosted into={panelIn}>
+			<OpenSide {...a} />
+		</Hosted>
+	);
+}
+
+function OpenSide(a: SideProps) {
 	const { board, props } = a;
 	const { panels, edit } = board;
 	if (edit.unreadable)
@@ -181,8 +206,8 @@ export function Side(a: SideProps) {
 	// for a dashboard no one else can open yet, which has no Share either.
 	const link = board.unpublished ? undefined : () => linkTo(board.view.current, props.linkFor);
 	return (
-		<SWRConfig key={board.tiles.drillRevision} value={ownCache}>
+		<OwnCache key={board.tiles.drillRevision}>
 			<DrillSide board={board} props={props} link={link} />
-		</SWRConfig>
+		</OwnCache>
 	);
 }

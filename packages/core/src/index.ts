@@ -155,6 +155,7 @@ export type {
 	StoredLockEntry,
 } from "./query/compose";
 export {
+	ASKING_OPTIONS,
 	type ComposedTile,
 	composeTile,
 	controlFields,

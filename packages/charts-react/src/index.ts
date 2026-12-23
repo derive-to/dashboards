@@ -22,4 +22,5 @@ export { PartsTile } from "./kinds/parts";
 export { ScatterTile } from "./kinds/scatter";
 export { SlopeTile } from "./kinds/slope";
 export { MetricCard, type MetricCardProps } from "./MetricCard";
+export type { StackedTileProps } from "./plan-time";
 export { CHARTS_RENDERERS } from "./renderers";

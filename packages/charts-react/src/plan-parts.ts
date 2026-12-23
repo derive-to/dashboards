@@ -1,4 +1,4 @@
-import type { Env, HoverItem, HoverStop, Scene } from "@derive-to/dashboards-charts";
+import type { Env, Grain, HoverItem, HoverStop, Scene } from "@derive-to/dashboards-charts";
 import type { ChartKind, Drawn, Series, TileRendererProps } from "@derive-to/dashboards-react";
 import type { RowAt } from "./answer-check";
 import { namedFew } from "./words";
@@ -113,15 +113,16 @@ export const noValue = (value: number | null | undefined) =>
  * that adds up (a count, a sum), nothing but zeros. A query that fills the periods it has no
  * rows for answers an account with no data with a zero for every period, and a line along
  * zero on an axis from 0 to 1 says less than the words every other tile says then. A rate of
- * zero is not nothing: its periods had rows, and none of them counted.
+ * zero is not nothing: its periods had rows, and none of them counted. Nor is a quiet hour read
+ * by the minute: that nothing happened is what it is watched for.
  */
-export const nothingOverTime = (series: {
-	values: readonly (number | null)[];
-	measure: { additive?: boolean };
-}) =>
-	series.values.every(
-		(value) => noValue(value) || (value === 0 && series.measure.additive !== false),
-	);
+export const nothingOverTime = (
+	series: { values: readonly (number | null)[]; measure: { additive?: boolean } },
+	grain: Grain,
+) => {
+	const zeros = grain === "minute" || grain === "hour" || series.measure.additive === false;
+	return series.values.every((value) => noValue(value) || (value === 0 && !zeros));
+};
 
 /**
  * The row an item of a stop opens, with the series it is a value of: that series' row at the

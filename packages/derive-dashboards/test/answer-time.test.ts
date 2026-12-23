@@ -70,6 +70,17 @@ describe("an answer over time", () => {
 		]);
 	});
 
+	it.each([
+		["ends after today", { from: "2026-10-01", to: "2026-12-01" }, [undefined, "end"]],
+		["ends before it", { from: "2026-10-01", to: "2026-11-01" }, [undefined]],
+	])(
+		"marks the month still running, and no other, in a range that %s",
+		async (_name, range, marks) => {
+			const answer = await answerOf(over("month", { range }));
+			expect(answer.time?.buckets.map((b) => b.partial)).toEqual(marks);
+		},
+	);
+
 	it.each(["hour", "day", "week", "month", "quarter", "year"])(
 		"names every %s its rows hold, and no other",
 		async (grain) => {

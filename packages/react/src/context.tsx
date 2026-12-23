@@ -17,10 +17,10 @@ import {
 	useMemo,
 	useState,
 } from "react";
-import { SWRConfig, unstable_serialize } from "swr";
+import { unstable_serialize } from "swr";
 import { type AnswerMemory, createAnswerMemory } from "./answer-memory";
 import { contextKeyFor, type DashboardsClient } from "./client";
-import { createEditors, EditorsContext } from "./editor";
+import { EditorsContext, useProviderEditors } from "./editor";
 import { FilterBar, type FilterBarOptions, type FilterBarProps } from "./FilterBar";
 import { warnOfOldForms } from "./kinds/old-forms";
 import type { KindView } from "./kinds/types";
@@ -29,6 +29,7 @@ import { modeOf } from "./local-mode";
 import type { LocalOptions } from "./local-tiles";
 import { ENGLISH, type Messages } from "./messages";
 import { type DashboardMotion, MotionContext, useMotionSettings } from "./motion";
+import { OwnCache } from "./own-cache";
 import type {
 	CheckboxProps,
 	InputProps,
@@ -75,6 +76,8 @@ type Value = {
 	cacheScope: string;
 	/** The answers lately drawn in that scope, so a dashboard opened again shows them while it asks again. */
 	memory: AnswerMemory | undefined;
+	/** Whether tiles below the screen wait for those on it (the provider's `deferTiles`). */
+	deferTiles: boolean;
 	/** Tile answers already read, by dashboard id: drawn at once, and not asked for again. */
 	served?: ServedTiles;
 	/** The dashboard read with the initial tile answers, when the host supplied it. */
@@ -130,6 +133,18 @@ export type DashboardsProviderProps = {
 	 * Pass it whenever the signed-in person can change without a page load.
 	 */
 	viewerKey?: string;
+	/**
+	 * The answers lately drawn, held by the host (`createAnswerMemory`) so they outlive this
+	 * provider: a dashboard opened again is drawn at once while its tiles ask again. One viewer's
+	 * only: give another viewer another memory.
+	 */
+	memory?: AnswerMemory;
+	/**
+	 * Whether the tiles on screen are asked for first, all at once, and those below only as a
+	 * reader nears them, a few at a time: for long dashboards whose tiles are slow to read. Off,
+	 * a tab asks for all its tiles.
+	 */
+	deferTiles?: boolean;
 	/**
 	 * Whether each tile offers its answer as a CSV file, made in the browser from the answer the
 	 * tile already holds. On unless set to false.
@@ -191,14 +206,13 @@ export const metaKey = (contextKey: string) => ["dd-meta", contextKey] as const;
 export const dashboardKey = (id: string, contextKey = "absent") =>
 	["dd-dashboard", id, contextKey] as const;
 
-/** The provider's cache settings: a cache of its own, and the dashboards given as already read. */
-function useCacheConfig(dashboards: DashboardsProviderProps["dashboards"], contextKey: string) {
+/** The dashboards given as already read, by the key each is cached by. */
+function useFallback(dashboards: DashboardsProviderProps["dashboards"], contextKey: string) {
 	return useMemo(() => {
 		const read = Object.entries(dashboards ?? {});
-		const fallback = Object.fromEntries(
+		return Object.fromEntries(
 			read.map(([id, d]) => [unstable_serialize(dashboardKey(id, contextKey)), d]),
 		);
-		return { ...ownCache, fallback };
 	}, [dashboards, contextKey]);
 }
 
@@ -310,9 +324,6 @@ export type Components = {
 	Popover?: ComponentType<PopoverProps>;
 };
 
-/** A cache of the provider's own, so answers never mix with the host's or another viewer's. */
-export const ownCache = { provider: () => new Map() };
-
 function withDefaultMessages(messages: Partial<Messages> | undefined) {
 	return {
 		...ENGLISH,
@@ -322,11 +333,16 @@ function withDefaultMessages(messages: Partial<Messages> | undefined) {
 	};
 }
 
-/** The answers lately drawn, for one named viewer; another scope starts an empty memory. */
-function useMemory(viewerKey: string | undefined, scope: string) {
+/** The answers lately drawn, for one named viewer: the host's (`given`), or one another scope empties. */
+function useMemory(
+	given: AnswerMemory | undefined,
+	viewerKey: string | undefined,
+	scope: string,
+): AnswerMemory | undefined {
 	const named = viewerKey !== undefined && viewerKey !== "";
 	// biome-ignore lint/correctness/useExhaustiveDependencies: another viewer, client or way of answering (`local`) is another scope.
-	return useMemo(() => (named ? createAnswerMemory() : undefined), [named, scope]);
+	const own = useMemo(() => (named ? createAnswerMemory() : undefined), [named, scope]);
+	return given ?? own;
 }
 
 export function DashboardsProvider(props: DashboardsProviderProps) {
@@ -336,10 +352,11 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 	const motion = useMotionSettings(props.motion);
 	const csv = props.csv !== false;
 	const notes = props.notes === true;
+	const deferTiles = props.deferTiles === true;
 	const local = props.local === true ? {} : props.local === false ? undefined : props.local;
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
 	// Without a viewer's key nobody can say who comes back to a dashboard: it remembers nothing.
-	const memory = useMemory(viewerKey, `${cacheScope}:${modeOf(local)}`);
+	const memory = useMemory(props.memory, viewerKey, `${cacheScope}:${modeOf(local)}`);
 	const bound = useBoundClient(client, props.context);
 	const contextKey = bound.contextKey ?? "absent";
 	// Preloaded props belong to the viewer, client and context that hydrated this provider.
@@ -348,7 +365,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 	const [initial, setInitial] = useState<typeof preload | undefined>(preload);
 	if (initial !== undefined && initial.scope !== preloadScope) setInitial(undefined);
 	const served = initial?.scope === preloadScope ? initial : undefined;
-	const cache = useCacheConfig(served === undefined ? undefined : props.dashboards, contextKey);
+	const fallback = useFallback(served === undefined ? undefined : props.dashboards, contextKey);
 	const views = useMemo(() => renderersOf(kinds ?? []), [kinds]);
 	useEffect(() => {
 		warnOfOldForms(renderers);
@@ -363,6 +380,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			viewerKey,
 			cacheScope,
 			memory,
+			deferTiles,
 			renderers: { ...BUILTIN_RENDERERS, ...renderers, ...views },
 			...(locale === undefined ? {} : { locale }),
 			messages: withDefaultMessages(messages),
@@ -381,6 +399,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			contextKey,
 			cacheScope,
 			memory,
+			deferTiles,
 			renderers,
 			views,
 			context,
@@ -397,15 +416,15 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			onError,
 		],
 	);
-	const [editors] = useState(createEditors);
+	const editors = useProviderEditors();
 	return (
-		<SWRConfig key={cacheScope} value={cache}>
+		<OwnCache key={cacheScope} fallback={fallback}>
 			<MotionContext.Provider value={motion}>
 				<Context.Provider value={value}>
 					<EditorsContext.Provider value={editors}>{props.children}</EditorsContext.Provider>
 				</Context.Provider>
 			</MotionContext.Provider>
-		</SWRConfig>
+		</OwnCache>
 	);
 }
 

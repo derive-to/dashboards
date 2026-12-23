@@ -15,6 +15,8 @@ import { signedOut } from "./failure-words";
 export type DashboardEvents = {
 	/** A draft was published: the new version, for the host to log or announce. */
 	onPublish?: ((published: PublishResponse) => void) | undefined;
+	/** An earlier version was made the newest: what a page keeps of the dashboard (its title) is old. */
+	onRestore?: ((made: { version: number; restored: number }) => void) | undefined;
 	/** The dashboard went: never published and discarded with its draft, or deleted. The host can open another. */
 	onRemoved?: (() => void) | undefined;
 	/** A version was copied into a new dashboard, which the host can open by its id. */
@@ -70,10 +72,11 @@ const refusedNow = (loaded: { error?: unknown }, current: boolean) =>
 
 /**
  * Whether the dashboard shown was read under this context, not the last one kept on screen
- * meanwhile: only then are its tiles asked for and its rights acted on.
+ * meanwhile: only then are its tiles asked for and its rights acted on. One the host gave as
+ * already read stands for a read until the server refuses it.
  */
 function readUnder(
-	loaded: { data?: unknown },
+	loaded: { data?: unknown; error?: unknown },
 	serialized: string,
 	at: {
 		cache: { get(key: string): { data?: unknown } | undefined };
@@ -81,7 +84,8 @@ function readUnder(
 	},
 ): boolean {
 	const read =
-		at.cache.get(serialized)?.data !== undefined || at.fallback[serialized] !== undefined;
+		at.cache.get(serialized)?.data !== undefined ||
+		(at.fallback[serialized] !== undefined && !refusal(loaded.error));
 	return loaded.data !== undefined && read;
 }
 

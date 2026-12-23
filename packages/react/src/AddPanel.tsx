@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { useDashboards } from "./context";
 import type { AddWidgetProps } from "./Dashboard";
-import { offeredKinds } from "./kinds/opens";
+import { kindName, offeredKinds } from "./kinds/opens";
 import { Panel } from "./Panel";
 import { Widths } from "./Widths";
 
@@ -15,8 +15,10 @@ function useGroups(): [string, Entry[]][] {
 		groups.set(group, [...(groups.get(group) ?? []), entry]);
 	};
 	put(messages.charts, { label: messages.chart });
-	for (const { kind, icon } of offeredKinds(renderers))
-		put(kind.add?.group ?? "", { kind: kind.name, label: kind.label, icon });
+	for (const view of offeredKinds(renderers)) {
+		const { kind, icon } = view;
+		put(kind.add?.group ?? "", { kind: kind.name, label: kindName(view, messages), icon });
+	}
 	return [...groups].filter(([, entries]) => entries.length > 0);
 }
 

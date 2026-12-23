@@ -51,3 +51,15 @@ export function withoutWidgets(doc: Doc, gone: readonly WidgetId[]): Doc {
 	}
 	return { ...doc, ext };
 }
+
+/** Each app's data on a document without what it keeps about these widgets. */
+export function extBeside(doc: Doc, said: readonly WidgetId[]): Record<string, object> {
+	const slices = Object.entries(withoutWidgets(doc, said).ext ?? {});
+	return Object.fromEntries(
+		slices.map(([app, slice]) => {
+			const { widgets, ...rest }: { v: number; widgets?: unknown } = slice;
+			const holds = isRecord(widgets) && Object.keys(widgets).length > 0;
+			return [app, holds ? { ...rest, widgets } : rest];
+		}),
+	);
+}

@@ -12,7 +12,7 @@ import { Grid } from "./Grid";
 import { Header } from "./Header";
 import { lazyPart } from "./lazy";
 import { type DatesSaid, SaysDatesContext, useDatesSaid, useSaid } from "./says-dates";
-import { TileStepsContext, useSelection, useTileSteps } from "./steps-context";
+import { MadeDocContext, TileStepsContext, useSelection, useTileSteps } from "./steps-context";
 import { TabStrip } from "./TabStrip";
 import type { Board } from "./useBoard";
 import type { useEditing } from "./useEditing";
@@ -80,7 +80,7 @@ function usePeriodText(board: Board, doc: Doc, tab: Tab) {
 }
 
 /**
- * The host's filter bar (the built-in one by default), told the zone dates are read in and
+ * The host's filter bar (the built-in one by default; none for `false`), told the zone dates are read in and
  * the dates most tiles cover, which its date control says.
  */
 function Filters(props: {
@@ -88,13 +88,13 @@ function Filters(props: {
 	doc: Doc;
 	span: string | null | undefined;
 	period: string | null | undefined;
-	options: FilterBarOptions | undefined;
+	options: FilterBarOptions | false | undefined;
 }) {
-	const { board, doc } = props;
+	const { board, doc, options } = props;
 	const Bar = useDashboards().components.FilterBar;
-	return (
+	return options === false ? null : (
 		<Bar
-			{...props.options}
+			{...options}
 			controls={doc.controls}
 			picks={board.view.picks}
 			onChange={board.view.setPicks}
@@ -191,15 +191,6 @@ export function Canvas(props: {
 	const period = usePeriodText(board, shown.doc, shown.tab);
 	const { header: own } = props.dashboard;
 	const header = own !== false;
-	const filters = (
-		<Filters
-			board={board}
-			doc={shown.doc}
-			span={span}
-			period={period}
-			options={props.dashboard.filterBar}
-		/>
-	);
 	return (
 		<SaysDatesContext.Provider value={dates.claim}>
 			<BoardHeader
@@ -208,7 +199,15 @@ export function Canvas(props: {
 				doc={shown.doc}
 				edit={edit}
 				onAdd={add}
-				filters={filters}
+				filters={
+					<Filters
+						board={board}
+						doc={shown.doc}
+						span={span}
+						period={period}
+						options={props.dashboard.filterBar}
+					/>
+				}
 			/>
 			<Dropped names={view.dropped} />
 			<TabStrip
@@ -233,36 +232,32 @@ export function Canvas(props: {
 				value={shown.doc.scope.timezone ?? answeredZone(board.tiles.results)}
 			>
 				<BoardHeadedContext.Provider value={header}>
-					<TileStepsContext.Provider value={steps}>
-						{selection.ids.length === 0 ? null : (
-							<SelectBar
+					<MadeDocContext.Provider value={edit.made}>
+						<TileStepsContext.Provider value={steps}>
+							{selection.ids.length === 0 ? null : (
+								<SelectBar doc={shown.doc} tab={shown.tab} selection={selection} steps={steps} />
+							)}
+							<Grid
 								doc={shown.doc}
 								tab={shown.tab}
+								edit={edit}
+								results={board.tiles.results}
+								pending={board.tiles.pending}
+								asked={board.tiles.asked}
+								marks={shown.marks}
+								ghosts={shown.ghosts}
+								highlight={panels.point}
+								fresh={props.fresh}
+								datesSaid={typeof span === "string"}
+								arrangeable={shown.arrangeable}
 								selection={selection}
-								steps={steps}
-								busy={edit.busy}
+								entry={entry}
+								onEdit={(widgetId) => {
+									open({ widgetId });
+								}}
 							/>
-						)}
-						<Grid
-							doc={shown.doc}
-							tab={shown.tab}
-							edit={edit}
-							results={board.tiles.results}
-							pending={board.tiles.pending}
-							asked={board.tiles.asked}
-							marks={shown.marks}
-							ghosts={shown.ghosts}
-							highlight={panels.point}
-							fresh={props.fresh}
-							datesSaid={typeof span === "string"}
-							arrangeable={shown.arrangeable}
-							selection={selection}
-							entry={entry}
-							onEdit={(widgetId) => {
-								open({ widgetId });
-							}}
-						/>
-					</TileStepsContext.Provider>
+						</TileStepsContext.Provider>
+					</MadeDocContext.Provider>
 				</BoardHeadedContext.Provider>
 			</BoardZoneContext.Provider>
 		</SaysDatesContext.Provider>

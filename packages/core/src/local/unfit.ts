@@ -31,6 +31,8 @@ export type Unfit =
 	| "compose"
 	/** A filter control is picked that the browser cannot apply as the server does (`TilePlan`). */
 	| "control"
+	/** The widget counts its days in a zone of its own, or draws other queries beside "main". */
+	| "own"
 	/** Its slice was refused or cut short, or the client's model lacks a member it reads. */
 	| "refused"
 	/** The host serves no slices (`query.slices` is not true). */
@@ -49,6 +51,7 @@ export const UNFITS = [
 	"overlap",
 	"compose",
 	"control",
+	"own",
 	"refused",
 	"off",
 ] as const satisfies readonly Unfit[];

@@ -45,6 +45,26 @@ describe("editing a dashboard as a draft", () => {
 		expect(after.body.document?.widgets).toHaveProperty("total");
 	});
 
+	it("opens a draft with no edit in it on the version published since", async () => {
+		const id = await publishedWith("Since", 1);
+		await ask("/dashboards/draft/start", "narrow", { dashboardId: id });
+		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
+		await ask("/dashboards/draft/apply", "admin", {
+			dashboardId: id,
+			expectedRevision: 0,
+			commands: [add("since-2", "since")],
+		});
+		await ask("/dashboards/draft/publish", "admin", {
+			dashboardId: id,
+			expectedRevision: 1,
+			requestId: "since-2",
+			head: 1,
+		});
+		const again = await ask("/dashboards/draft/start", "narrow", { dashboardId: id });
+		expect(again.body).toMatchObject({ baseVersion: 2, generation: 1, revision: 1 });
+		expect(again.body.doc?.widgets).toHaveProperty("since");
+	});
+
 	it("replays a second editor's changes on a newer version, and refuses one that no longer applies", async () => {
 		const id = "default:tasks";
 		await ask("/dashboards/draft/start", "admin", { dashboardId: id });

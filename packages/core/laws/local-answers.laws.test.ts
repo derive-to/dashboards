@@ -70,6 +70,8 @@ const model = defineModel({
 });
 
 const NOW = Temporal.Instant.from("2026-11-11T15:30:00Z");
+/** Where a range that includes the current unit ends: with the minute being read. */
+const ENDS = NOW.add({ minutes: 1 });
 const DAY = 86_400_000;
 
 /** Rows over the 70 days before now, in two orgs: a mulberry32 stream, so every run is the same. */
@@ -379,7 +381,7 @@ describe("local answers", () => {
 			clock: "t.createdAt",
 			fields: ["t.channel"],
 			columns: [{ measure: "t.count" }],
-			range: { from: "2026-11-05T00:00:00.000000Z", to: "2026-11-11T15:30:00.000000Z" },
+			range: { from: "2026-11-05T00:00:00.000000Z", to: "2026-11-11T15:31:00.000000Z" },
 		};
 		const query: WireQuery = {
 			kind: "aggregate",
@@ -696,7 +698,7 @@ describe("the slices a tab is planned on", () => {
 		// The two that end on a day share one slice; the one that ends now has its own.
 		expect(sliceOf("later")).toBe(sliceOf("earlier"));
 		expect(sliceOf("soFar")).not.toBe(sliceOf("later"));
-		expect(plan.slices[sliceOf("soFar") ?? -1]?.range.to).toBe(formatTextTime(momentMicros(NOW)));
+		expect(plan.slices[sliceOf("soFar") ?? -1]?.range.to).toBe(formatTextTime(momentMicros(ENDS)));
 	});
 
 	it("lists the slices in the order of their first tiles, however the tiles split among them", () => {
@@ -858,7 +860,7 @@ describe("fields whose groups do not add up", () => {
 		clock: "t.createdAt",
 		fields: ["t.status", "t.team"],
 		columns: [{ measure: "t.count" }],
-		range: { from: "2026-11-05T00:00:00.000000Z", to: "2026-11-11T15:30:00.000000Z" },
+		range: { from: "2026-11-05T00:00:00.000000Z", to: "2026-11-11T15:31:00.000000Z" },
 	};
 	const rows = { slice, calendar, rows: [], narrowed: new Map(), whole: new Map() };
 	const q = (dims: string[]): WireQuery => ({

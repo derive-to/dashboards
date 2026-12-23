@@ -161,6 +161,8 @@ export type TileAnswer = Result & {
 	unreadable?: true;
 	/** What a click on a row sends to drill into it; absent where drilling is off. */
 	drill?: AnswerDrill;
+	/** The answers of the widget's `display.compareQueries`, by the query's name, in that order. */
+	comparisonSeries?: readonly { query: string; answer: TileAnswer }[];
 };
 
 /** One tile's answer, or why it was refused; the other tiles still answer. */
@@ -384,4 +386,4 @@ export type CoreContract = {
  * the additive optional fields that older readers already accept and excludes them
  * from its hash.
  */
-export const CONTRACT_VERSION = "8365276f608fa299";
+export const CONTRACT_VERSION = "21937ce2630908d7";

@@ -45,7 +45,7 @@ const DURATION_UNITS: readonly DurationUnit[] = ["day", "hour", "minute", "secon
 /** Whether the preview reads a measure as a duration: its column there says so. */
 function isDuration(b: Builder, measure: Measure): boolean {
 	const at = (b.state.query?.measures ?? []).indexOf(measure);
-	const column = b.preview.answer?.columns.find((c) => c.id === `m${String(at + 1)}`);
+	const column = b.preview.last?.answer.columns.find((c) => c.id === `m${String(at + 1)}`);
 	// A unit already picked stays in sight while the preview reads again or is refused.
 	return column?.format === "duration" || measure.durationUnit !== undefined;
 }

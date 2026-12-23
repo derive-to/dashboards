@@ -45,7 +45,7 @@ props:
 | `view`, `onViewChange` | The tab, filters and drill, when you keep them (in your URL, say). `onViewChange(view, { history })` says `push` for a step Back should undo. |
 | `linkFor` | The link Share copies for a view; by default this page's address with the view. Where the clipboard is refused (an iframe without `clipboard-write`, plain http), Share opens a small panel with the link selected in a field to copy by hand, its start in view; Escape, Close, a press outside, focus moving out of it, or Share again closes it. Its words are `messages.linkCopied` and `messages.shareCopyByHand`. |
 | `linkDropped` | What `decodeView` could not read from a link, so the page says it was left out. |
-| `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
+| `onPublish`, `onRestore`, `onRemoved`, `onCopied` | A publish happened; an earlier version was made the newest; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
 
 On an empty tab in edit mode, choose a measure and **Add starter layout** for a headline and supporting tiles. The preview shows the proposed tile arrangement and chart types before querying any data. The suggestions come from the viewer’s available fields. The source's declared default date, or its only eligible date, adds a daily trend, and a boolean or small declared category adds a breakdown. Hosts without the line or bar renderer get a table for that view. The author can also use **Add widget** to start from scratch. When a date field is available, the preview shows the dashboard period, or the widget builder’s seven-day period when the dashboard has none. All the suggested tiles are added in one undoable draft edit. Set `starterLayout={false}` on `Dashboard` to offer only **Add widget**. The first measure belongs to a source with the most available supporting views. Hosts can translate the action and its preview list with `messages.addStarterLayout` and `messages.starterPreview`.
@@ -813,11 +813,15 @@ inside them.
 after an `await` or in a timeout: once the handler returns, the dashboard opens its own panel.
 
 To open the dashboard's own drill in a panel of your page, in place of its modal, give it the
-panel's element: `<Dashboard id="sales" drillIn={panelElement} />`. It is the same drill, its
+panel's element: `<Dashboard id="sales" panelIn={panelElement} />`. It is the same drill, its
 state the view's, with its notes, the arrows along the marks beside it, its link and the mark it
 opened from lit, drawn flush and full height in the element. Pass `null` while the element is not
 mounted. A `<DrillPanel>` placed apart from the dashboard has none of those: they are the
 dashboard's.
+
+The dashboard's other panels (the review, the history, the steps, the filters, Add widget) open in
+the same element, so the page has one side panel. `useDashboardEditor("sales", (e) => e.panel)` says
+when one is open, and `closePanel()` closes it.
 
 A drill's state (`DrillState`, from `derive-dashboards/core`) is plain JSON with its own origin,
 so it opens anywhere: in your drawer, on a page of your own, from a link.
@@ -1093,6 +1097,15 @@ so a host translates every reason with the rest of `messages`.
 provider's cache: a new key starts empty, so a person who signs in after another never sees
 their drill.
 
+`memory={answers}` keeps the answers lately drawn past the provider's own life. Make it once for
+each viewer with `createAnswerMemory()`: a dashboard left and opened again is drawn at once, while
+its tiles are asked for again.
+
+`deferTiles` reads a long dashboard from the top: the tiles on screen are asked for first, all at
+once, those below as a scroll nears them, and the next few once the screen has filled. Without it
+a tab asks for all its tiles. A host that wants the first stream to start before the dashboard's
+document has come asks `firstVisibleTiles(board, ids)` which tiles it will hold.
+
 Register your server once to type items by source:
 
 ```ts
@@ -1173,8 +1186,25 @@ the draft as it is now, and a person is asked only when both changed the same th
 a menu, an agent's panel. With a second argument it reads one part of the state, and draws again
 only when that changes: `useDashboardEditor(id, (editor) => editor.saving)`. A host's own header
 goes in `<Dashboard header={Header}>`, given `{ dashboardId, doc, editor, filters }`, and its own
-library of widgets in `addWidget`, given `{ onAdd, onClose }`. `builder` passes the builder's
-options.
+library of widgets in `addWidget`, given `{ onAdd, onPlace, onClose }`: `onAdd(kind)` starts a new
+one of that kind, and `onPlace({ widget, size })` adds one the library made whole. `builder` passes
+the builder's options, or `{ page }`: a component of the host's own that a widget is built on in the
+builder's place. It is given the widget, its `id` and `onSave(widget, { size, also })`, where
+`also` is what the host keeps beside the widget (`ext`), saved in the same step.
+
+A page whose own filters make the provider's `context` is drawn above the provider. Wrap it in
+`<DashboardEditors>`, and `useDashboardEditor` works in the page and under the provider alike.
+`refresh()` reads the dashboard again after the page changed it some other way.
+
+`publish()` publishes the draft from a Save of the page's own, or for an agent. Where there is
+something to decide (someone else published since, or a change no longer applies) it opens the
+review instead, and resolves to `false`.
+
+`apply(commands)` changes the dashboard, one step of Undo, and opens the draft where there is none.
+Give it a function to make the commands of the document as it is by then: `apply((doc) => [...])`.
+It suits a page with settings of its own on the document (`ext.set`). While someone types, pass
+`{ step: "a name" }`: each change is drawn at once and the run of them is one step. `read()` is the
+document at this moment, with edits that are not drawn yet.
 
 | `useReview(id, edit)` | |
 | --- | --- |
@@ -1255,7 +1285,8 @@ file holds, the header first, where the tile offers one. Where a tile's head is 
 buttons they fold into one menu of the kit's (`messages.tileOptions(title)`). To have one menu
 there, give `TileActionsMenu` in place of `TileMenu`: it takes the tile's own `actions` too (Rows,
 CSV and Explore, each `{ id, label, name, disabled, run }`), and must list them, since the buttons
-of a narrow tile then fold into it. `TileMark` (the same first two
+of a narrow tile then fold into it. Either is for reading: while a dashboard is edited, a tile has
+the kit's menu instead. `TileMark` (the same first two
 props) is drawn beside the tile's title, and `ValueIcon` (`{ dimension, value }`) before a
 dimension's value in a table's rows and a drill's records (a logo, an avatar); either draws nothing
 where it returns null. `RecordValue` (`{ member, value, text }`) draws one field of a listed record
@@ -1406,14 +1437,20 @@ and a long one goes under the row's words. Any widget's `display.empty`
 replaces "No data" when its answer has no rows, and a line, bar or parts chart's `display.colors`
 (`{ Failed: "var(--red)" }`) colors a series, or a part, by its label.
 
+`display.calendarTimezone` (`"Europe/Paris"`) counts one widget's days in a zone of its own, over
+the dashboard's: its ranges, its buckets and the drill of each. `display.compareQueries` names
+other queries of the widget (`["lastYear"]`) whose values are drawn beside `main`'s: each is
+planned and read under the viewer's access as `main` is, their rows are joined on their groups,
+and a mark of one opens a drill of its own query.
+
 The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
-every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area`, `multiples`, `parts` and
+every kind takes `keepDateRange`, `keepFilters`, `empty`, `calendarTimezone` and `compareQueries`; `line`, `bar`, `area`, `multiples`, `parts` and
 `number` take `colors`; `bar` takes `against`, `goal`, `around`, `namesInside`, `shade`, `striped` and `valueLabels`, `line` takes
 `around` and `between`, `area` takes `share`, `multiples` takes `ownScales` and `columns`,
 `parts` takes `namesUnder`, `scatter` takes `fit`, `corners`, `panels`, `image`, `across` and
 `up`, `interval` takes `low`, `high`, `reference` and `intervalLabel`, and `loom` takes
 `fromLabel` and `toLabel`; `heatmap`, `funnel`, `calendar`, `slope`, `density` and `chord` take
-only the two every kind takes (see [Charts](#charts)); `number` takes `value`, `secondary`,
+only the ones every kind takes (see [Charts](#charts)); `number` takes `value`, `secondary`,
 `target` and `full`; `table` takes `bars`, `heat`,
 `dots`, `parts`, `trend`, `change`, `compact`, `comparisons` and `full`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
@@ -1425,7 +1462,7 @@ with the wrong type (of `colors`, only the colours that are not text). In a dash
 in code an option a built-in kind does not take (`agaist`) does not compile and stops the
 server, naming the one it most likely meant; an edit leaves one alone. A kind of your own keeps
 its own options, unchecked.
-`sharedDisplay(display)` gives the three options every kind takes (`keepDateRange`, `keepFilters`, `empty`),
+`sharedDisplay(display)` gives the options every kind takes (`SHARED_OPTIONS`),
 `answerIds(widget)` (from `derive-dashboards/react`) turns a name a display option gives an
 entry into the id its column has in the answer, and
 `entryAliases(query)` the id each entry of a widget's query has in an answer, for a renderer of
@@ -1697,6 +1734,10 @@ import { CHARTS_RENDERERS } from "derive-dashboards/charts-react";
 	<Dashboard id="default:overview" />
 </DashboardsProvider>;
 ```
+
+A chart of filled marks over time (`bar`, `area`) keeps to the eight colors of its palette: past
+them it draws the largest series and names the rest under the picture. To draw every one, wrap
+the tile: `area: (props) => <AreaTile {...props} everySeries />`.
 
 `chart.css` holds the tooltip, the focus ring and the rule that writes the words on a shaded cell white or dark (without it they keep the ink); it sits in the theme's layer
 (`chart-unlayered.css` goes with `theme-unlayered.css`). The widget builder offers every kind
@@ -3067,7 +3108,7 @@ Beside `data` and `options`: `widgetId`, `dashboardId`, `title`, `context` (the 
 ### Editing one where it is
 
 A kind with no page or builder is edited in its tile. A press on it, Enter or its Edit button
-enters it; Escape or a press elsewhere leaves. `editing` is there only while the dashboard is
+enters it; Escape or a press elsewhere leaves. Its title is typed in its own heading meanwhile. `editing` is there only while the dashboard is
 edited:
 
 ```tsx

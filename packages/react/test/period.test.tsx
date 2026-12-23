@@ -10,7 +10,12 @@ import { fakeClient, receipt } from "./fake";
 const march = "2026-03-01T00:00:00-05:00";
 it.each([
 	["2025-06-01T04:00:00Z", "2026-11-20T05:00:00Z", "Jun 1, 2025 to Nov 19, 2026"],
-	["2025-12-31T23:50:00-05:00", "2026-01-01T05:00:00Z", "Dec 31"],
+	["2025-12-31T23:50:00-05:00", "2026-01-01T05:00:00Z", "Dec 31, 11:50 PM to 12:00 AM"],
+	["2026-12-23T15:20:00Z", "2026-12-23T16:20:30Z", "Dec 23, 10:20 AM to 11:20 AM"],
+	["2026-12-24T04:30:00Z", "2026-12-24T05:30:00Z", "Dec 23, 11:30 PM to Dec 24, 12:30 AM"],
+	// A day so far, and the 23 hours of a day the clocks go forward on, are days.
+	["2026-12-23T05:00:00Z", "2026-12-23T16:20:00Z", "Dec 23"],
+	["2026-03-08T05:00:00Z", "2026-03-09T04:00:00Z", "Mar 8"],
 	[march, "2026-03-09T00:00:00-04:00", "Mar 1 to Mar 8"],
 	[march, "2026-03-09T00:00:00.000001-04:00", "Mar 1 to Mar 9"],
 	[march, march, "No data for this range"],
@@ -33,7 +38,7 @@ it.each([
 			<DashboardsProvider locale="en-US" client={fakeClient([])}>
 				<Span result={result} />
 			</DashboardsProvider>,
-		),
+		).replaceAll("\u202F", " "),
 	).toBe(`<p class="dd-tile-span">${expected}</p>`);
 });
 

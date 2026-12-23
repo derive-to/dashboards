@@ -58,7 +58,7 @@ writes them in kebab case, and a callback as a listener:
 | --- | --- |
 | `<DashboardsProvider client context viewerKey locale messages motion authorName csv renderers components dashboards tiles local>` | `<DashboardsProvider :client :context viewer-key locale :messages :motion :author-name :csv :local ...>` |
 | `<Dashboard id editable leadWidget refreshKey tiles filterBar view linkDropped linkFor itemLinks itemHref drill startEditing inView>` | `<Dashboard id :editable lead-widget :refresh-key tiles :filter-bar :view :link-dropped :link-for :item-links :item-href :drill :start-editing :in-view>` |
-| `onViewChange`, `onPublish`, `onRemoved`, `onCopied`, `onDrill`, `onItem`, `onExplore` | `@view-change`, `@publish`, `@removed`, `@copied`, `@drill`, `@item`, `@explore` |
+| `onViewChange`, `onPublish`, `onRestore`, `onRemoved`, `onCopied`, `onDrill`, `onItem`, `onExplore` | `@view-change`, `@publish`, `@restore`, `@removed`, `@copied`, `@drill`, `@item`, `@explore` |
 | `<DashboardList current linkFor onOpen>` | `<DashboardList current :link-for @open>` |
 | `<Explore state chart from link onStateChange onOpenDashboard>` | `<Explore :state :chart :from :link @state-change @open-dashboard>` |
 

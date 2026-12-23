@@ -1,9 +1,8 @@
 import { areaChart, areaDraws, lineChart, type TimeTable } from "@derive-to/dashboards-charts";
 import { displayOf } from "@derive-to/dashboards-core";
-import type { TileRendererProps } from "@derive-to/dashboards-react";
 import { byCategory } from "../plan-bars";
 import { planner } from "../plan-of";
-import { type OverTime, overTime } from "../plan-time";
+import { everySeriesOf, type OverTime, overTime, type StackedTileProps } from "../plan-time";
 import { Tile } from "../tiles";
 
 // An area tile: a stacked area over time where the values add up, lines where they do not; by
@@ -40,12 +39,19 @@ const AREA: OverTime = {
 	},
 };
 
+/** An area tile's plan, drawn over time as `area`. */
+const planWith = (area: OverTime) =>
+	planner(
+		"area",
+		(props, drawn, from) =>
+			overTime(props, drawn, area, from) ?? byCategory(props, drawn, "area", from),
+	);
+
 /** What an area tile draws of its answer. */
-export const areaPlan = planner(
-	"area",
-	(props, drawn, from) =>
-		overTime(props, drawn, AREA, from) ?? byCategory(props, drawn, "area", from),
-);
+export const areaPlan = planWith(AREA);
+const wholePlan = planWith(everySeriesOf(AREA));
 
 /** Values over time as a stacked area where they add up, lines where they do not; by category, bars. */
-export const AreaTile = (props: TileRendererProps) => <Tile props={props} plan={areaPlan} />;
+export const AreaTile = ({ everySeries, ...props }: StackedTileProps) => (
+	<Tile props={props} plan={everySeries === true ? wholePlan : areaPlan} />
+);

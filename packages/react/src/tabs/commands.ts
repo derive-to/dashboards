@@ -57,12 +57,16 @@ export function nameProblem(doc: Doc, tab: Tab, text: string): NameProblem | und
 	return same === undefined ? undefined : { why: "taken", title: same.title };
 }
 
-/** One place left (-1) or right (1), or nothing at an end. */
-export function moveTab(doc: Doc, id: string, way: -1 | 1): CommandBody | undefined {
+/** A tab at the place `to`, or nothing where it stands there already or there is no such place. */
+export function placeTab(doc: Doc, id: string, to: number): CommandBody | undefined {
 	const at = doc.tabs.findIndex((tab) => tab.id === id);
-	const to = at + way;
-	return at === -1 || to < 0 || to >= doc.tabs.length ? undefined : { type: "tab.move", id, to };
+	const stays = at === -1 || at === to || to < 0 || to >= doc.tabs.length;
+	return stays ? undefined : { type: "tab.move", id, to };
 }
+
+/** One place left (-1) or right (1), or nothing at an end. */
+export const moveTab = (doc: Doc, id: string, way: -1 | 1): CommandBody | undefined =>
+	placeTab(doc, id, doc.tabs.findIndex((tab) => tab.id === id) + way);
 
 /** Removing a tab, or nothing for the only one: a dashboard keeps at least one. */
 export const removeTab = (doc: Doc, id: string): CommandBody | undefined =>

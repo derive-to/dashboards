@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type DashboardsClient, DashboardsError, DashboardsProvider, useDraft } from "../src/index";
 import { doc, fakeClient } from "./fake";
+import { draftClient } from "./fake-draft";
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -209,6 +210,112 @@ describe("saving edits", () => {
 		expect(again.current.unsent).toBe(false);
 		expect(made.applied).toHaveLength(1);
 		expect(localStorage.length).toBe(0);
+	});
+
+	it("redoes what Undo is still taking back", async () => {
+		const { client } = draftClient();
+		const { result } = renderHook(() => useDraft("quick", () => {}), {
+			wrapper: ({ children }: { children: ReactNode }) => (
+				<DashboardsProvider client={client}>{children}</DashboardsProvider>
+			),
+		});
+		await act(async () => {
+			await result.current.start();
+			await result.current.apply([title("open", "One")]);
+			await result.current.apply([title("open", "Two")]);
+		});
+		await act(async () => {
+			const { undo, redo } = result.current;
+			await Promise.all([undo(1), undo(1), redo(), redo()]);
+		});
+		expect(titleOf(result.current.draft?.doc, "open")).toBe("Two");
+		expect(result.current.canRedo).toBe(false);
+	});
+
+	it("redoes after a reload what Undo took back, and nothing once the draft was changed", async () => {
+		const { client } = draftClient();
+		const reopened = async () => {
+			const wrapper = ({ children }: { children: ReactNode }) => (
+				<DashboardsProvider client={client} viewerKey="redo">
+					{children}
+				</DashboardsProvider>
+			);
+			const hook = renderHook(() => useDraft("redone", () => {}), { wrapper });
+			await act(async () => {
+				await hook.result.current.start();
+			});
+			return hook;
+		};
+		const first = await reopened();
+		await act(async () => {
+			await first.result.current.apply([title("open", "One")]);
+			await first.result.current.apply([title("open", "Two")]);
+			await first.result.current.undo(1);
+			await first.result.current.undo(1);
+		});
+		first.unmount();
+		const second = await reopened();
+		await act(async () => {
+			await second.result.current.redo();
+		});
+		expect(titleOf(second.result.current.draft?.doc, "open")).toBe("One");
+		second.unmount();
+		const third = await reopened();
+		expect(third.result.current.canRedo).toBe(true);
+		await act(async () => {
+			await third.result.current.apply([title("open", "Three")]);
+		});
+		third.unmount();
+		expect((await reopened()).result.current.canRedo).toBe(false);
+	});
+
+	it("sends what was made while a publish was on its way to the next draft", async () => {
+		const made = server();
+		const answer = Promise.withResolvers<void>();
+		made.client.publishDraft = async () => {
+			await answer.promise;
+			made.state.generation += 1;
+			return { dashboardId: "d", version: 2 };
+		};
+		const result = await open(made);
+		await act(async () => {
+			const published = result.current.publish({ head: 1, revision: 0 });
+			result.current.type([title("open", "Later")], "title");
+			answer.resolve();
+			await published;
+		});
+		await waitFor(() => {
+			expect(made.applied).toMatchObject([title("open", "Later")]);
+		});
+		expect(result.current.draft?.generation).toBe(2);
+	});
+
+	it("redoes what Undo took back of what was just published", async () => {
+		const made = server();
+		made.client.publishDraft = () => {
+			made.state.generation += 1;
+			return Promise.resolve({ dashboardId: "d", version: 2 });
+		};
+		made.client.undoDraft = async () => {
+			made.change([title("open", "Before")]);
+			return {
+				draft: await made.client.startDraft("d"),
+				undone: [title("open", "Published")],
+			};
+		};
+		const result = await open(made);
+		await act(async () => {
+			await result.current.apply([title("open", "Published")]);
+			await result.current.publish({ head: 1, revision: 1 });
+		});
+		await act(async () => {
+			await result.current.undo();
+		});
+		expect(titleOf(result.current.draft?.doc, "open")).toBe("Before");
+		await act(async () => {
+			await result.current.redo();
+		});
+		expect(titleOf(result.current.draft?.doc, "open")).toBe("Published");
 	});
 
 	it("leaves out what was typed for a draft that has closed since", async () => {

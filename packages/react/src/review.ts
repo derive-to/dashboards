@@ -78,6 +78,7 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 	const choices = useChoices(preview?.clashes ?? [], preview?.head);
 	// The draft is on the newer version: what was picked is written, and there is no clash left.
 	const settled = loaded !== undefined && loaded.head === loaded.base;
+	const hasPicks = () => !settled && choices.theirs.length > 0;
 	// The draft revision the review last read, so following the draft reads it once: a decision
 	// reads the draft it left itself, and the panel's follow then has nothing more to read.
 	const readFor = useRef<string | undefined>(undefined);
@@ -106,7 +107,7 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 				...(shown.generation === undefined ? {} : { expectedGeneration: shown.generation }),
 				head: shown.head,
 				...decision,
-				...(settled || choices.theirs.length === 0 ? {} : { theirs: choices.theirs }),
+				...(hasPicks() ? { theirs: choices.theirs } : {}),
 			});
 			edit.replace(rebased);
 		});
@@ -131,17 +132,34 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 			setDeciding(false);
 		}
 	};
+	/** Whether the review shows every edit. One typed since is sent, and reviewed before it is published. */
+	const isWhole = async () => {
+		if (!(await edit.flush())) return false;
+		if (readFor.current === draftVersion()) return true;
+		await read();
+		return false;
+	};
 	const publish = async () => {
 		if (preview === undefined) return;
+		if (!(await isWhole())) return;
 		// The picks are written first; what they make is what is published.
-		const picks = !settled && choices.theirs.length > 0;
-		const shown = picks ? await decide({}) : preview;
+		const shown = hasPicks() ? await decide({}) : preview;
 		if (shown === null) return;
 		const done = await edit.publish(shown);
 		const refusal = !done.ok && done.failure instanceof DashboardsError ? done.failure : null;
 		if (refusal?.code !== "HEAD_MOVED") return;
 		const fresh = await read();
 		if (fresh !== null) setMoved({ from: shown.head, to: fresh.head });
+	};
+	/**
+	 * Publishes the draft as it is, without the review on screen: only on the version it was made
+	 * from, with every change still applying, so there is nothing in the review to decide.
+	 */
+	const publishAsIs = async () => {
+		const shown = await read();
+		if (shown === null || shown.head !== shown.base) return false;
+		if (shown.changes.length === 0 || shown.refused.length > 0) return false;
+		return (await edit.publish(shown)).ok;
 	};
 	return {
 		preview,
@@ -168,6 +186,7 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 		drop: (...commandIds: string[]) => decide({ drop: commandIds }),
 		putBack: (widgetId: string) => decide({ restore: [widgetId] }),
 		publish,
+		publishAsIs,
 	};
 }
 

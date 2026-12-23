@@ -106,6 +106,9 @@ measures: {
   ratio's `better` is its own, never its numerator's. A query's calc takes the same `better`,
   read from the calc alone, since a formula can turn the sign around; a query's measure entry
   does not, its measure's is the model's. Any other value is refused (`MODEL_SHAPE`).
+- **Decimals** follow the size of a value (`42%`, `4.2%`). A measure read to a fixed number of them
+  says `places: 1`, and every tile, axis tip and drill writes it so; a table column's own `places`
+  is over it.
 - **Statistics of one thing** say so with `quantity`. An average, a median and a P90 of one
   column each take `quantity: { label: "First response time", statistic: "Median" }`, with the
   same `label`. The builder lists the quantity once and adds its first statistic. A search that
@@ -790,6 +793,7 @@ drill and its Records use them, and Explore the description. `validateModel` che
 | `format: { unit, minor }` | Number dimension | Its unit (`"USD"`) and whether it is stored in minor units (cents). |
 | `buckets: [10, 100]` | Number dimension | Breakdown offers it by these edges, ascending. |
 | `values: [...]` | String dimension | Its known values: offered in Breakdown, shown as a badge in Records. |
+| `everyValue: true` | String dimension | Each of its `values` keeps its place on a heatmap, with a row or without: the hours of a day, the stages of a process. |
 | `tones: { value: tone }` | String dimension | A badge's tone (`positive`, `negative`, `warning`, `neutral`), always beside its text. Each value must be one of `values`. |
 
 `records` takes only `order`, `columns`, `title` and `key`: anything else is `MODEL_SHAPE`

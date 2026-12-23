@@ -6,9 +6,9 @@ import {
 	type Tab,
 	type TileResult,
 } from "@derive-to/dashboards-core";
-import { useMemo, useRef } from "react";
+import { useContext, useMemo, useRef } from "react";
 import { useArrange } from "./arrange";
-import { Cell } from "./Cell";
+import { Cell, SavedHeightsContext } from "./Cell";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
 import { focusIn } from "./focus-tile";
@@ -17,7 +17,7 @@ import { lazyPart } from "./lazy";
 import type { Ghost, Mark } from "./marks";
 import { Drop, Spaces } from "./Spaces";
 import { useSameWidgets, useStable } from "./stable";
-import type { Selection } from "./steps-context";
+import { madeTab, type Selection } from "./steps-context";
 import { useViewGrid } from "./view-grid";
 
 const RowGrips = lazyPart(async () => (await import("./RowGrips")).RowGrips);
@@ -61,11 +61,9 @@ const cellAt = (target: EventTarget) =>
 		: undefined;
 
 /** Stacked on a phone, a tile passes its neighbour in reading order (core's `stepCommands`), in one edit. */
-function useStep(edit: DraftEditor, current: Tab) {
-	const tab = useRef(current);
-	tab.current = current;
+function useStep(edit: DraftEditor, tab: Tab) {
 	return useStable((id: string, by: -1 | 1) => {
-		const moves = stepCommands(tab.current, id, by);
+		const moves = stepCommands(madeTab(edit, tab), id, by);
 		if (moves.length === 0) return;
 		// The tile moves in the page; focus stays on the button that moved it, or its other one at an end.
 		const step = async () => {
@@ -96,6 +94,8 @@ function useTileCalls(edit: DraftEditor, props: Pick<GridProps, "tab" | "onEdit"
 		const next = order[at + 1] ?? order[at - 1];
 		const title = doc.current.widgets[id]?.title ?? "";
 		const remove = async () => {
+			// Pressed twice, it is removed once.
+			if (edit.made?.widgets[id] === undefined) return;
 			if (!(await edit.apply([{ type: "widget.remove", id }]))) return;
 			if (next !== undefined) focusIn(next, ".dd-tile-edit");
 			const said = document.querySelector(".dd-placed");
@@ -130,8 +130,10 @@ export function Grid(props: GridProps) {
 	const widgets = useSameWidgets(doc.widgets);
 	const { onEdit, onRemove, onStep } = useTileCalls(edit, props);
 	const editing = edit.draft !== undefined && arrangeable;
+	// Tiles that keep their saved heights keep their saved places too: nothing below moves up.
+	const saved = useContext(SavedHeightsContext) ? props.tab.layout : undefined;
 	const view = useViewGrid(props.tab.layout, widgets, props.results, {
-		editingLayout: editing ? arrange.layout : undefined,
+		editingLayout: editing ? arrange.layout : saved,
 		said: props.datesSaid,
 	});
 	// Read, the order is the drawn layout's, with overlaps a host's older layout keeps resolved;
@@ -180,7 +182,6 @@ export function Grid(props: GridProps) {
 						editing={editing}
 						active={editing && props.entry.active === item.widget}
 						calls={props.entry.calls}
-						busy={editing && edit.busy}
 						handle={arrange.handle}
 						onEdit={onEdit}
 						onRemove={onRemove}

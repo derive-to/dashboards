@@ -88,7 +88,7 @@ describe("an option a built-in kind does not take", () => {
 			{
 				code: "DISPLAY_INVALID",
 				message:
-					'A bar has no option "agaist". Did you mean "against"? Its options are keepDateRange, keepFilters, empty, colors, against, goal, around, namesInside, shade, striped, valueLabels.',
+					'A bar has no option "agaist". Did you mean "against"? Its options are keepDateRange, keepFilters, empty, calendarTimezone, compareQueries, colors, against, goal, around, namesInside, shade, striped, valueLabels.',
 				path: ["widgets", "w", "display", "agaist"],
 			},
 		]);
@@ -226,6 +226,12 @@ describe("the display options an agent is told", () => {
 				empty: {
 					type: "string",
 					description: "What the tile says when its answer has no rows.",
+				},
+				calendarTimezone: { type: "string", description: DISPLAY_HELP["calendarTimezone"] },
+				compareQueries: {
+					type: "array",
+					items: { type: "string" },
+					description: DISPLAY_HELP["compareQueries"],
 				},
 				colors: {
 					type: "object",

@@ -3,6 +3,7 @@
 import type { DrillItem } from "@derive-to/dashboards-core";
 import type { ItemFor as ItemsOf } from "./drill/item-type";
 
+export { type AnswerMemory, createAnswerMemory } from "./answer-memory";
 export { bucketName } from "./bucket-name";
 export {
 	type BuilderState,
@@ -69,11 +70,19 @@ export type { DrillMarkProps, TileDrill } from "./drill/props";
 export { type DrillChange, type DrillHistory, drillFrom } from "./drill/state";
 export { type DrillController, type DrillOptions, useDrill } from "./drill/useDrill";
 export { type DrillMessages, ENGLISH_DRILL } from "./drill/words";
-export { type BuilderOptions, Explore, WidgetBuilder } from "./Editing";
+export {
+	type BuilderChoice,
+	type BuilderOptions,
+	Explore,
+	WidgetBuilder,
+	type WidgetPageProps,
+} from "./Editing";
 export { type EditMessages, ENGLISH_EDIT } from "./edit-words";
 export {
+	DashboardEditors,
 	type EditorActions,
 	type EditorState,
+	type Edits,
 	type Saving,
 	useDashboardEditor,
 } from "./editor";
@@ -191,10 +200,12 @@ export { type DashboardShell, useBoardShell } from "./shell";
 export { Tile } from "./Tile";
 export type { ColumnMenuProps } from "./table/ColumnMenu";
 export type { ColumnChange, ColumnDrag, ColumnEdit } from "./table/edit";
-export { ColumnMenu, MenuStep } from "./table/lazy";
+export { ColumnMenu, MenuStep, QueryColumn } from "./table/lazy";
 export { type Table, type TableColumn, useTable } from "./table/useTable";
 export type { TileAction } from "./tile-actions";
 export type { TileError } from "./tile-boundary";
+// oxlint-disable-next-line typescript/no-deprecated -- it works for one more release
+export { firstVisibleTiles } from "./tile-priority";
 // oxlint-disable-next-line typescript/no-deprecated -- it works for one more release
 export { withQueries } from "./tile-queries";
 export { tapOpens, useTapPreview } from "./touch";
@@ -202,6 +213,7 @@ export { tapOpens, useTapPreview } from "./touch";
 // current version, its tiles as they stream in, and the whole board (view, draft, review, panels).
 export { useBoard } from "./useBoard";
 export { useDashboard } from "./useDashboard";
+export type { MadeWidget } from "./useEditing";
 export { useTiles } from "./useTiles";
 export type { ViewChange } from "./view";
 

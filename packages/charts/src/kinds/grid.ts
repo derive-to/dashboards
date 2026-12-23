@@ -49,6 +49,11 @@ export type GridOptions = Header & {
 	 * which suits rows in an order that means something (cohorts, weekdays).
 	 */
 	keepLargest?: boolean;
+	/**
+	 * The rows have an order, and a place is kept for those with no value (every hour of a day):
+	 * where they do not all fit, those are left out before any row with a value.
+	 */
+	keepFilled?: boolean;
 };
 
 /** The keys gridChart takes: any other is refused, with the one it most likely meant. */
@@ -65,6 +70,7 @@ const KEYS = keysOf<GridOptions>({
 	slot: true,
 	best: true,
 	keepLargest: true,
+	keepFilled: true,
 });
 
 /**
@@ -90,19 +96,23 @@ function shadedLayout(data: Given, options: GridOptions, env: Env) {
 	return { colors, layout: { ...layout, legend } };
 }
 
-/** The rows' places: the `keep` with the largest totals, in the order given, then the rest largest first. */
-function largestFirst(data: Given, keep: number): readonly number[] {
-	const totals = data.values.map((row) =>
-		row.reduce<number>((sum, value) => sum + Math.abs(value ?? 0), 0),
-	);
-	const order = totals
+/** What a row is kept for: the most in it (`keepLargest`), or any value at all (`keepFilled`). */
+const worthOf = (row: Given["values"][number], byTotal: boolean) =>
+	byTotal
+		? row.reduce<number>((sum, value) => sum + Math.abs(value ?? 0), 0)
+		: Number(row.some((value) => value !== null));
+
+/** The rows' places: the `keep` worth the most, in the order given, then the rest in the order they would be kept. */
+function worthiestFirst(data: Given, keep: number, byTotal: boolean): readonly number[] {
+	const order = data.values
+		.map((row) => worthOf(row, byTotal))
 		.map((total, i) => ({ total, i }))
 		.toSorted((a, b) => b.total - a.total || a.i - b.i)
 		.map((row) => row.i);
 	const places = data.rows.map((_row, i) => i);
 	const ranked = order.slice(0, keep);
 	const kept = new Set(ranked);
-	// The rest follow largest first, so a row a narrower name column makes room for is the next.
+	// The rest follow in that order, so a row a narrower name column makes room for is the next.
 	return [...places.filter((i) => kept.has(i)), ...order.filter((i) => !kept.has(i))];
 }
 
@@ -123,19 +133,20 @@ function reordered(data: Given, options: GridOptions, places: readonly number[])
 }
 
 /**
- * The grid's rows as drawn: as given, or, for rows of no order of their own that do not all fit,
- * those with the most in them first (`keepLargest`).
+ * The grid's rows as drawn: as given, or, where they do not all fit, those a host asks to keep:
+ * the ones with the most in them (`keepLargest`) or with any value (`keepFilled`).
  */
 function rowsDrawn(data: Given, options: GridOptions, env: Env) {
 	const shaded = shadedLayout(data, options, env);
 	const shown = shaded.layout.kept.length;
-	if (options.keepLargest !== true || shown === 0 || shown >= data.rows.length)
-		return { data, options, ...shaded };
+	const byTotal = options.keepLargest === true;
+	const asGiven = !byTotal && options.keepFilled !== true;
+	if (asGiven || shown === 0 || shown >= data.rows.length) return { data, options, ...shaded };
 	// The rows kept set the name column's width, which can change how many fit: rank again with
-	// the count drawn until it holds, so the rows drawn are always the largest.
+	// the count drawn until it holds, so the rows drawn are always the ones to keep.
 	let count = shown;
 	for (let pass = 0; pass < 3; pass += 1) {
-		const next = reordered(data, options, largestFirst(data, count));
+		const next = reordered(data, options, worthiestFirst(data, count, byTotal));
 		const drawn = shadedLayout(next.data, next.options, env);
 		if (drawn.layout.kept.length === count || pass === 2) return { ...next, ...drawn };
 		count = drawn.layout.kept.length;

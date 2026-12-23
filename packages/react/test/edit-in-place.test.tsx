@@ -1,9 +1,17 @@
-import { type Doc, defineKind, type StoredQuery } from "@derive-to/dashboards-core";
+import {
+	type CommandBody,
+	type Doc,
+	defineKind,
+	type StoredQuery,
+} from "@derive-to/dashboards-core";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useRef, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
 	Dashboard,
+	DashboardEditors,
 	type DashboardHeaderProps,
 	type DashboardProps,
 	DashboardsProvider,
@@ -12,6 +20,7 @@ import {
 	type KindView,
 	kindView,
 	useDashboardEditor,
+	type WidgetPageProps,
 } from "../src/index";
 import { doc } from "./fake";
 import { draftClient } from "./fake-draft";
@@ -64,6 +73,55 @@ const menuView = kindView(menu, {
 	),
 });
 
+/** A host's own page to build a widget on: one that renames it, and keeps a note beside it. */
+const Build = ({ id, widget, onSave }: WidgetPageProps) => (
+	<button
+		type="button"
+		onClick={() => {
+			if (widget === undefined) return;
+			const kept = { in: "widgets", set: { [id]: "kept" } };
+			onSave(
+				{ ...widget, title: "Renamed" },
+				{ size: { w: 12, h: 4 }, also: [{ type: "ext.set", app: "host", v: 1, edit: kept }] },
+			);
+		}}
+	>
+		Save {id}
+	</button>
+);
+
+/** A field of the page round the dashboard, whose text the dashboard keeps. */
+const NoteField = () => {
+	const { apply } = useDashboardEditor(ID);
+	const said = useDashboardEditor(ID, ({ doc: now }) => {
+		const host = now?.ext?.["host"];
+		return host !== undefined && "note" in host ? host.note : undefined;
+	});
+	return (
+		<input
+			aria-label="Note"
+			value={typeof said === "string" ? said : ""}
+			onChange={(event) => {
+				const typed = event.target.value;
+				void apply([{ type: "ext.set", app: "host", v: 1, edit: { set: { note: typed } } }], {
+					step: "note",
+				});
+			}}
+		/>
+	);
+};
+
+/** A button of the page round the dashboard that opens its draft, and says when it is open. */
+const Opener = () => {
+	const { start: open } = useDashboardEditor(ID);
+	const editing = useDashboardEditor(ID, (e) => e.editing);
+	return (
+		<button type="button" onClick={() => void open()}>
+			{editing ? "Editing" : "Change it"}
+		</button>
+	);
+};
+
 const count: StoredQuery = {
 	kind: "aggregate",
 	source: "task",
@@ -106,13 +164,25 @@ function page(a: {
 	props?: Partial<DashboardProps>;
 	kinds?: KindView[];
 	beside?: React.ReactNode;
+	/** Drawn above the provider, whose editing it shares. */
+	above?: React.ReactNode;
 }) {
 	const fake = draftClient(start);
-	render(
+	const board = (
 		<DashboardsProvider client={fake.client} kinds={a.kinds ?? [noteView, menuView]} locale="en-US">
 			<Dashboard id={ID} startEditing {...a.props} />
 			{a.beside}
-		</DashboardsProvider>,
+		</DashboardsProvider>
+	);
+	render(
+		a.above === undefined ? (
+			board
+		) : (
+			<DashboardEditors>
+				{a.above}
+				{board}
+			</DashboardEditors>
+		),
 	);
 	return fake;
 }
@@ -144,6 +214,31 @@ describe("a component edited in its tile", () => {
 		);
 	});
 
+	it("is named in its own heading, and may be left without a name where its kind says so", async () => {
+		const { applied } = page({});
+		fireEvent.click(await screen.findByRole("button", { name: "Edit Note" }));
+		const title = await screen.findByRole("textbox", { name: "Widget title" });
+		expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Note" }));
+		fireEvent.pointerDown(title);
+		fireEvent.focusIn(title);
+		for (const value of ["T", "Th", "This week"]) fireEvent.change(title, { target: { value } });
+		fireEvent.keyDown(title, { key: "Escape" });
+		await waitFor(() => {
+			expect(applied).toHaveLength(1);
+		});
+		expect(applied[0]).toEqual([
+			expect.objectContaining({ type: "widget.update", id: "n", title: "This week" }),
+		]);
+		fireEvent.click(await screen.findByRole("button", { name: "Edit This week" }));
+		const again = await screen.findByRole("textbox", { name: "Widget title" });
+		fireEvent.change(again, { target: { value: "" } });
+		fireEvent.keyDown(again, { key: "Escape" });
+		await waitFor(() => {
+			expect(applied).toHaveLength(2);
+		});
+		expect(applied[1]).toEqual([expect.objectContaining({ id: "n", title: "" })]);
+	});
+
 	it("is left by a press anywhere else, and not by one in itself", async () => {
 		page({});
 		fireEvent.click(await screen.findByRole("button", { name: "Edit Note" }));
@@ -154,6 +249,50 @@ describe("a component edited in its tile", () => {
 		await waitFor(() => {
 			expect(screen.queryByRole("textbox", { name: "Note" })).toBeNull();
 		});
+	});
+
+	it("stays entered when a menu of its own opens on the press, elsewhere in the page", async () => {
+		const StyleTile = ({ editing }: { editing?: { active: boolean } | undefined }) => {
+			const [shown, setShown] = useState(false);
+			const option = useRef<HTMLButtonElement>(null);
+			// As a select does: its list is drawn in the page's body and takes focus within the press.
+			const onPointerDown = () => {
+				flushSync(() => {
+					setShown(true);
+				});
+				option.current?.focus();
+			};
+			return (
+				<>
+					<button type="button" disabled={editing?.active !== true} onPointerDown={onPointerDown}>
+						Style
+					</button>
+					{createPortal(
+						<button type="button" ref={option} hidden={!shown}>
+							Heading
+						</button>,
+						document.body,
+					)}
+				</>
+			);
+		};
+		const { client } = draftClient({
+			...doc,
+			controls: [],
+			widgets: { n: { kind: "note", title: "Note", queries: {}, display: { body: "Hello" } } },
+			tabs: [{ id: "main", title: "Main", layout: [{ widget: "n", x: 0, y: 0, w: 4, h: 2 }] }],
+		});
+		render(
+			<DashboardsProvider client={client} kinds={[kindView(note, { Tile: StyleTile })]}>
+				<Dashboard id={ID} startEditing />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Edit Note" }));
+		fireEvent.pointerDown(await screen.findByRole("button", { name: "Style" }));
+		const option = await screen.findByRole("button", { name: "Heading" });
+		expect(document.activeElement).toBe(option);
+		fireEvent.pointerDown(option);
+		expect(screen.getByRole<HTMLButtonElement>("button", { name: "Style" }).disabled).toBe(false);
 	});
 
 	it("is only read where the dashboard is", async () => {
@@ -279,6 +418,113 @@ describe("Add widget", () => {
 });
 
 describe("the page round a dashboard", () => {
+	it("adds a widget its own library made whole, with what it keeps about it, in one step", async () => {
+		const made = { kind: "note", title: "", queries: {}, display: { body: "From the library" } };
+		const kept: CommandBody = {
+			type: "ext.set",
+			app: "acme",
+			v: 1,
+			edit: { in: "widgets", set: { made: { source: "library" } } },
+		};
+		const { applied } = page({
+			props: {
+				addWidget: ({ onPlace }) => (
+					<button
+						type="button"
+						onClick={() => {
+							onPlace({ widget: made, size: { w: 6, h: 2 }, id: "made", also: [kept] });
+						}}
+					>
+						Put it there
+					</button>
+				),
+			},
+		});
+		fireEvent.click(await screen.findByRole("button", { name: /Add widget/u }));
+		fireEvent.click(await screen.findByRole("button", { name: "Put it there" }));
+		expect(await screen.findByText("From the library")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Put it there" })).toBeNull();
+		await waitFor(() => {
+			expect(applied).toHaveLength(1);
+		});
+		expect(applied[0]).toMatchObject([
+			{ type: "widget.add", id: "made", widget: made, at: { w: 6, h: 2 } },
+			kept,
+		]);
+	});
+
+	it("builds a widget on the host's own page, and saves it with what the host keeps beside it", async () => {
+		const { applied } = page({ props: { builder: { page: Build } } });
+		fireEvent.click(await screen.findByRole("button", { name: "Edit Tasks" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Save c" }));
+		await waitFor(() => {
+			expect(applied).toHaveLength(1);
+		});
+		expect(applied[0]).toMatchObject([
+			{ type: "widget.update", id: "c", title: "Renamed" },
+			{ type: "widget.move", id: "c", at: { x: 0, y: 2, w: 12, h: 4 } },
+			{ type: "ext.set", app: "host", edit: { set: { c: "kept" } } },
+		]);
+		// Back on the dashboard, once the draft has it.
+		expect(await screen.findByRole("button", { name: "Edit Renamed" })).toBeTruthy();
+	});
+
+	it("makes edits of the dashboard as it is by then, opening its draft first, one step for each", async () => {
+		const Above = () => {
+			const { apply } = useDashboardEditor(ID);
+			const rename = (title: string) => () => {
+				void apply(({ meta }) => [{ type: "meta.set", title: `${meta.title}${title}` }]);
+			};
+			return (
+				<button
+					type="button"
+					onClick={() => {
+						rename(" A")();
+						rename(" B")();
+					}}
+				>
+					Rename twice
+				</button>
+			);
+		};
+		const { applied } = page({ props: { startEditing: false }, above: <Above /> });
+		await screen.findByText("Hello");
+		fireEvent.click(screen.getByRole("button", { name: "Rename twice" }));
+		await waitFor(() => {
+			expect(applied).toHaveLength(2);
+		});
+		// The second starts from the first, which the server had not answered yet.
+		const title = start.meta.title;
+		expect(applied).toMatchObject([
+			[{ type: "meta.set", title: `${title} A` }],
+			[{ type: "meta.set", title: `${title} A B` }],
+		]);
+	});
+
+	it("sends a run of typing in the page around it as one step, each key on top of the last", async () => {
+		const { applied } = page({ above: <NoteField /> });
+		await screen.findByRole("button", { name: "Edit Tasks" });
+		const field = screen.getByLabelText<HTMLInputElement>("Note");
+		for (const value of ["a", "ab", "abc"]) {
+			fireEvent.change(field, { target: { value } });
+			// What was typed shows at once, though no tile is drawn with it before the server has it.
+			expect(field.value).toBe(value);
+		}
+		await waitFor(() => {
+			expect(applied).toHaveLength(1);
+		});
+		expect(applied[0]).toMatchObject([
+			{ type: "ext.set", app: "host", v: 1, edit: { set: { note: "abc" } } },
+		]);
+	});
+
+	it("drives the editing from above the provider, where it shares its editors", async () => {
+		page({ props: { startEditing: false, header: false }, above: <Opener /> });
+		await screen.findByText("Hello");
+		fireEvent.click(screen.getByRole("button", { name: "Change it" }));
+		expect(await screen.findByRole("button", { name: "Editing" })).toBeTruthy();
+	});
+
 	it("draws its own header with the same actions, and is told what editing is at", async () => {
 		const seen = new Set<EditorActions>();
 		const Header = ({ dashboardId, doc: shown, editor }: DashboardHeaderProps) => {

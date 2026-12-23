@@ -240,11 +240,14 @@ function stale(query: StoredQuery, time: Time): NonNullable<StoredQuery["calc"]>
  * Picks the kind (`setKind`). A kind with no time axis (a scatter, parts, a funnel) picked for a
  * widget drawn over time reads its whole period at once, as a line picked for a lone value is
  * given its dates: the preview draws the kind picked, never the chart it would fall back to.
+ * A line picked for a widget that compares is drawn with its period before (`drawnCompared`).
  */
 export function pickKind(meta: Meta, state: BuilderState, kind: string): BuilderState {
 	const next = setKind(meta, state, kind);
-	if (kind === state.kind || needOf(kind, next.query) !== "whole") return next;
-	return setTime(meta, next, { grain: "total" });
+	if (kind === state.kind) return next;
+	if (needOf(kind, next.query) === "whole") return setTime(meta, next, { grain: "total" });
+	const compare = next.query?.time?.compare;
+	return compare === undefined ? next : drawnCompared(meta, next, { compare });
 }
 
 /**

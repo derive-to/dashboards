@@ -210,6 +210,8 @@
 	}
 	.dd-draft-bar {
 		display: flex;
+		/* Beside a panel the page is narrow: its buttons take a second line, none cut off. */
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
 		padding: 8px 12px;
@@ -225,6 +227,9 @@
 	.dd-draft-who {
 		font-weight: 500;
 		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.dd-draft-bar button {
 		white-space: nowrap;
@@ -293,10 +298,11 @@
 			opacity: 0;
 		}
 		/* A narrow tile's title has no room to fade under them: they keep a line of their own
-		   under it, so hovering covers no word and moves nothing. */
+		   under it, so hovering covers no word and moves nothing. One being edited has two short
+		   buttons, which the title has room beside. */
 		@container dd-tile-head (max-width: 240px) {
-			.dd-dashboard .dd-tile-actions,
-			[dir="rtl"] .dd-dashboard .dd-tile-actions {
+			.dd-dashboard:not([data-editing="true"]) .dd-tile-actions,
+			[dir="rtl"] .dd-dashboard:not([data-editing="true"]) .dd-tile-actions {
 				position: static;
 				transform: none;
 				padding-inline-start: 0;
@@ -409,6 +415,15 @@
 		align-items: center;
 		flex: none;
 		border-bottom: 2px solid transparent;
+	}
+	.dd-tab[data-dragging] {
+		opacity: 0.5;
+	}
+	.dd-tab[data-drop="before"] {
+		box-shadow: -3px 0 0 -1px var(--dd-accent);
+	}
+	.dd-tab[data-drop="after"] {
+		box-shadow: 3px 0 0 -1px var(--dd-accent);
 	}
 	.dd-tabs .dd-tab > [role="tab"] {
 		border-bottom: 0;
@@ -951,7 +966,8 @@
 		container: dd-tile-head / inline-size;
 	}
 	@container dd-tile-head (max-width: 260px) {
-		.dd-tile-rows[data-folds] {
+		.dd-tile-rows[data-folds],
+		.dd-tile-rows.dd-tile-remove {
 			display: none;
 		}
 		.dd-tile-rows.dd-tile-more {
@@ -3203,6 +3219,19 @@
 		outline: 2px solid var(--dd-accent);
 		border-color: transparent;
 	}
+	/* A tile's title is typed at the size and place it is read at. */
+	.dd-tile-title-input {
+		appearance: none;
+		background: transparent;
+		border: 0;
+		border-radius: var(--dd-radius-small);
+		padding: 0;
+		outline: 1px dashed var(--dd-line);
+		outline-offset: 3px;
+	}
+	.dd-tile-title-input:focus {
+		outline: 2px solid var(--dd-accent);
+	}
 
 	.dd-description-input {
 		inline-size: 100%;
@@ -3673,7 +3702,6 @@
 	.dd-notice,
 	.dd-version-bar {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
 		padding: 8px 12px;
@@ -3682,7 +3710,8 @@
 	}
 	.dd-notice > span:first-child,
 	.dd-version-bar > span:first-child {
-		margin-inline-end: auto;
+		flex: 1;
+		min-width: 0;
 	}
 	.dd-notice {
 		border: 1px solid var(--dd-good);
@@ -4715,14 +4744,15 @@
 		border-radius: 0;
 		box-shadow: none;
 	}
-	/* In a host's own panel (`drillIn`): flush, its full height, the panel's edges its own. */
-	.dd-drill-hosted {
+	/* In a host's own panel (`drillIn`, `panelIn`): flush, its full height, the panel's edges its own. */
+	.dd-hosted {
 		box-sizing: border-box;
 		min-block-size: 100%;
 		display: flex;
 		flex-direction: column;
 	}
-	.dd-drill-hosted > .dd-drill {
+	.dd-hosted > .dd-panel,
+	.dd-hosted > .dd-drill {
 		position: static;
 		flex: 1;
 		max-block-size: none;
@@ -4731,10 +4761,19 @@
 		border-radius: 0;
 		box-shadow: none;
 	}
+	/* The panel scrolls with the host's: its title and Close stay in reach. */
+	.dd-hosted > .dd-panel > .dd-panel-head {
+		position: sticky;
+		inset-block-start: 0;
+		z-index: 2;
+		margin: -14px -14px 0;
+		padding: 14px;
+		background: var(--dd-surface);
+	}
 	.dd-drill-detail > .dd-drill .dd-items,
 	.dd-drill-detail > .dd-drill .dd-records-scroll,
-	.dd-drill-hosted > .dd-drill .dd-items,
-	.dd-drill-hosted > .dd-drill .dd-records-scroll {
+	.dd-hosted > .dd-drill .dd-items,
+	.dd-hosted > .dd-drill .dd-records-scroll {
 		max-block-size: none;
 		overflow: visible;
 	}
@@ -7341,7 +7380,17 @@
 			align-items: center;
 			block-size: var(--dd-gap, 16px);
 		}
-		.dd-tile[data-bare] .dd-tile-notes:not(:has(.dd-note, .dd-note-span)) .dd-note-add {
+		/* Under a card's own answer it waits in the card's bottom margin, so a chart or a table
+		   has the room down to it. */
+		.dd-tile:not([data-bare]) {
+			position: relative;
+		}
+		.dd-tile:not([data-bare]) > .dd-tile-notes:not(:has(> :not(.dd-note-add))) {
+			position: absolute;
+			inset-block-end: 0;
+			margin: 0;
+		}
+		.dd-tile .dd-tile-notes:not(:has(.dd-note, .dd-note-span)) .dd-note-add {
 			padding-block: 0;
 			line-height: 14px;
 			font-size: 12px;

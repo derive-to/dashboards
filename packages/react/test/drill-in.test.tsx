@@ -11,13 +11,13 @@ function Page({ client }: { client: ReturnType<typeof fakeClient> }) {
 	const [panel, setPanel] = useState<HTMLElement | null>(null);
 	return (
 		<DashboardsProvider client={client} locale="en-US">
-			<Dashboard id="default:acme" drillIn={panel} />
+			<Dashboard id="default:acme" panelIn={panel} />
 			<section aria-label="Side panel" ref={setPanel} />
 		</DashboardsProvider>
 	);
 }
 
-describe("a drill in the host's own panel (drillIn)", () => {
+describe("a drill in the host's own panel (panelIn)", () => {
 	it("draws there, flush, with no modal, and keeps the mark it opened from lit", async () => {
 		render(<Page client={fakeClient([])} />);
 		fireEvent.click(
@@ -25,7 +25,7 @@ describe("a drill in the host's own panel (drillIn)", () => {
 		);
 		const side = screen.getByRole("region", { name: "Side panel" });
 		await waitFor(() => {
-			expect(side.querySelector(".dd-drill-hosted > .dd-drill")).not.toBeNull();
+			expect(side.querySelector(".dd-hosted > .dd-drill")).not.toBeNull();
 		});
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(document.querySelector("tr[data-open]")?.textContent).toContain("open");

@@ -33,6 +33,8 @@ export type ResultColumn = {
 	 * gives each a colour by its place here, so a value keeps its colour whatever else is drawn.
 	 */
 	values?: readonly string[];
+	/** With `values`: each keeps its place on a grid, with a row or without. */
+	everyValue?: true;
 	/** On a dimension the model labels: each value's label, for the values in the answer. */
 	labels?: Readonly<Record<string, string>>;
 	/**

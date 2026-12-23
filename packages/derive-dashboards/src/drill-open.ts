@@ -98,6 +98,7 @@ async function originExecution(a: Asked, principal: Principal): Promise<Executio
 		...(document !== undefined && "version" in document ? { at: document.version } : {}),
 		principal,
 		request: a.request,
+		widgets: [origin.widgetId],
 	});
 	const x = tileExecution(ctx, {
 		widgetId: origin.widgetId,

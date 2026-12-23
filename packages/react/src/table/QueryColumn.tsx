@@ -13,7 +13,7 @@ import { type Builder, useBuilder } from "../builder/useBuilder";
 import { useDashboards } from "../context";
 import { type EditingHere, TileEditingContext } from "../kinds/context";
 import type { SortBy, TileColumn, Update } from "../kinds/types";
-import { TileStepsContext } from "../steps-context";
+import { MadeDocContext, TileStepsContext } from "../steps-context";
 import { ColumnMenu, MenuStep } from "./ColumnMenu";
 import { columnEdit } from "./edit";
 
@@ -28,7 +28,7 @@ function useQuery(widget: Widget, widgetId: string): Builder {
 		state: emptyBuilder(widget),
 		onChange: (next) => {
 			const after = widgetOf(next);
-			if (after !== undefined) steps?.send(widgetEdits(widgetId, widget, after));
+			if (after !== undefined) steps?.take(() => widgetEdits(widgetId, widget, after));
 		},
 		unasked: true,
 	});
@@ -126,7 +126,7 @@ function sortingOf(b: Builder): {
 	};
 }
 
-type Props = {
+export type QueryColumnProps = {
 	/** The column by the name the widget's query gives it, named as it is set. */
 	column: TileColumn;
 	/** Every column as the answer has it. */
@@ -137,9 +137,11 @@ type Props = {
 function Heading({
 	column,
 	columns,
-	widget,
 	editing,
-}: Props & { editing: EditingHere }): ReactNode {
+	...props
+}: QueryColumnProps & { editing: EditingHere }): ReactNode {
+	// The next edit is of the widget as the last one made it, saved yet or not.
+	const widget = useContext(MadeDocContext)?.widgets[editing.widgetId] ?? props.widget;
 	const b = useQuery(widget, editing.widgetId);
 	const { columnSettings: set, columnOrder } = displayOf("table", widget.display);
 	const settings: ColumnSettings = {
@@ -159,7 +161,12 @@ function Heading({
 	);
 }
 
-export function QueryColumn(props: Props) {
+/**
+ * `ColumnMenu` for a table drawn from a query: under what any column has, adding a measure or a
+ * group and removing this one, and an order the server keeps. Its name alone where the table is
+ * only read.
+ */
+export function QueryColumn(props: QueryColumnProps) {
 	const editing = useContext(TileEditingContext);
 	return editing === undefined ? props.column.label : <Heading {...props} editing={editing} />;
 }

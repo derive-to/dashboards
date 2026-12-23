@@ -1,5 +1,6 @@
 import type { KindSize, Scope, TabId, Widget } from "@derive-to/dashboards-core";
 import { smallestFor } from "@derive-to/dashboards-core";
+import type { Messages } from "../messages";
 import type { TileRenderer } from "../renderers/props";
 import { viewOf } from "./made";
 import type { KindView } from "./types";
@@ -33,17 +34,21 @@ export const offeredKinds = (renderers: Renderers): KindView[] =>
 		return view === undefined || view.kind.add?.offered === false ? [] : [view];
 	});
 
+/** What a kind is called in the person's language: the host's word for it, else its own. */
+export const kindName = ({ kind }: KindView, { kinds }: Messages): string =>
+	kinds[kind.name] ?? kind.label;
+
 /** What a new widget of a view starts as, and the size it starts at. */
 export function startOf(
 	view: KindView,
-	at: { scope: Scope; tab: TabId; context: unknown },
+	at: { scope: Scope; tab: TabId; context: unknown; messages: Messages },
 ): { widget: Widget; size: KindSize; titled: boolean } {
 	const { kind } = view;
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `kindView` tied the view to its kind's context; the provider holds the host's own
 	const start = kind.start({ ...at, context: at.context as never });
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `defineKind` takes only a schema of an object, and `start` gives its input
 	const options = (start.options ?? {}) as Record<string, unknown>;
-	const named = kind.title === "optional" ? "" : kind.label;
+	const named = kind.title === "optional" ? "" : kindName(view, at.messages);
 	return {
 		size: start.size,
 		titled: start.title !== undefined,

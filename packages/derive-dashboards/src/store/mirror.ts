@@ -11,7 +11,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
 import { closeDashboard } from "./archive";
-import { writeVersion } from "./commit";
+import { type Commit, writeVersions } from "./commit";
 import { dashboardRow, headDoc, insertDashboard, inTransaction } from "./rows";
 
 /**
@@ -62,21 +62,14 @@ function editsOf(doc: Doc | undefined, change: MirrorChange) {
 /** Who a dashboard is, where no save says who made it: its owner. */
 const ownerOf = (row: Row | null) => (typeof row?.owner_id === "string" ? row.owner_id : "");
 
-/** Every save of the copy as a version of its own, each by who made it. */
-async function takeIn(
-	tx: DashAdapter,
-	ref: MirrorRef,
-	at: { row: Row | null; changes: readonly MirrorChange[]; head: { version: number; doc?: Doc } },
-) {
-	let { version, doc } = at.head;
-	let row = at.row;
-	for (const change of at.changes) {
+type Head = { version: number; doc?: Doc };
+
+/** Every save of the copy as a version of its own, each by who made it, on top of the one before. */
+function versionsOf(ref: MirrorRef, changes: readonly MirrorChange[], head: Head): Commit[] {
+	let { version, doc } = head;
+	return changes.map((change) => {
 		const next = changed(doc, change, ref.id);
-		const edits = editsOf(doc, change);
-		// oxlint-disable-next-line no-await-in-loop -- each version is on top of the one before
-		row ??= await insertDashboard(tx, { ...ref, author: change.author, doc: next });
-		// oxlint-disable-next-line no-await-in-loop -- in order
-		version = await writeVersion(tx, {
+		const made: Commit = {
 			...ref,
 			author: change.author,
 			requestId: crypto.randomUUID(),
@@ -84,38 +77,63 @@ async function takeIn(
 			doc: next,
 			basedOn: version,
 			...(change.message === undefined ? {} : { message: change.message }),
-			...edits,
-		});
+			...(change.at === undefined ? {} : { at: change.at }),
+			...editsOf(doc, change),
+		};
+		version += 1;
 		doc = next;
-	}
-	return { version, doc };
+		return made;
+	});
 }
 
-/** The library's own copy of a dashboard as it is, and as the host is told of it. */
+/** The library's document as the host is told of it; none for a dashboard it does not have yet. */
+const toldOf = ({ version, doc }: Head) =>
+	doc === undefined ? undefined : { version, document: doc };
+
+/** The head a list of versions leads to. */
+const headOf = (made: readonly Commit[], from: Head): Head => {
+	const last = made.at(-1);
+	return last === undefined ? from : { version: last.head + 1, doc: last.doc };
+};
+
+/** The library's own copy of a dashboard as it is. */
 async function held(tx: DashAdapter, ref: MirrorRef) {
 	const row = await dashboardRow(tx, ref.tenant, { id: ref.id });
-	const head: Awaited<ReturnType<typeof headDoc>> =
-		row === null ? { version: 0 } : await headDoc(tx, row);
-	const current =
-		head.doc === undefined ? undefined : { version: head.version, document: head.doc };
-	return { row, head, current };
+	const head: Head = row === null ? { version: 0 } : await headDoc(tx, row);
+	return { row, head };
+}
+
+/** The saves from before the library had the dashboard, read and worked out while nothing is locked. */
+async function historyOf(db: DashAdapter, mirror: Mirror, ref: MirrorRef): Promise<Commit[]> {
+	if (mirror.earlier === undefined) return [];
+	if ((await dashboardRow(db, ref.tenant, { id: ref.id })) !== null) return [];
+	return versionsOf(ref, await mirror.earlier(db, ref), { version: 0 });
 }
 
 /** Takes in the copy's saves, in a transaction of their own: they stay whatever comes after. */
 async function catchUp(db: DashAdapter, mirror: Mirror, ref: MirrorRef): Promise<void> {
+	const history = await historyOf(db, mirror, ref);
 	await inTransaction(db, async (tx) => {
 		await mirror.lock(tx, ref);
 		// Another server may have taken them in while this one waited for the lock.
 		if (!(await mirror.moved(tx, ref))) return;
-		const { row, head, current } = await held(tx, ref);
-		const changes = await mirror.changes(tx, ref, current);
+		const { row, head } = await held(tx, ref);
+		// Its history is only a new dashboard's first versions: another server may have made it since.
+		const before = row === null ? history : [];
+		const at = headOf(before, head);
+		const changes = await mirror.changes(tx, ref, toldOf(at));
 		if (changes === "deleted") {
 			if (row !== null) await closeDashboard(tx, row);
 			return;
 		}
-		const { version, doc } = await takeIn(tx, ref, { row, changes, head });
+		const made = [...before, ...versionsOf(ref, changes, at)];
+		const { version, doc } = headOf(made, head);
 		if (doc === undefined) return;
-		const author = changes.at(-1)?.author ?? { id: ownerOf(row) };
+		const [first] = made;
+		if (row === null && first !== undefined)
+			await insertDashboard(tx, { ...ref, author: first.author, doc: first.doc });
+		await writeVersions(tx, made);
+		const author = made.at(-1)?.author ?? { id: ownerOf(row) };
 		await mirror.saved(tx, { ...ref, version, document: doc, author, from: "mirror" });
 	});
 }

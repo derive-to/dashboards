@@ -6,7 +6,7 @@ import { TileActions } from "./Editing";
 import { type EditingHere, TileEditingContext } from "./kinds/context";
 import { type EntryCalls, useEnteredCell } from "./kinds/entry";
 import { viewOf } from "./kinds/made";
-import { opensOf } from "./kinds/opens";
+import { kindName, opensOf } from "./kinds/opens";
 import { lazyPart } from "./lazy";
 import type { Mark } from "./marks";
 import { placeOf, useBringIntoView } from "./place";
@@ -64,7 +64,6 @@ export type CellProps = {
 	/** The person is in this tile, editing what it shows. */
 	active: boolean;
 	calls: EntryCalls;
-	busy: boolean;
 	handle: Arranger["handle"];
 	onEdit: (widgetId: string) => void;
 	onRemove: (widgetId: string) => void;
@@ -88,39 +87,39 @@ const sameCell = (a: CellProps, b: CellProps) =>
 
 /** What a widget is called where it must have a name: its title, or its kind's where it has none. */
 function useNamed(widget: Widget) {
-	const { renderers } = useDashboards();
-	return widget.title === ""
-		? (viewOf(renderers[widget.kind])?.kind.label ?? widget.kind)
-		: widget.title;
+	const { renderers, messages } = useDashboards();
+	if (widget.title !== "") return widget.title;
+	const view = viewOf(renderers[widget.kind]);
+	return view === undefined ? widget.kind : kindName(view, messages);
 }
 
 /** A tile's own buttons while editing: Edit, Remove, and on a phone Move up and Move down. */
 function useActions(props: CellProps) {
-	const { item, widget, editing, active, busy, onEdit, onRemove, onStep, first, last } = props;
+	const { item, widget, editing, active, onEdit, onRemove, onStep, first, last } = props;
 	const { leave } = props.calls;
 	const title = useNamed(widget);
 	return useMemo(() => {
 		const step = (by: -1 | 1) => () => {
 			onStep(item.widget, by);
 		};
+		const remove = () => {
+			onRemove(item.widget);
+		};
 		return editing ? (
 			<TileActions
-				busy={busy && !active}
 				title={title}
 				active={active}
 				onEdit={() => {
 					if (active) leave();
 					else onEdit(item.widget);
 				}}
-				onRemove={() => {
-					onRemove(item.widget);
-				}}
+				onRemove={remove}
 				onUp={first ? undefined : step(-1)}
 				onDown={last ? undefined : step(1)}
-				menu={<TileMenu widgetId={item.widget} title={title} />}
+				menu={<TileMenu widgetId={item.widget} title={title} onRemove={remove} />}
 			/>
 		) : null;
-	}, [editing, active, busy, title, item.widget, onEdit, onRemove, onStep, leave, first, last]);
+	}, [editing, active, title, item.widget, onEdit, onRemove, onStep, leave, first, last]);
 }
 
 /** How a tile of a kind (`defineKind`) is edited where it is, and what its cell listens for. */
@@ -129,6 +128,7 @@ function useCellEditing(props: CellProps, cell: RefObject<HTMLElement | null>) {
 	const { widget, editing, active, calls } = props;
 	const widgetId = props.item.widget;
 	const own = editing && viewOf(renderers[widget.kind]) !== undefined;
+	const inPlace = own && opensOf(renderers, widget.kind) === "nothing";
 	const here = useMemo<EditingHere | undefined>(
 		() =>
 			editing
@@ -142,11 +142,17 @@ function useCellEditing(props: CellProps, cell: RefObject<HTMLElement | null>) {
 						update: (...change) => {
 							calls.update(widgetId, ...change);
 						},
+						...(inPlace
+							? {
+									retitle: (title: string) => {
+										calls.retitle(widgetId, title);
+									},
+								}
+							: {}),
 					}
 				: undefined,
-		[editing, widgetId, active, calls],
+		[editing, widgetId, active, calls, inPlace],
 	);
-	const inPlace = own && opensOf(renderers, widget.kind) === "nothing";
 	return { here, handlers: useEnteredCell({ id: widgetId, cell, active, inPlace, calls }) };
 }
 

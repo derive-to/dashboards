@@ -5,10 +5,12 @@ import type { Author, DashAdapter, Tenant } from "./store";
 export type MirrorRef = { tenant: Tenant; id: string };
 
 /** One save made on the copy: the edits it amounts to, or the whole document of a new dashboard. */
-export type MirrorChange = { author: Author; message?: string } & (
-	| { commands: readonly CommandBody[] }
-	| { document: Doc }
-);
+export type MirrorChange = {
+	author: Author;
+	message?: string;
+	/** When it was saved, as ISO text, where the copy knows: a history taken in keeps its dates. */
+	at?: string;
+} & ({ commands: readonly CommandBody[] } | { document: Doc });
 
 /** A version as the copy is told of it. */
 export type MirroredVersion = MirrorRef & {
@@ -35,6 +37,13 @@ export type Mirror = {
 	waiting(db: DashAdapter, tenant: Tenant): Promise<readonly string[]>;
 	/** Locks the copy for the rest of the transaction, before the library locks anything of its own. */
 	lock(tx: DashAdapter, ref: MirrorRef): Promise<void>;
+	/**
+	 * The saves made before the library had the dashboard, oldest first: they are its first
+	 * versions, before what `changes` says. Asked once, with nothing locked and in no
+	 * transaction, so they may be read from somewhere slow. Without it a dashboard's history
+	 * starts with `changes`.
+	 */
+	earlier?(db: DashAdapter, ref: MirrorRef): Promise<readonly MirrorChange[]>;
 	/**
 	 * The saves made on the copy since it was last in step, oldest first, each worked out on
 	 * `current`, the library's document (none for a dashboard it does not have yet); or "deleted".

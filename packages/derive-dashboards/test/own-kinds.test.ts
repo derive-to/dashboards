@@ -21,8 +21,21 @@ const dash = deriveDashboards({
 	...options,
 	database: adapter,
 	kinds: [pledge],
-	resolveDocument: (doc, { viewer }) =>
-		doc.meta.title === "Lock" ? { ...doc, tabs: [] } : named(doc, viewer.id),
+	widgetKinds: ["withheld"],
+	resolveDocument: (doc, { viewer }) => {
+		if (doc.meta.title === "Lock") return { ...doc, tabs: [] };
+		return doc.meta.title === "Withheld" ? withheld(doc) : named(doc, viewer.id);
+	},
+});
+/** Each widget as one that says it is not for this viewer. */
+const withheld = (doc: Doc): Doc => ({
+	...doc,
+	widgets: Object.fromEntries(
+		Object.entries(doc.widgets).map(([id, { title }]) => [
+			id,
+			{ kind: "withheld", title, queries: {} },
+		]),
+	),
 });
 /** `{who}` in a title is the person reading. */
 const named = (doc: Doc, who: string): Doc => ({
@@ -107,6 +120,12 @@ describe("a document filled in for its viewer", () => {
 		const { body } = await publish("Per person");
 		expect(body.shown?.widgets.a?.title).toBe("For u1");
 		expect(body.document?.widgets.a?.title).toBe("For {who}");
+	});
+
+	it("may draw a widget as another kind, which is what its tile runs as", async () => {
+		const { body } = await publish("Withheld");
+		expect(body.shown?.widgets.a?.kind).toBe("withheld");
+		expect(body.document?.widgets.a?.kind).toBe("pledge");
 	});
 
 	it("may not take a tab, a widget or the lock away", async () => {

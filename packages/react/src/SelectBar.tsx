@@ -7,7 +7,7 @@ import type { Selection, TileSteps } from "./steps-context";
 import { otherTabs, stepOf, type TileStep } from "./tile-steps";
 
 /** The other tabs, to move what is picked to. */
-function ToTab(props: { doc: Doc; tab: Tab; off: boolean; onPick: (to: string) => void }) {
+function ToTab(props: { doc: Doc; tab: Tab; onPick: (to: string) => void }) {
 	const { messages } = useDashboards();
 	const [open, setOpen] = useState(false);
 	const anchor = useRef<HTMLButtonElement>(null);
@@ -21,7 +21,6 @@ function ToTab(props: { doc: Doc; tab: Tab; off: boolean; onPick: (to: string) =
 				className="dd-button dd-quiet"
 				aria-haspopup="menu"
 				aria-expanded={open}
-				disabled={props.off}
 				onClick={() => {
 					setOpen(!open);
 				}}
@@ -67,24 +66,17 @@ function ToTab(props: { doc: Doc; tab: Tab; off: boolean; onPick: (to: string) =
 }
 
 /** What can be done to the tiles picked together, each as one step. */
-export function SelectBar(props: {
-	doc: Doc;
-	tab: Tab;
-	selection: Selection;
-	steps: TileSteps;
-	busy: boolean;
-}) {
+export function SelectBar(props: { doc: Doc; tab: Tab; selection: Selection; steps: TileSteps }) {
 	const { messages } = useDashboards();
-	const { doc, tab, selection, steps, busy } = props;
+	const { doc, tab, selection, steps } = props;
 	const { ids } = selection;
 	const run = (step: TileStep) => {
-		steps.send(stepOf(doc, tab, ids, step));
+		steps.take((draft, on) => stepOf(draft, on, ids, step));
 	};
 	const act = (label: string, step: TileStep) => (
 		<button
 			type="button"
 			className="dd-button dd-quiet"
-			disabled={busy}
 			onClick={() => {
 				run(step);
 			}}
@@ -100,7 +92,6 @@ export function SelectBar(props: {
 			<ToTab
 				doc={doc}
 				tab={tab}
-				off={busy}
 				onPick={(to) => {
 					run({ do: "tab", to });
 				}}

@@ -11,6 +11,7 @@ import {
 } from "@derive-to/dashboards-core";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { groupName } from "../bucket-name";
+import type { SeriesOrigin } from "../comparison";
 import { formatCell, isTotal } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { splitKey } from "../series";
@@ -91,6 +92,8 @@ type Answer = {
 	whole?: { rows: Rows };
 	compare?: { rows: Rows; whole?: { rows: Rows } };
 	drill?: AnswerDrill;
+	/** Where each line of an answer that joins several queries came from (`comparison.ts`). */
+	seriesOrigins?: ReadonlyMap<string, SeriesOrigin>;
 };
 
 /** Whether a column is a line of the answer (a measure, a calc), not one of its groups. */
@@ -200,6 +203,18 @@ function comparisonRow(answer: Answer, row: Row) {
 	return place;
 }
 
+/** What one line of an answer drills: the answer it came from, its id there, and where a row is in it. */
+type Source = {
+	answer: Answer;
+	origin: DrillOrigin;
+	entry: string | undefined;
+	placeOf: (row: Row) => RowPlace | undefined;
+};
+
+/** The origin of another of a widget's queries; a free query is its own whole origin. */
+const ofQuery = (origin: DrillOrigin, query: string | undefined): DrillOrigin =>
+	query === undefined || origin.kind === "query" ? origin : { ...origin, query };
+
 /**
  * A renderer's drill for one answer: each row's sealed selection, opened as a drill state the
  * host receives. Undefined when the answer carries nothing to drill with.
@@ -224,14 +239,33 @@ export function tileDrill(a: {
 	// refused by the server, so a renderer that names one gets no mark, not a mark that fails.
 	const unsaid = (entry: string | undefined, view: DrillView | undefined) =>
 		entry === undefined ? !single && view?.by !== "comparison" : !lines.has(entry);
-	const stateOf = (row: Row | undefined, entry?: string, view?: DrillView) =>
-		unsaid(entry, view)
-			? undefined
-			: drillFrom(a.origin, answer.drill, {
-					...(row === undefined ? {} : { row: at(answer, row) }),
-					...(entry === undefined ? {} : { entry }),
-					...(view === undefined ? {} : { view }),
-				});
+	// A line of a joined answer drills the answer it came from, by its own id and row there.
+	const sourceOf = (entry: string | undefined): Source => {
+		const from = entry === undefined ? undefined : answer.seriesOrigins?.get(entry);
+		if (from === undefined)
+			return { answer, origin: a.origin, entry, placeOf: (row) => at(answer, row) };
+		return {
+			answer: from.answer,
+			origin: ofQuery(a.origin, from.query),
+			entry: from.entry,
+			placeOf: (row) => {
+				const cells = typeof row === "number" ? answer.rows[row] : row;
+				return cells === undefined ? undefined : from.positions.get(cells);
+			},
+		};
+	};
+	const stateOf = (row: Row | undefined, entry?: string, view?: DrillView) => {
+		if (unsaid(entry, view)) return;
+		const source = sourceOf(entry);
+		const place = row === undefined ? undefined : source.placeOf(row);
+		// The query this line is of has no row for this group: nothing stands behind it.
+		if (row !== undefined && place === undefined) return;
+		return drillFrom(source.origin, source.answer.drill, {
+			...(place === undefined ? {} : { row: place }),
+			...(source.entry === undefined ? {} : { entry: source.entry }),
+			...(view === undefined ? {} : { view }),
+		});
+	};
 	const open = (row: Row | undefined, entry?: string, view?: DrillView) => {
 		const state = stateOf(row, entry, view);
 		if (state === undefined) return;
@@ -251,6 +285,8 @@ export function tileDrill(a: {
 			a.onOrder?.(marks.map((mark) => ({ row: at(answer, mark.row), entry: mark.entry })));
 		},
 		compareGroups: (row, view) => {
+			// A joined row is a group of several queries: no one of them sealed it whole.
+			if (answer.seriesOrigins !== undefined) return;
 			const state = drillFrom(a.origin, answer.drill, { row: comparisonRow(answer, row), view });
 			return state === undefined
 				? undefined
@@ -259,7 +295,8 @@ export function tileDrill(a: {
 					};
 		},
 		openSeries: (key, entry) => {
-			const state = seriesState(answer, a.origin, key, entry);
+			const source = sourceOf(entry);
+			const state = seriesState(source.answer, source.origin, key, source.entry ?? entry);
 			if (state !== undefined) a.onDrill(state);
 		},
 		items: () => stateOf(undefined, single ? undefined : firstLine, ITEMS),
