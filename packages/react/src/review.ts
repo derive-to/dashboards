@@ -143,6 +143,16 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 		const fresh = await read();
 		if (fresh !== null) setMoved({ from: shown.head, to: fresh.head });
 	};
+	/**
+	 * Publishes the draft as it is, without the review on screen: only on the version it was made
+	 * from, with every change still applying, so there is nothing in the review to decide.
+	 */
+	const publishAsIs = async () => {
+		const shown = await read();
+		if (shown === null || shown.head !== shown.base) return false;
+		if (shown.changes.length === 0 || shown.refused.length > 0) return false;
+		return (await edit.publish(shown)).ok;
+	};
 	return {
 		preview,
 		moved,
@@ -168,6 +178,7 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 		drop: (...commandIds: string[]) => decide({ drop: commandIds }),
 		putBack: (widgetId: string) => decide({ restore: [widgetId] }),
 		publish,
+		publishAsIs,
 	};
 }
 

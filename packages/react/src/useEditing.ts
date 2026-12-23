@@ -153,6 +153,11 @@ export function useEditing(board: Board, props: DashboardProps) {
 		redo: edit.redo,
 		discard: edit.discard,
 		review: panels.openReview,
+		publish: async () => {
+			const published = editing && (await board.review.publishAsIs());
+			if (editing && !published) panels.openReview();
+			return published;
+		},
 		history: panels.toggleHistory,
 		steps: panels.openSteps,
 		add: (kind) => {

@@ -1,7 +1,13 @@
 import type { Doc } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { Dashboard, DashboardsError, DashboardsProvider } from "../src/index";
+import {
+	Dashboard,
+	type DashboardHeaderProps,
+	DashboardsError,
+	DashboardsProvider,
+	useDashboardEditor,
+} from "../src/index";
 import { doc } from "./fake";
 import { draftOf, editable, preview, removed, renamed, show, without } from "./review-fixture";
 
@@ -53,6 +59,60 @@ describe("editing, step by step", () => {
 			{ commands: [{ type: "widget.remove", id: "open" }] },
 			{ expectedRevision: 3, head: 2 },
 		]);
+	});
+});
+
+describe("publishing from the page around it", () => {
+	const drawn = (head: number) => {
+		const published: number[] = [];
+		const results: boolean[] = [];
+		const client = editable({
+			applyDraft: () =>
+				Promise.resolve({ draft: draftOf(1, without, [removed], 1), acknowledged: [] }),
+			previewDraft: () => Promise.resolve(preview({ head, base: 2, revision: 1 })),
+			publishDraft: ({ head: on }) => {
+				published.push(on);
+				return Promise.resolve({ dashboardId: "default:acme", version: on + 1 });
+			},
+		});
+		const Header = ({ dashboardId, editor }: DashboardHeaderProps) => (
+			<button
+				type="button"
+				disabled={useDashboardEditor(dashboardId, (state) => state.changes.length) === 0}
+				onClick={() => {
+					void editor.publish().then((done) => results.push(done));
+				}}
+			>
+				Save
+			</button>
+		);
+		render(
+			<DashboardsProvider client={client}>
+				<Dashboard id="default:acme" header={Header} startEditing />
+			</DashboardsProvider>,
+		);
+		return { published, results };
+	};
+	const saveOne = async () => {
+		fireEvent.click(await screen.findByRole("button", { name: "Remove Open tasks" }));
+		const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
+		await expect.poll(() => save.disabled).toBe(false);
+		fireEvent.click(save);
+	};
+
+	it("publishes a draft that leaves nothing to decide", async () => {
+		const { published, results } = drawn(2);
+		await saveOne();
+		await expect.poll(() => results).toEqual([true]);
+		expect(published).toEqual([2]);
+	});
+
+	it("opens the review where someone else published since", async () => {
+		const { published, results } = drawn(3);
+		await saveOne();
+		await expect.poll(() => results).toEqual([false]);
+		expect(published).toEqual([]);
+		expect(await screen.findByRole("complementary", { name: "Review changes" })).toBeTruthy();
 	});
 });
 

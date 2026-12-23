@@ -61,6 +61,12 @@ export type EditorActions = {
 	discard: () => Promise<boolean>;
 	/** Opens the review, which publishes. */
 	review: () => void;
+	/**
+	 * Publishes the draft, for an agent or a host's own Save. Where the review holds something for a
+	 * person (someone else published, a change no longer applies, nothing changed) it opens
+	 * instead, and this resolves to false.
+	 */
+	publish: () => Promise<boolean>;
 	history: () => void;
 	steps: () => void;
 	/** Opens what adds a widget: the panel, or the page a kind is made on. */
@@ -180,6 +186,7 @@ function steady(store: Store): EditorActions {
 		redo: () => now()?.redo() ?? refused(),
 		discard: () => now()?.discard() ?? refused(),
 		review: () => now()?.review(),
+		publish: () => now()?.publish() ?? refused(),
 		history: () => now()?.history(),
 		steps: () => now()?.steps(),
 		add: (kind) => now()?.add(kind),
