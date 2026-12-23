@@ -406,9 +406,13 @@ type HeaderProps = Props & {
 	exportRows: (() => string[][]) | undefined;
 };
 
-/** The host's own menu on a tile: given every action where it takes them. */
+/**
+ * The host's own menu on a tile: given every action where it takes them. It is for reading: a tile
+ * being edited has the kit's menu in its place, never two.
+ */
 function HostMenu({ widgetId, widget, exportRows: rows, actionList }: HeaderProps) {
 	const { TileMenu, TileActionsMenu } = useDashboards().components;
+	if (useContext(TileEditingContext) !== undefined) return null;
 	const menu = { widgetId, widget, ...(rows === undefined ? {} : { exportRows: rows }) };
 	if (TileActionsMenu) return <TileActionsMenu {...menu} actions={actionList} />;
 	return TileMenu ? <TileMenu {...menu} /> : null;
@@ -492,7 +496,7 @@ function TileHeader(props: HeaderProps) {
 					<TileActions
 						widget={widget}
 						actions={props.actionList}
-						hosted={TileActionsMenu !== undefined}
+						hosted={TileActionsMenu !== undefined && editing === undefined}
 					/>
 					{props.actions}
 					<HostMenu {...props} />

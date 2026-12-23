@@ -1280,7 +1280,8 @@ file holds, the header first, where the tile offers one. Where a tile's head is 
 buttons they fold into one menu of the kit's (`messages.tileOptions(title)`). To have one menu
 there, give `TileActionsMenu` in place of `TileMenu`: it takes the tile's own `actions` too (Rows,
 CSV and Explore, each `{ id, label, name, disabled, run }`), and must list them, since the buttons
-of a narrow tile then fold into it. `TileMark` (the same first two
+of a narrow tile then fold into it. Either is for reading: while a dashboard is edited, a tile has
+the kit's menu instead. `TileMark` (the same first two
 props) is drawn beside the tile's title, and `ValueIcon` (`{ dimension, value }`) before a
 dimension's value in a table's rows and a drill's records (a logo, an avatar); either draws nothing
 where it returns null. `RecordValue` (`{ member, value, text }`) draws one field of a listed record
