@@ -18,6 +18,7 @@ import {
 	type KindView,
 	kindView,
 	useDashboardEditor,
+	type WidgetPageProps,
 } from "../src/index";
 import { doc } from "./fake";
 import { draftClient } from "./fake-draft";
@@ -355,6 +356,34 @@ describe("the page round a dashboard", () => {
 			{ type: "widget.add", id: "made", widget: made, at: { w: 6, h: 2 } },
 			kept,
 		]);
+	});
+
+	it("builds a widget on the host's own page, and saves it with what the host keeps beside it", async () => {
+		const Build = ({ id, widget, onSave }: WidgetPageProps) => (
+			<button
+				type="button"
+				onClick={() => {
+					if (widget === undefined) return;
+					onSave({ ...widget, title: "Renamed" }, [
+						{ type: "ext.set", app: "host", v: 1, edit: { in: "widgets", set: { [id]: "kept" } } },
+					]);
+				}}
+			>
+				Save {id}
+			</button>
+		);
+		const { applied } = page({ props: { builder: { page: Build } } });
+		fireEvent.click(await screen.findByRole("button", { name: "Edit Tasks" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Save c" }));
+		await waitFor(() => {
+			expect(applied).toHaveLength(1);
+		});
+		expect(applied[0]).toMatchObject([
+			{ type: "widget.update", id: "c", title: "Renamed" },
+			{ type: "ext.set", app: "host", edit: { set: { c: "kept" } } },
+		]);
+		// Back on the dashboard, once the draft has it.
+		expect(await screen.findByRole("button", { name: "Edit Renamed" })).toBeTruthy();
 	});
 
 	it("changes the dashboard as a whole, opening its draft first, one step for each change", async () => {

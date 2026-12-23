@@ -69,7 +69,13 @@ export type { DrillMarkProps, TileDrill } from "./drill/props";
 export { type DrillChange, type DrillHistory, drillFrom } from "./drill/state";
 export { type DrillController, type DrillOptions, useDrill } from "./drill/useDrill";
 export { type DrillMessages, ENGLISH_DRILL } from "./drill/words";
-export { type BuilderOptions, Explore, WidgetBuilder } from "./Editing";
+export {
+	type BuilderChoice,
+	type BuilderOptions,
+	Explore,
+	WidgetBuilder,
+	type WidgetPageProps,
+} from "./Editing";
 export { type EditMessages, ENGLISH_EDIT } from "./edit-words";
 export {
 	DashboardEditors,

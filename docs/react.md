@@ -1175,7 +1175,9 @@ only when that changes: `useDashboardEditor(id, (editor) => editor.saving)`. A h
 goes in `<Dashboard header={Header}>`, given `{ dashboardId, doc, editor, filters }`, and its own
 library of widgets in `addWidget`, given `{ onAdd, onPlace, onClose }`: `onAdd(kind)` starts a new
 one of that kind, and `onPlace({ widget, size })` adds one the library made whole. `builder` passes
-the builder's options.
+the builder's options, or `{ page }`: a component of the host's own that a widget is built on in the
+builder's place. It is given the widget, its `id` and `onSave(widget, also)`, where `also` is what
+the host keeps beside the widget (`ext`), saved in the same step.
 
 A page whose own filters make the provider's `context` is drawn above the provider. Wrap it in
 `<DashboardEditors>`, and `useDashboardEditor` works in the page and under the provider alike.

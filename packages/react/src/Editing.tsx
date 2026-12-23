@@ -6,7 +6,7 @@ import {
 	type Widget,
 	widgetEdits,
 } from "@derive-to/dashboards-core";
-import { type ReactNode, useState } from "react";
+import { type ComponentType, type ReactNode, useState } from "react";
 import { addCommands } from "./adding";
 import type { WidgetBuilderProps } from "./builder/WidgetBuilder";
 import { useDashboards } from "./context";
@@ -219,8 +219,8 @@ export type EditPageProps = {
 	w?: number;
 	/** A new widget's kind, where it is a host's own. */
 	kind?: string;
-	/** What a host adds to the builder. */
-	builder?: BuilderOptions | undefined;
+	/** What a host adds to the builder, or the page it brings in its place. */
+	builder?: BuilderChoice | undefined;
 	/** With the saved widget's id, or none when cancelled. */
 	onDone: (saved?: string) => void;
 };
@@ -231,6 +231,28 @@ export type BuilderOptions = Pick<
 	"extras" | "filters" | "copyJson" | "keptLocked" | "favorites" | "onResult"
 >;
 
+/** What a host's own page to build a widget on is given (`builder.page`). */
+export type WidgetPageProps = {
+	/** The draft the widget is in, or will be. */
+	doc: Doc;
+	tab: Tab;
+	/** The widget's id: a new one's too, so what a host keeps beside it can name it. */
+	id: string;
+	/** The widget as it is; none for a new one. */
+	widget?: Widget;
+	saving: boolean;
+	/** Why the last save was refused: the page stays open until the draft has the widget. */
+	error?: string;
+	/** Sends a save whose answer never came again. */
+	retrySave?: () => void;
+	/** Saves it into the draft, with what else belongs to the same step. */
+	onSave: (widget: Widget, also?: readonly CommandBody[]) => void;
+	onCancel: () => void;
+};
+
+/** What a host adds to the builder, or a page of its own that a widget is built on instead. */
+export type BuilderChoice = BuilderOptions | { page: ComponentType<WidgetPageProps> };
+
 /** The pages a host's kinds are edited on, loaded when one is first opened. */
 const KindEditPage = lazyPart(async () => (await import("./kinds/EditPages")).KindEditPage);
 
@@ -238,11 +260,17 @@ const kindOf = ({ kind, doc, widgetId }: EditPageProps) =>
 	kind ?? (widgetId === undefined ? undefined : doc.widgets[widgetId]?.kind);
 
 /**
- * Whether a widget is a chart like the library's, which may become another: a saved one that
- * reads one query named "main". A new one begins as its kind starts one, whatever it asks.
+ * Whether a widget is built like the library's charts, which may become another: a saved one that
+ * reads one query named "main", or none the kit knows, where the host brings the page. A new one
+ * begins as its kind starts one, whatever it asks.
  */
-const isChart = (view: KindView, { widgetId }: EditPageProps) =>
-	widgetId !== undefined && Object.keys(view.kind.queries).join() === "main";
+const isChart = (view: KindView, { widgetId, builder = {} }: EditPageProps) => {
+	const queries = Object.keys(view.kind.queries);
+	return (
+		widgetId !== undefined &&
+		(queries.join() === "main" || (queries.length === 0 && "page" in builder))
+	);
+};
 
 /** A widget's page, in the dashboard's place: its kind's own, or the builder. */
 export function EditPage(props: EditPageProps) {
@@ -260,13 +288,37 @@ export function EditPage(props: EditPageProps) {
  * open until the draft has the widget, so a refused save keeps what was built and says why.
  */
 function BuildPage(props: EditPageProps) {
-	const { doc, tab, edit, widgetId, builder, onDone } = props;
+	const { doc, tab, edit, widgetId, builder = {}, onDone } = props;
 	const { messages } = useDashboards();
 	const [id] = useState(() => widgetId ?? `w${crypto.randomUUID().slice(0, 8)}`);
 	const initial = widgetId === undefined ? undefined : doc.widgets[widgetId];
 	const cancel = () => {
 		onDone();
 	};
+	const save = (widget: Widget, also: readonly CommandBody[] = []) => {
+		void edit.apply([...saveCommands(props, id, widget), ...also], () => {
+			onDone(id);
+		});
+	};
+	const sending = {
+		saving: edit.busy,
+		...(edit.retrying ? { retrySave: () => void edit.retryApply() } : {}),
+		...(edit.error === undefined ? {} : { error: edit.error }),
+		onCancel: cancel,
+		onSave: save,
+	};
+	if ("page" in builder) {
+		const { page: Page } = builder;
+		return (
+			<Page
+				doc={doc}
+				tab={tab}
+				id={id}
+				{...(initial === undefined ? {} : { widget: initial })}
+				{...sending}
+			/>
+		);
+	}
 	// A widget with no main query is not the builder's to edit: say so instead of an empty builder.
 	if (initial !== undefined && initial.queries["main"] === undefined)
 		return (
@@ -287,14 +339,9 @@ function BuildPage(props: EditPageProps) {
 			controls={doc.controls}
 			{...(initial === undefined ? withRange(startRangeOf(doc, tab)) : {})}
 			saveLabel={widgetId === undefined ? messages.addToDashboard : messages.save}
-			saving={edit.busy}
-			{...(edit.retrying ? { retrySave: () => void edit.retryApply() } : {})}
-			{...(edit.error === undefined ? {} : { error: edit.error })}
-			onCancel={cancel}
+			{...sending}
 			onSave={(widget) => {
-				void edit.apply(saveCommands(props, id, widget), () => {
-					onDone(id);
-				});
+				save(widget);
 			}}
 		/>
 	);

@@ -4,7 +4,7 @@ import { Canvas } from "./Canvas";
 import { SavedHeightsContext } from "./Cell";
 import { useDashboards } from "./context";
 import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/board";
-import { type BuilderOptions, EditPage } from "./Editing";
+import { type BuilderChoice, EditPage } from "./Editing";
 import type { EditorActions } from "./editor";
 import { ExploreProvider, type OnExplore, useExploreAction } from "./explore-action";
 import type { FilterBarOptions } from "./FilterBar";
@@ -85,8 +85,11 @@ export type DashboardProps = {
 	header?: boolean | ComponentType<DashboardHeaderProps>;
 	/** What Add widget opens, in place of the list of components: a library of the host's own. */
 	addWidget?: ComponentType<AddWidgetProps>;
-	/** What the host adds to the builder a chart is made in: its saved measures, its own pickers. */
-	builder?: BuilderOptions;
+	/**
+	 * What the host adds to the builder a chart is made in: its saved measures, its own pickers.
+	 * Or `{ page }`: a page of its own that widgets are built on, saved into the draft by the board.
+	 */
+	builder?: BuilderChoice;
 	/**
 	 * Opens the viewer's draft as the dashboard loads, where they may edit it: for a page that
 	 * opens a dashboard to edit, as Explore's Add to dashboard and Save to tile do.
