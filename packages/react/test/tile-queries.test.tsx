@@ -18,7 +18,15 @@ import {
 	withQueries,
 } from "../src/index";
 import { tileBatch } from "../src/tile-batch";
-import { type Asked, answeredWith, answersOf, isWaiting, withAnswers } from "../src/tile-queries";
+import {
+	type Asked,
+	answeredWith,
+	answersOf,
+	cutShort,
+	isWaiting,
+	outOf,
+	withAnswers,
+} from "../src/tile-queries";
 import { createTileStore } from "../src/tile-store";
 import { type TileSource, useTiles } from "../src/useTiles";
 import { client as builderClient } from "./builder-client";
@@ -440,7 +448,11 @@ it("asks again for a tile whose optional query never came", async () => {
 	expect([store.answered("key"), store.has("key")]).toEqual([true, false]);
 	store.put("open", "key", { widgetId: "open", error: { code: "TILES_FAILED", message: "Off" } });
 	await expect.poll(() => draw.mock.calls.length).toBe(2);
-	expect(store.shown("open", "key")).toBe(partial);
+	// The query that never came failed: it no longer says it is loading.
+	const error = { code: "TILES_FAILED", message: "Off" };
+	const cut = cutShort(partial, error);
+	expect(store.shown("open", "key")).toEqual(cut);
+	expect([outOf(partial), outOf(cut)]).toEqual([{ state: "loading" }, { state: "failed", error }]);
 	expect([store.has("key"), store.hasFailed()]).toEqual([true, true]);
 	store.forgetFailed();
 	expect(store.has("key")).toBe(false);

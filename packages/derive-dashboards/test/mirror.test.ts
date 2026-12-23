@@ -151,6 +151,11 @@ describe("saving a whole document (dash.store())", () => {
 		await store.saveDocument({ ...quiet, requestId: "first" });
 		const same = { ...quiet, requestId: "same", expectedHead: 1 };
 		expect((await store.saveDocument(same)).version).toBe(1);
+		// However many unchanged saves come after it.
+		await Array.from({ length: 60 }, (_, i) => `again-${String(i)}`).reduce(
+			(before, requestId) => before.then(() => store.saveDocument({ ...quiet, requestId })),
+			store.saveDocument(same),
+		);
 		const theirs = { ...placed, meta: { title: "Theirs" } };
 		await store.saveDocument({ ...quiet, document: theirs, requestId: "theirs" });
 		expect((await store.saveDocument(same)).version).toBe(1);

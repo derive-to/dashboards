@@ -50,8 +50,6 @@ export const TABLES = {
 			request_id: optionalText,
 			/** A hash of the document that request made, so the same id sent for another is refused. */
 			request_digest: optionalText,
-			/** The last whole saves that changed nothing, so a retry of one answers as it did. */
-			quiet_saves: { type: "json", nullable: true },
 			archived_at: { type: "timestamp", nullable: true },
 			created_at: at,
 			updated_at: at,
@@ -90,6 +88,21 @@ export const TABLES = {
 			{ name: "dd_dashboard_version_n", fields: ["dashboard_id", "n"] },
 			{ name: "dd_dashboard_version_request", fields: ["dashboard_id", "request_id"] },
 		],
+	},
+	/** Each whole save that changed nothing: it made no version, and a retry of it answers the same. */
+	dd_dashboard_unchanged: {
+		fields: {
+			dashboard_id: text,
+			author_kind: text,
+			author_id: text,
+			request_id: text,
+			/** The version it found as it was given. */
+			version: integer,
+			/** A hash of the document given, so the same id sent for another is refused. */
+			digest: text,
+			created_at: at,
+		},
+		primaryKey: ["dashboard_id", "author_kind", "author_id", "request_id"],
 	},
 	/**
 	 * One draft per dashboard and author, reused across publishes: `state` is open while it

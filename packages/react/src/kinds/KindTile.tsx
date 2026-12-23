@@ -3,7 +3,7 @@ import { useDashboards } from "../context";
 import { ENGLISH } from "../english";
 import type { TileRendererProps } from "../renderers/props";
 import { Loading, NotRead, Refused } from "../StateSaid";
-import { answersOf, leadOf } from "../tile-queries";
+import { answersOf, leadOf, outOf } from "../tile-queries";
 import { BoardFactsContext, TileEditingContext } from "./context";
 import { readyFrom } from "./rows";
 import type { Frame, KindView, TileData } from "./types";
@@ -26,7 +26,7 @@ function slotsOf({ view, tile }: Drawn): Record<string, TileData> {
 		if (query === undefined) return { state: "none" };
 		if (name === lead) return readyFrom(answer, { query, format: tile, drill: tile.drill });
 		const other = others[name];
-		if (other === undefined) return { state: "loading" };
+		if (other === undefined) return outOf(answer);
 		return "error" in other
 			? { state: "failed", error: other.error }
 			: readyFrom(other, { query, format: tile });

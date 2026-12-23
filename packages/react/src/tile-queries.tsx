@@ -19,10 +19,11 @@ const first = Symbol("lead");
 const more = Symbol("waiting");
 type Declared = TileRenderer & { readonly [names]?: readonly string[] };
 type Answers = Readonly<Record<string, TileResult>>;
+type Failure = Extract<TileResult, { error: unknown }>["error"];
 type Group = TileAnswer & {
 	readonly [extra]?: Answers;
 	readonly [first]?: string;
-	readonly [more]?: boolean;
+	readonly [more]?: boolean | Failure;
 };
 
 /**
@@ -111,7 +112,18 @@ export function withAnswers(
 }
 
 /** Whether a query the tile can be drawn without has still to answer. */
-export const isWaiting = (answer: Group) => answer[more] === true;
+export const isWaiting = (answer: Group) => answer[more] !== undefined && answer[more] !== false;
+
+/** An answer whose stream ended before every query came: what is still out failed, until it is asked again. */
+export const cutShort = (answer: Group, error: Failure): Group => ({ ...answer, [more]: error });
+
+/** What became of a query that has not come. */
+export function outOf(answer: Group) {
+	const why = answer[more];
+	return typeof why === "object"
+		? ({ state: "failed", error: why } as const)
+		: ({ state: "loading" } as const);
+}
 
 export function answersOf(main: Group) {
 	return main[extra];

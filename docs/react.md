@@ -3047,12 +3047,12 @@ map, a sales goal of two queries, a newsroom's text and its own rows, and a bill
 
 `data` has each query by its name. A required one is ready whenever the tile is drawn: the
 library says loading and failed itself. An optional one is `{ state: "none" }`, `"loading"`,
-`"failed"` or ready.
+`"failed"` or ready. Where none of them could be read the library says that too.
 
 | Of a ready answer | |
 | --- | --- |
 | `rows` | Each with `value(column)` (a number, a text, a yes or no, or null), `text(column, { places? })` as the library writes it, and `mark(column?)`, which an element spreads to open what is behind it. Columns are named by the ids the widget's query gives its entries. Only the first query the kind names that was read opens records: required ones come first. On any other `mark` is undefined. |
-| `columns`, `total`, `count`, `more`, `sort`, `sorted` | What there is, the row that adds the others up, and how to ask for more rows or another order. `sort` is there for [rows of its own](#rows-of-its-own); a query's rows are all here, and [`useTable`](#a-table-of-your-own) orders them. |
+| `columns`, `total`, `count`, `more`, `sort`, `sorted` | What there is, the row that adds the others up, and how to ask for more rows or another order. `sort` is there for [rows of its own](#rows-of-its-own); a query's are ordered by its `order`, and [`useTable`](#a-table-of-your-own) puts the rows that came in another. |
 | `updating` | The rows are to the question before: the next are on their way. |
 | `answer`, `query` | The whole answer with its receipt, as the library's own renderers read it, and the question as the widget stores it. |
 

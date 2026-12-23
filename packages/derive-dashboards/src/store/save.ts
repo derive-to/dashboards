@@ -5,11 +5,9 @@ import {
 	type Doc,
 	documentKindIssues,
 	editedKindIssues,
-	isRecord,
 	type Kinds,
 	normalDoc,
 	type Published,
-	type Row,
 	reduceAll,
 	type Tenant,
 } from "@derive-to/dashboards-core";
@@ -30,47 +28,33 @@ function checkedDocument(input: unknown): Doc {
 	throw new HttpError(400, "DOCUMENT_INVALID", where, { issues: loaded.issues });
 }
 
-/** A save that changed nothing made no version, so the dashboard's row keeps that it was answered. */
-type Quiet = { request: string; kind: string; author: string; version: number; digest: string };
-
-/** How many are kept: a retry comes soon after, and a host may save an unchanged document often. */
-const QUIET_KEPT = 50;
-
-const quietSaves = (row: Row | null): Quiet[] =>
-	Array.isArray(row?.quiet_saves)
-		? row.quiet_saves.filter((q): q is Quiet => isRecord(q) && typeof q.request === "string")
-		: [];
-
 type Asked = { id: string; author: Author; requestId: string; digest: string };
 
-const quietOf = ({ author, requestId, digest }: Asked, version: number): Quiet => ({
-	request: requestId,
-	kind: author.kind ?? "user",
-	author: author.id,
-	version,
-	digest,
+const UNCHANGED = "dd_dashboard_unchanged";
+
+const requestOf = ({ id, author, requestId }: Asked) => ({
+	dashboard_id: id,
+	author_kind: author.kind ?? "user",
+	author_id: author.id,
+	request_id: requestId,
 });
 
-async function keepQuiet(tx: DashAdapter, row: Row, quiet: Quiet): Promise<void> {
-	await tx.updateMany({
-		table: "dd_dashboard",
-		where: [{ field: "id", value: row.id }],
-		set: { quiet_saves: [...quietSaves(row), quiet].slice(-QUIET_KEPT) },
+/** A save that changed nothing made no version, so it is kept on its own that it was answered. */
+async function keepUnchanged(tx: DashAdapter, asked: Asked, version: number): Promise<void> {
+	await tx.create({
+		table: UNCHANGED,
+		data: { ...requestOf(asked), version, digest: asked.digest, created_at: new Date() },
 	});
 }
 
 /** What a save already did, by its author's request id: the version it made, or found unchanged. */
 async function doneBefore(
 	tx: DashAdapter,
-	row: Row | null,
 	a: Asked,
 ): Promise<{ version: number; digest: string } | null> {
-	if (row === null) return null;
-	const { request, kind, author } = quietOf(a, 0);
-	const quiet = quietSaves(row).find(
-		(q) => q.request === request && q.kind === kind && q.author === author,
-	);
-	if (quiet !== undefined) return quiet;
+	const where = Object.entries(requestOf(a)).map(([field, value]) => ({ field, value }));
+	const same = await tx.findOne({ table: UNCHANGED, where });
+	if (same !== null) return { version: Number(same.version), digest: String(same.digest) };
 	const made = await earlier(tx, a.id, a.requestId, a.author);
 	if (made === null) return null;
 	const digest = await docDigest(normalDoc(documentOf(made.spec, `dashboard "${a.id}"`)));
@@ -78,8 +62,8 @@ async function doneBefore(
 }
 
 /** The version a retry of the same save is answered with; the same id with another document is refused. */
-async function madeBefore(tx: DashAdapter, row: Row | null, a: Asked): Promise<number | undefined> {
-	const done = await doneBefore(tx, row, a);
+async function madeBefore(tx: DashAdapter, a: Asked): Promise<number | undefined> {
+	const done = await doneBefore(tx, a);
 	if (done !== null && done.digest !== a.digest)
 		throw new HttpError(
 			409,
@@ -140,13 +124,13 @@ export async function saveDocument(
 		const row = await dashboardRow(tx, a.tenant, { id: a.id });
 		const head = row === null ? { version: 0, doc: undefined } : await headDoc(tx, row);
 		const asked = { ...a, digest };
-		const before = await madeBefore(tx, row, asked);
+		const before = row === null ? undefined : await madeBefore(tx, asked);
 		if (before !== undefined) return { dashboardId: a.id, version: before };
 		if (a.expectedHead !== undefined && a.expectedHead !== head.version)
 			throw new HttpError(409, "VERSION_CONFLICT", "The dashboard changed. Load it again.");
 		const { edits, doc } = editsOf(head.doc, given);
 		if (row !== null && head.doc !== undefined && edits.length === 0) {
-			await keepQuiet(tx, row, quietOf(asked, head.version));
+			await keepUnchanged(tx, asked, head.version);
 			return { dashboardId: a.id, version: head.version };
 		}
 		refuseWrong(head.doc, doc, kinds);

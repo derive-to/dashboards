@@ -170,7 +170,7 @@ describe("two people's edits of one document", () => {
 		const board = run([
 			{ type: "widget.add", tab: "main", id: "c", widget, at: { x: 4, y: 0, w: 4, h: 3 } },
 		]);
-		const layoutOf = (doc: Doc) => doc.tabs[0]?.layout;
+		const layoutOf = (doc: Doc) => normalDoc(doc).tabs[0]?.layout;
 		const sized = (id: string, to: { x: number; y: number; w: number; h: number }) =>
 			run([{ type: "tab.arrange", id: "main", layout: [{ widget: id, ...to }] }], board);
 		for (const w of [1, 2, 3])
@@ -184,6 +184,43 @@ describe("two people's edits of one document", () => {
 				expect(layoutOf(run(commandsBetween(board, mine), theirs))).toEqual(both);
 				expect(layoutOf(run(commandsBetween(board, theirs), mine))).toEqual(both);
 			}
+	});
+
+	it("both stay when one swaps two tiles and the other resizes a third", () => {
+		const row = (places: readonly (readonly [string, number, number])[]) => ({
+			...start,
+			widgets: { a: widget, b: widget, c: widget },
+			tabs: [
+				{
+					id: "main",
+					title: "Main",
+					layout: places.map(([id, x, w]) => ({ widget: id, x, y: 0, w, h: 2 })),
+				},
+			],
+		});
+		const was = row([
+			["a", 0, 3],
+			["b", 3, 3],
+			["c", 6, 3],
+		]);
+		const swapped = row([
+			["b", 0, 3],
+			["a", 3, 3],
+			["c", 6, 3],
+		]);
+		const resized = row([
+			["a", 0, 3],
+			["b", 3, 3],
+			["c", 6, 5],
+		]);
+		const both = row([
+			["b", 0, 3],
+			["a", 3, 3],
+			["c", 6, 5],
+		]);
+		expect(clashesOf(was, swapped, resized)).toEqual([]);
+		expect(normalDoc(run(commandsBetween(was, swapped), resized))).toEqual(normalDoc(both));
+		expect(normalDoc(run(commandsBetween(was, resized), swapped))).toEqual(normalDoc(both));
 	});
 
 	it("clash on a map one of them made something else, or took out", () => {

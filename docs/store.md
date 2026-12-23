@@ -43,8 +43,9 @@ are defined once, as data (`TABLES` in `derive-dashboards/core`): one schema tha
 
 | Table | Holds |
 | --- | --- |
-| `dd_dashboard` | One row per dashboard: tenant, key, owner and whether a person or an agent, current version (empty until the first publish), the code dashboard it was customized from, and the request that made it (so a retried create makes one). Title and description are projections of the current version's document. `quiet_saves` holds the last saves of a whole document that changed nothing, so a request sent again is answered as before. |
+| `dd_dashboard` | One row per dashboard: tenant, key, owner and whether a person or an agent, current version (empty until the first publish), the code dashboard it was customized from, and the request that made it (so a retried create makes one). Title and description are projections of the current version's document. |
 | `dd_dashboard_version` | Every published version, immutable: its document, the edits that made it (`edits`), its author, the version its draft started from (`based_on`) and, for a restore, the version it brought back (`restored_from`). |
+| `dd_dashboard_unchanged` | Each save of a whole document that changed nothing: it makes no version, and the same request sent again is answered as before. |
 | `dd_dashboard_draft` | One per dashboard and author: the draft document, its revision, the version it started from, and whether it is open. |
 | `dd_dashboard_draft_command` | The commands an open draft applied, with their bodies and, for an agent working on a person's draft, who made each (`by_id`), so a publish on a newer version can replay them. Deleted on publish. |
 | `dd_query_log` | Off by default: one row per answered query (`queryLog: true`). |

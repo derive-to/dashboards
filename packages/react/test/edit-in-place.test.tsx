@@ -8,6 +8,7 @@ import {
 	type DashboardProps,
 	DashboardsProvider,
 	type EditorActions,
+	ENGLISH,
 	type KindView,
 	kindView,
 	useDashboardEditor,
@@ -226,9 +227,12 @@ describe("Add widget", () => {
 		expect(await screen.findByRole("combobox")).toBeTruthy();
 	});
 
-	it.each(["main", "level"])(
-		"opens the builder on what a kind starts one as: %s",
-		async (query) => {
+	it.each([
+		["main", true],
+		["level", false],
+	])(
+		"opens the builder on what a kind starts one as, to be another chart only where it asks for main: %s",
+		async (query, switches) => {
 			const gauge = () =>
 				kindView(
 					defineKind(query, {
@@ -248,6 +252,8 @@ describe("Add widget", () => {
 			fireEvent.click(await screen.findByRole("button", { name: /Add widget/u }));
 			fireEvent.click(await screen.findByRole("button", { name: `Gauge ${query}` }));
 			expect(await screen.findByDisplayValue(`Tasks by ${query}`)).toBeTruthy();
+			const charts = screen.queryByRole("group", { name: ENGLISH.chartKinds });
+			expect(charts !== null).toBe(switches);
 		},
 	);
 

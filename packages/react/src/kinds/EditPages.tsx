@@ -107,6 +107,8 @@ export function KindBuildPage(props: KindPageProps) {
 	const { messages } = useDashboards();
 	const { start, titled, isNew, save } = useEdited(props);
 	const names = Object.keys(view.kind.queries);
+	// A kind of one query named "main" is a chart like the library's: the builder may make it another.
+	const isChart = names.join() === "main";
 	const [slot, setSlot] = useState(names[0] ?? "main");
 	const [states, setStates] = useState<Readonly<Record<string, BuilderState>>>(() =>
 		Object.fromEntries(names.map((name) => [name, slotState(start, start.queries[name], titled)])),
@@ -114,6 +116,7 @@ export function KindBuildPage(props: KindPageProps) {
 	const range = startRangeOf(doc, tab);
 	const state = {
 		...(states[slot] ?? emptyBuilder()),
+		...(isChart ? { base: start } : {}),
 		...(range === undefined ? {} : { startRange: range }),
 	};
 	const slots = {
@@ -131,7 +134,7 @@ export function KindBuildPage(props: KindPageProps) {
 			wholeOf(view, start, { states: { ...states, [slot]: at }, state: at }),
 	};
 	return (
-		<SlotsContext.Provider value={slots}>
+		<SlotsContext.Provider value={isChart ? undefined : slots}>
 			<WidgetBuilder
 				key={slot}
 				{...props.builder}

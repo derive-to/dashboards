@@ -2,6 +2,7 @@ import { canonical } from "../value/canonical";
 import { normalDoc } from "./normal";
 import { recordEdits } from "./record-edit";
 import { reduceAll } from "./reduce";
+import { readingOrder } from "./stacked";
 import type { CommandBody, Doc, Scope, Tab, Widget, WidgetId } from "./types";
 
 /**
@@ -182,14 +183,16 @@ const applied = (doc: Doc, commands: readonly CommandBody[]): Doc => {
 	return outcome.ok ? outcome.doc : doc;
 };
 
-const layoutOf = (doc: Doc, id: string) => doc.tabs.find((tab) => tab.id === id)?.layout;
+/** A tab's places as the normal form lists them, whatever order an edit left them in. */
+const layoutOf = (doc: Doc, id: string) =>
+	readingOrder(doc.tabs.find((tab) => tab.id === id)?.layout ?? []);
 
 /**
  * The command that gives a tab its places. It names only the widgets that moved, so another
  * person's move of any other stays; all of them only where that would not end in the same layout.
  */
 function arrangeTo(doc: Doc, { id, layout }: Tab): { doc: Doc; command: CommandBody } {
-	const was = new Map(layoutOf(doc, id)?.map((item) => [item.widget, item]));
+	const was = new Map(layoutOf(doc, id).map((item) => [item.widget, item]));
 	const moved = layout.filter((item) => !same(was.get(item.widget), item));
 	const command: CommandBody = { type: "tab.arrange", id, layout: moved };
 	const next = applied(doc, [command]);
