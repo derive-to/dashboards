@@ -85,14 +85,14 @@ it("keeps ten groups and accounts for every other hit exactly once", async () =>
 		await post("/dashboards/drill", { state }),
 	);
 	assert(answer.view.by === "comparison");
-	// 1,200 unique paths have one hit each. Ten are named, the other 1,190 belong to Other.
+	// 1,800 unique paths have one hit each. Ten are named, the other 1,790 belong to Other.
 	const rows = answer.view.answer.rows;
 	expect(rows).toHaveLength(12);
 	expect(rows.slice(0, 10).map((row) => row[1])).toEqual(
 		Array.from({ length: 10 }, () => count("1")),
 	);
 	expect(rows.slice(-2)).toEqual([
-		[{ mark: "other" }, count("1190")],
-		[{ mark: "all" }, count("1200")],
+		[{ mark: "other" }, count("1790")],
+		[{ mark: "all" }, count("1800")],
 	]);
 });

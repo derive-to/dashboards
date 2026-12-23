@@ -8,7 +8,7 @@ export const RANGES: readonly { range: RelativeRange; grain: Grain }[] = [
 	{ range: { last: 12, unit: "month", includeCurrent: true }, grain: "month" },
 ];
 
-export const GRAINS: readonly Grain[] = [
+const GRAINS: readonly Grain[] = [
 	"minute",
 	"hour",
 	"day",
