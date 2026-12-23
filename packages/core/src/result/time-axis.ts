@@ -23,7 +23,7 @@ function partialOf(bucket: Span, range: Span | undefined): Pick<TimeBucket, "par
 
 /** What an answer read around a bucket: its range, which stops at `now` inside the bucket `now` is in. */
 function readTo(bucket: Span, range: Span | undefined, now: Micros): Span | undefined {
-	if (now <= bucket.from || now >= bucket.to) return range;
+	if (now < bucket.from || now >= bucket.to) return range;
 	const { from, to } = range ?? bucket;
 	return { from, to: to < now ? to : now };
 }

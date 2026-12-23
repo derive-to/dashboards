@@ -18,7 +18,7 @@ import type { Calendar, Cell, FormulaNode, ResolvedRange, WireQuery } from "../q
 import { bucketStart, labelStart } from "../time/bucket";
 import { comparisonSpan } from "../time/compare";
 import { type Micros, parseTextTime } from "../time/instant";
-import { requestInstant, resolveRange, type Span } from "../time/range";
+import { requestInstant, resolveRange, runningTo, type Span } from "../time/range";
 import type { Moment } from "../time/temporal";
 import type { Primitive } from "../types/primitives";
 import { canonical } from "../value/canonical";
@@ -154,8 +154,9 @@ function daysRead(query: WireQuery, now: Micros, calendar: Calendar): Span | "ra
 		...(time.compare === undefined ? [] : [comparisonSpan(time, span, calendar)]),
 	];
 	// A range that ends now reads the current day so far, as the slice read at that now does.
+	const ends = runningTo(now, calendar);
 	const whole = spans.every(
-		(s) => startsDay(s.from, calendar) && (s.to === now || startsDay(s.to, calendar)),
+		(s) => startsDay(s.from, calendar) && (s.to === ends || startsDay(s.to, calendar)),
 	);
 	if (!whole) return "range";
 	return {
