@@ -73,11 +73,17 @@ const columnsOf = (grain: Grain): ResultColumn[] => [
 ];
 
 /** The axis of an answer with a row for every bucket of the span, as an engine's zero fill gives. */
-function axisOf(c: { calendar: Calendar; grain: Grain; span: { from: Micros; to: Micros } }) {
+function axisOf(
+	c: { calendar: Calendar; grain: Grain; span: { from: Micros; to: Micros } },
+	now: Micros = c.span.to,
+) {
 	const labels = bucketLabels(c.span, c.grain, c.calendar);
 	const range = { from: formatTextTime(c.span.from), to: formatTextTime(c.span.to) };
 	const rows = labels.map((label) => [label, 1] as const);
-	const axis = timeAxis({ columns: columnsOf(c.grain), rows }, range, c.calendar);
+	const axis = timeAxis(
+		{ columns: columnsOf(c.grain), rows },
+		{ range, calendar: c.calendar, now },
+	);
 	const buckets = (axis?.buckets ?? []).map((b) => ({
 		...b,
 		start: at(b.from),
@@ -134,6 +140,21 @@ describe("the time axis of an answer", () => {
 		);
 	});
 
+	it("marks the bucket now falls in as still running, and no other for being later", () => {
+		fc.assert(
+			fc.property(cases, fc.double({ min: 0, max: 1, noNaN: true }), (c, share) => {
+				const length = Number(c.span.to - c.span.from);
+				const now = c.span.from + BigInt(Math.floor(length * share));
+				const asRead = axisOf(c).buckets;
+				for (const [i, b] of axisOf(c, now).buckets.entries()) {
+					const running = b.start < now && now < b.end;
+					const starts = asRead[i]?.partial === "start" || asRead[i]?.partial === "both";
+					expect(b.partial).toBe(running ? (starts ? "both" : "end") : asRead[i]?.partial);
+				}
+			}),
+		);
+	});
+
 	it("reads one bucket as the axis does: marked alike, its range the part of it the range covers", () => {
 		fc.assert(
 			fc.property(cases, (c) => {
@@ -156,6 +177,7 @@ describe("the time axis of an answer, by example", () => {
 		fiscalYearStartMonth: 1,
 	};
 	const range = { from: "2026-10-28T04:00:00.000000Z", to: "2026-11-04T17:00:00.000000Z" };
+	const read = { range, calendar, now: at(range.to) };
 
 	it("a week still running: partial at its end; a day of 25 hours across the clock change", () => {
 		const weeks = timeAxis(
@@ -166,8 +188,7 @@ describe("the time axis of an answer, by example", () => {
 					["2026-11-02", 1],
 				],
 			},
-			range,
-			calendar,
+			read,
 		);
 		expect(weeks).toEqual({
 			grain: "week",
@@ -186,11 +207,7 @@ describe("the time axis of an answer, by example", () => {
 				},
 			],
 		});
-		const days = timeAxis(
-			{ columns: columnsOf("day"), rows: [["2026-11-01", 2]] },
-			range,
-			calendar,
-		);
+		const days = timeAxis({ columns: columnsOf("day"), rows: [["2026-11-01", 2]] }, read);
 		expect(days?.buckets).toEqual([
 			{
 				label: "2026-11-01",
@@ -212,7 +229,7 @@ describe("the time axis of an answer, by example", () => {
 			["2026-11-03", { mark: "other" }, 5],
 			["2026-10-30", { mark: "all" }, 1],
 		] as const;
-		expect(timeAxis({ columns, rows }, range, calendar)?.buckets.map((b) => b.label)).toEqual([
+		expect(timeAxis({ columns, rows }, read)?.buckets.map((b) => b.label)).toEqual([
 			"2026-10-30",
 			"2026-11-03",
 		]);
@@ -220,6 +237,6 @@ describe("the time axis of an answer, by example", () => {
 
 	it("has none for an answer with no time bucket", () => {
 		const columns = columnsOf("day").slice(1);
-		expect(timeAxis({ columns, rows: [[3]] }, range, calendar)).toBeUndefined();
+		expect(timeAxis({ columns, rows: [[3]] }, read)).toBeUndefined();
 	});
 });

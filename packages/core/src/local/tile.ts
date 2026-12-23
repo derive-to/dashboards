@@ -102,7 +102,13 @@ export async function localTile(a: {
 	});
 	if (ran === undefined) return undefined;
 	const { calendar } = a.slice;
-	const bare = { query: composed.query, answer: ran.answer, range: ran.range, calendar };
+	const bare = {
+		query: composed.query,
+		answer: ran.answer,
+		range: ran.range,
+		calendar,
+		now: a.now,
+	};
 	const shaped = shapeAnswer({ ...bare, columns: a.columns });
 	// Each dimension's labels, for the values the answer holds, as the server labels them.
 	const sets = rowsInColumns({ ...shaped, columns: a.columns });

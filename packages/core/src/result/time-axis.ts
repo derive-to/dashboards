@@ -1,6 +1,6 @@
 import type { Calendar, ResolvedRange } from "../query/types";
 import { labelStart, nextBucketStart } from "../time/bucket";
-import { formatTextTime, parseTextTime } from "../time/instant";
+import { formatTextTime, type Micros, parseTextTime } from "../time/instant";
 import type { Span } from "../time/range";
 import type { ResultColumn, ResultRows, TimeAxis, TimeBucket } from "./types";
 
@@ -19,6 +19,13 @@ function partialOf(bucket: Span, range: Span | undefined): Pick<TimeBucket, "par
 	if (start && end) return { partial: "both" };
 	if (start) return { partial: "start" };
 	return end ? { partial: "end" } : {};
+}
+
+/** What an answer read around a bucket: its range, which stops at `now` inside the bucket `now` is in. */
+function readTo(bucket: Span, range: Span | undefined, now: Micros): Span | undefined {
+	if (now <= bucket.from || now >= bucket.to) return range;
+	const { from, to } = range ?? bucket;
+	return { from, to: to < now ? to : now };
 }
 
 /**
@@ -63,21 +70,22 @@ function labelsOf(rows: ResultRows, at: number): string[] {
  * The time buckets an answer's rows name, as instants, in time order. Each runs from its first
  * instant to the next bucket's by the answer's calendar, so a day is 23 or 25 hours across a
  * clock change and a week starts on the calendar's day. A bucket the answer's range covers only
- * part of is marked: the week still running, or a first month the range starts inside. The
- * engine's own calendar decides both, so no client works a bucket's end out again.
+ * part of is marked: the week still running, or a first month the range starts inside. So is the
+ * one `now` falls in, whatever later day the range ends on. The engine's own calendar decides
+ * all of it, so no client works a bucket's end out again.
  *
  * None for an answer with no time bucket column.
  */
 export function timeAxis(
 	answer: { columns: readonly ResultColumn[]; rows: ResultRows },
-	range: ResolvedRange | undefined,
-	calendar: Calendar,
+	at: { range: ResolvedRange | undefined; calendar: Calendar; now: Micros },
 ): TimeAxis | undefined {
-	const at = answer.columns.findIndex((c) => c.role === "time");
-	const grain = answer.columns[at]?.grain;
+	const { calendar, now } = at;
+	const column = answer.columns.findIndex((c) => c.role === "time");
+	const grain = answer.columns[column]?.grain;
 	if (grain === undefined) return undefined;
-	const span = spanOf(range);
-	const buckets = labelsOf(answer.rows, at)
+	const span = spanOf(at.range);
+	const buckets = labelsOf(answer.rows, column)
 		.flatMap((label) => {
 			const from = labelStart(label, grain, calendar);
 			return from === undefined
@@ -90,7 +98,7 @@ export function timeAxis(
 				label: b.label,
 				from: formatTextTime(b.from),
 				to: formatTextTime(b.to),
-				...partialOf(b, span),
+				...partialOf(b, readTo(b, span, now)),
 			}),
 		);
 	return { grain, buckets };
@@ -100,8 +108,8 @@ export function timeAxis(
 export function withTime(
 	columns: readonly ResultColumn[],
 	rows: ResultRows,
-	at: { range: ResolvedRange | undefined; calendar: Calendar },
+	at: { range: ResolvedRange | undefined; calendar: Calendar; now: Micros },
 ): { rows: ResultRows; time?: TimeAxis } {
-	const time = timeAxis({ columns, rows }, at.range, at.calendar);
+	const time = timeAxis({ columns, rows }, at);
 	return time === undefined ? { rows } : { rows, time };
 }

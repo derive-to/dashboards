@@ -197,7 +197,13 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 	const { unreadable } = value.answer;
 	const warnings = answerWarnings(value.answer, bound.maxRows);
 	const columns = resultColumns(x.rt.options.model, x.query);
-	const shaped = { query: x.query, columns, answer: value.answer, calendar: x.calendar };
+	const shaped = {
+		query: x.query,
+		columns,
+		answer: value.answer,
+		calendar: x.calendar,
+		now: x.now,
+	};
 	return {
 		columns,
 		...shapeAnswer({ ...shaped, range: value.range }),
