@@ -105,7 +105,8 @@ async function sheet(source, part) {
 	const name = source.slice(source.lastIndexOf("/") + 1, -".css".length);
 	const css = await readFile(join(root, source), "utf8");
 	const inner = /@layer derive-dashboards \{\n(?<body>[\s\S]*)\}\s*$/u.exec(css)?.groups?.body;
-	if (inner === undefined) throw new Error(`${source} no longer wraps its rules in one layer`);
+	if (inner === undefined || inner.includes("@layer derive-dashboards"))
+		throw new Error(`${source} no longer wraps its rules in one layer`);
 	/** @param {string} text */
 	const minify = async (text) =>
 		(await transform(text, { loader: "css", minifyWhitespace: true, legalComments: "inline" }))

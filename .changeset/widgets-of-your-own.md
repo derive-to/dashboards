@@ -10,3 +10,4 @@ Widgets of your own, and editing that keeps every change.
 - An agent may work on its person's open draft (`forPerson: true`).
 - `createTables` adds a table, `dd_dashboard_unchanged`, and two nullable columns: `dd_dashboard_version.edits` and `dd_dashboard_draft_command.by_id`.
 - Deprecated, and still working: `renderers` for a kind of your own, `drawsItself` and `withQueries`. Use `defineKind`.
+- Fixed: `charts-react/chart-unlayered.css` closed one brace too many, so a strict CSS build refused it.
