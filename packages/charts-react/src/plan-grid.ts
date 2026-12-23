@@ -230,6 +230,9 @@ function rowsUnordered(from: From, timed: boolean): boolean {
 	return orderOf((timed ? second : first)?.column) === undefined;
 }
 
+/** Whether the grid's rows have a place for every value of their field, those with none too. */
+const keepsEveryRow = (from: From) => keysOf(from.answer)[0]?.column.everyValue === true;
+
 /** A heatmap of the answer's first value by its two fields. None for an answer with no value. */
 export function gridPlan(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
 	const [first] = drawn.series;
@@ -254,6 +257,7 @@ export function gridPlan(props: TileRendererProps, drawn: Drawn, from: From): Pl
 					...(grid.time === undefined ? {} : { time: grid.time }),
 					// Rows that are names and do not all fit: the busiest are drawn, not the first.
 					...(rowsUnordered(from, timed !== undefined) ? { keepLargest: true } : {}),
+					...(timed === undefined && keepsEveryRow(from) ? { keepFilled: true } : {}),
 					...titles,
 					...slot,
 					// A cell a reader opened is the one marked: the best cell's outline gives way to it.

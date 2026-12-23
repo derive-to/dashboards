@@ -45,10 +45,15 @@ export type GridOptions = Header & {
 	/**
 	 * The rows have no order of their own (names, as a host lists them): where they do not all
 	 * fit, the rows drawn are those with the most in them (the largest total of their cells), in
-	 * the order given, and the rest are named under them. Without it the first rows with a value
-	 * are drawn, which suits rows in an order that means something (cohorts, weekdays).
+	 * the order given, and the rest are named under them. Without it the first rows are drawn,
+	 * which suits rows in an order that means something (cohorts, weekdays).
 	 */
 	keepLargest?: boolean;
+	/**
+	 * The rows have an order, and a place is kept for those with no value (every hour of a day):
+	 * where they do not all fit, those are left out before any row with a value.
+	 */
+	keepFilled?: boolean;
 };
 
 /** The keys gridChart takes: any other is refused, with the one it most likely meant. */
@@ -65,6 +70,7 @@ const KEYS = keysOf<GridOptions>({
 	slot: true,
 	best: true,
 	keepLargest: true,
+	keepFilled: true,
 });
 
 /**
@@ -90,7 +96,7 @@ function shadedLayout(data: Given, options: GridOptions, env: Env) {
 	return { colors, layout: { ...layout, legend } };
 }
 
-/** What a row is kept for: the most in it, or, for rows in an order of their own, any value at all. */
+/** What a row is kept for: the most in it (`keepLargest`), or any value at all (`keepFilled`). */
 const worthOf = (row: Given["values"][number], byTotal: boolean) =>
 	byTotal
 		? row.reduce<number>((sum, value) => sum + Math.abs(value ?? 0), 0)
@@ -127,15 +133,15 @@ function reordered(data: Given, options: GridOptions, places: readonly number[])
 }
 
 /**
- * The grid's rows as drawn: as given, or, where they do not all fit, without those that matter
- * least: rows with no value, or for rows of no order of their own (`keepLargest`) the smallest.
+ * The grid's rows as drawn: as given, or, where they do not all fit, those a host asks to keep:
+ * the ones with the most in them (`keepLargest`) or with any value (`keepFilled`).
  */
 function rowsDrawn(data: Given, options: GridOptions, env: Env) {
 	const shaded = shadedLayout(data, options, env);
 	const shown = shaded.layout.kept.length;
 	const byTotal = options.keepLargest === true;
-	const isPlain = !byTotal && data.values.every((row) => worthOf(row, false) === 1);
-	if (isPlain || shown === 0 || shown >= data.rows.length) return { data, options, ...shaded };
+	const asGiven = !byTotal && options.keepFilled !== true;
+	if (asGiven || shown === 0 || shown >= data.rows.length) return { data, options, ...shaded };
 	// The rows kept set the name column's width, which can change how many fit: rank again with
 	// the count drawn until it holds, so the rows drawn are always the ones to keep.
 	let count = shown;

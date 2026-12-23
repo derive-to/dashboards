@@ -1,10 +1,10 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { gridChart } from "../src/kinds/grid";
+import { type GridOptions, gridChart } from "../src/kinds/grid";
 import { sized, texts, usd } from "./helpers";
 
 // Laws of a grid whose rows are names (`keepLargest`): where they do not all fit, the rows
-// drawn are those with the most in them, in the order given. Without it the first with a value are.
+// drawn are those with the most in them, in the order given. Without it the first are drawn.
 
 const NAMES = Array.from({ length: 24 }, (_v, i) => `Queue ${String.fromCodePoint(65 + i)}`);
 
@@ -37,13 +37,11 @@ type Grid = {
 	values: (number | null)[][];
 };
 
+type Keep = Pick<GridOptions, "keepLargest" | "keepFilled">;
+
 /** The rows a grid draws, by name, in the order drawn. */
-const drawnRows = (grid: Grid, height: number, keepLargest: boolean) => {
-	const scene = gridChart(
-		grid,
-		{ measure: usd, ...(keepLargest ? { keepLargest } : {}) },
-		sized(420, height),
-	);
+const drawnRows = (grid: Grid, height: number, keep: Keep = {}) => {
+	const scene = gridChart(grid, { measure: usd, ...keep }, sized(420, height));
 	const names = new Set(grid.rows.map((row) => row.label));
 	return texts(scene, "name").filter((text) => names.has(text));
 };
@@ -63,8 +61,8 @@ describe("a grid of named rows that do not all fit", () => {
 	it("draws as many rows as the first-rows grid, each with at least as much as any left out", () => {
 		fc.assert(
 			fc.property(gridArb, ({ height, ...grid }) => {
-				const first = drawnRows(grid, height, false);
-				const largest = drawnRows(grid, height, true);
+				const first = drawnRows(grid, height);
+				const largest = drawnRows(grid, height, { keepLargest: true });
 				expect(largest.length).toBe(first.length);
 				const kept = new Set(largest);
 				const least = Math.min(...largest.map((label) => totalOf(grid, label)));
@@ -81,20 +79,29 @@ describe("a grid of named rows that do not all fit", () => {
 	it("keeps the drawn rows in the order given", () => {
 		fc.assert(
 			fc.property(gridArb, ({ height, ...grid }) => {
-				const largest = drawnRows(grid, height, true);
+				const largest = drawnRows(grid, height, { keepLargest: true });
 				const places = largest.map((label) => grid.rows.findIndex((row) => row.label === label));
 				expect(places).toEqual(places.toSorted((a, b) => a - b));
 			}),
 		);
 	});
 
-	it("draws the first rows with a value where the rows have an order of their own", () => {
+	it("draws the first rows where every row fits or the rows have an order of their own", () => {
 		fc.assert(
 			fc.property(gridArb, ({ height, ...grid }) => {
-				const first = drawnRows(grid, height, false);
+				const first = drawnRows(grid, height);
+				expect(first).toEqual(grid.rows.slice(0, first.length).map((row) => row.label));
+			}),
+		);
+	});
+
+	it("leaves out rows with no value first where a place is kept for them, in the order given", () => {
+		fc.assert(
+			fc.property(gridArb, ({ height, ...grid }) => {
+				const drawn = drawnRows(grid, height, { keepFilled: true });
 				const names = grid.rows.map((row) => row.label);
-				const kept = new Set([...new Set([...withValue(grid), ...names])].slice(0, first.length));
-				expect(first).toEqual(names.filter((name) => kept.has(name)));
+				const kept = new Set([...new Set([...withValue(grid), ...names])].slice(0, drawn.length));
+				expect(drawn).toEqual(names.filter((name) => kept.has(name)));
 			}),
 		);
 	});

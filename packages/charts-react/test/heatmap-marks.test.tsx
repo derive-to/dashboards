@@ -141,6 +141,20 @@ describe("a heatmap of fields that keep a place for every value", () => {
 		expect(markedOf(plan, scene)).toEqual(new Set([0, 1]));
 	});
 
+	it("draws the hours that have a value where there is no room for every hour", () => {
+		const plan = planned(
+			[HOUR, DAY, RATE],
+			[
+				["09:00", "Tue", 4],
+				["17:00", "Fri", 9],
+			],
+		);
+		const scene = plan.draw({ ...room, height: 240 }, { held: false });
+		const hours = downOf(scene, HOURS);
+		expect(hours.length).toBeLessThan(24);
+		expect(hours).toEqual(expect.arrayContaining(["09:00", "17:00"]));
+	});
+
 	it("keeps only the values the answer has where the field does not say so, however many it declares", () => {
 		const { everyValue: _hours, ...site } = HOUR;
 		const { everyValue: _days, ...tier } = DAY;
