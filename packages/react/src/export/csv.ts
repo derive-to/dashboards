@@ -9,6 +9,7 @@ import {
 	wholeAnswer,
 } from "@derive-to/dashboards-core";
 import { isNumeric } from "../columns";
+import { zonedText } from "../format-time";
 import type { Messages } from "../messages";
 
 // A tile's answer as CSV: what the tile shows, as data a spreadsheet reads. Numbers are written
@@ -17,8 +18,14 @@ import type { Messages } from "../messages";
 // heading instead (the currency, seconds). Fields are quoted as RFC 4180 asks, and a text that
 // begins as a formula does is led by an apostrophe, so no cell of a host's data runs as one.
 
-type Answer = Pick<TileAnswer, "columns" | "rows"> & { whole?: TileAnswer["whole"] };
+type Answer = Pick<TileAnswer, "columns" | "rows"> & {
+	whole?: TileAnswer["whole"];
+	receipt?: { calendar: { timezone: string } };
+};
 type Words = Pick<Messages, "other" | "total">;
+
+/** The clock an answer's hours were counted in. */
+const zoneOf = (answer: Answer) => answer.receipt?.calendar.timezone ?? "UTC";
 
 /** A text a spreadsheet must not take for a formula: one that begins as a formula does is led by an apostrophe. */
 const guarded = (text: string) => (/^[=+\-@\t\r]/u.test(text) ? `'${text}` : text);
@@ -44,9 +51,15 @@ const written = (digits: string, column: ResultColumn) =>
 		? `${column.fraction === true ? movePoint(digits, 2) : digits}%`
 		: digits;
 
-/** A dimension shown as another (an id shown as its name) is written as it is shown. */
-const shownAs = (cell: ResultCell, column: ResultColumn) =>
-	typeof cell === "string" ? column.labels?.[cell] : undefined;
+/**
+ * What is written in place of a cell's own text: a dimension shown as another (an id shown as its
+ * name), or a minute or an hour in the clock it was counted in, as the tile names it.
+ */
+function shownAs(cell: ResultCell, column: ResultColumn, zone: string): string | undefined {
+	if (typeof cell !== "string") return undefined;
+	const clock = column.grain === "minute" || column.grain === "hour";
+	return column.labels?.[cell] ?? (clock ? zonedText(cell, zone) : undefined);
+}
 
 /**
  * One cell: nothing for no value, the fold's word for a mark, true or false, a number's own
@@ -55,12 +68,12 @@ const shownAs = (cell: ResultCell, column: ResultColumn) =>
  * formula. A cell of a number's kind that is no finite number (not a number, or an exact cell
  * whose text is none) is written as the text it is, guarded as any text.
  */
-function cellText(cell: ResultCell, column: ResultColumn, words: Words): string {
+function cellText(cell: ResultCell, column: ResultColumn, words: Words, zone: string): string {
 	if (cell === null) return "";
 	// A fold's word is the host's own text, so it is guarded as any text is.
 	if (isMark(cell)) return guarded(cell.mark === "all" ? words.total : words.other);
 	if (typeof cell === "boolean") return String(cell);
-	const label = shownAs(cell, column);
+	const label = shownAs(cell, column, zone);
 	if (label !== undefined) return guarded(label);
 	const digits = typeof cell === "string" && !isNumeric(column) ? undefined : cellDigits(cell);
 	if (digits !== undefined) return written(digits, column);
@@ -80,7 +93,7 @@ function wholeRows(answer: Answer, words: Words): string[][] {
 		answer.columns.map((column, at) =>
 			roleOf(column) === "time"
 				? guarded(words.total)
-				: cellText(cells[places[at] ?? -1] ?? null, column, words),
+				: cellText(cells[places[at] ?? -1] ?? null, column, words, zoneOf(answer)),
 		),
 	);
 }
@@ -93,7 +106,9 @@ export function exportRows(answer: Answer, words: Words): string[][] {
 	return [
 		answer.columns.map((column) => headingOf(column)),
 		...answer.rows.map((cells) =>
-			answer.columns.map((column, at) => cellText(cells[at] ?? null, column, words)),
+			answer.columns.map((column, at) =>
+				cellText(cells[at] ?? null, column, words, zoneOf(answer)),
+			),
 		),
 		...wholeRows(answer, words),
 	];

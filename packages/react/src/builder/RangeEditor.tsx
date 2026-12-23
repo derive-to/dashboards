@@ -7,7 +7,12 @@ import { Checkbox, Input } from "../primitives";
 import type { RangeUnit } from "./words";
 
 const UNITS: readonly RangeUnit[] = ["minute", "hour", "day", "week", "month", "quarter", "year"];
+/** The most of a unit a range is written in: a day of minutes, a week of hours. More is days. */
+const mostOf = (unit: RangeUnit) => (unit === "minute" ? 1440 : unit === "hour" ? 168 : 999);
 type Days = { from: string; last: string };
+
+/** What a range counted back from now ends with: this minute, or today. */
+const rolledTo = (unit: RangeUnit) => (unit === "minute" || unit === "hour" ? "minute" : "day");
 
 /** A rolling range as it stands, or a starting one: the last 6 months so far. */
 const rollingOf = (r: DateRange): RelativeRange =>
@@ -38,7 +43,8 @@ function Rolling(props: { range: RelativeRange; onChange: (r: DateRange) => void
 	const r = props.range;
 	const unit: RangeUnit = r.unit;
 	const set = (change: Partial<RelativeRange>) => {
-		props.onChange({ ...r, unit, ...change });
+		const next = { ...r, unit, ...change };
+		props.onChange({ ...next, last: Math.min(next.last, mostOf(next.unit)) });
 	};
 	return (
 		<>
@@ -48,12 +54,12 @@ function Rolling(props: { range: RelativeRange; onChange: (r: DateRange) => void
 					type="number"
 					className="dd-control"
 					min={1}
-					max={999}
+					max={mostOf(unit)}
 					aria-label={messages.last}
 					value={r.last}
 					onChange={(e) => {
 						const n = Math.trunc(Number(e.target.value));
-						if (n >= 1 && n <= 999) set({ last: n });
+						if (n >= 1) set({ last: n });
 					}}
 				/>
 				<UnitSelect
@@ -69,7 +75,7 @@ function Rolling(props: { range: RelativeRange; onChange: (r: DateRange) => void
 					set({ includeCurrent: checked });
 				}}
 			>
-				{messages.withCurrent(unit)}
+				{messages.withCurrent(r.rolling === true ? rolledTo(unit) : unit)}
 			</Checkbox>
 		</>
 	);

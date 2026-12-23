@@ -608,7 +608,7 @@ with AES-GCM under the server's [`secret`](#secret) and bound to the viewer's ac
 execution and the steps before it. A client never sends a value, a window or a filter, so a
 tampered selection does not open.
 
-**Large answers.** Only the first 1,000 rows of an answer open. Past that the answer says why
+**Large answers.** Only the first 1,500 rows of an answer open. Past that the answer says why
 (`drill.reason`, code `ROW_CAP`), and the React tile shows it under the chart.
 
 **A drill opened is pinned.** It reads the range, calendar and version the answer was drawn

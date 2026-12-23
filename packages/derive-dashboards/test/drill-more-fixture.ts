@@ -135,7 +135,7 @@ beforeAll(async () => {
 			('s5', 'north', 'b4', 500, true, 4, '2026-11-02T10:00:00Z'),
 			('s6', 'south', 'b5', 700, true, 6, '2026-11-03T10:00:00Z');
 		CREATE TABLE hit (id text PRIMARY KEY, path text);
-		INSERT INTO hit SELECT 'h' || i, '/p' || i FROM generate_series(1, 1200) AS i;`);
+		INSERT INTO hit SELECT 'h' || i, '/p' || i FROM generate_series(1, 1800) AS i;`);
 });
 afterAll(() => db.close());
 

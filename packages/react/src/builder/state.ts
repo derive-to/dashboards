@@ -35,6 +35,7 @@ import {
 } from "./filter-tree";
 import { needOf } from "./kind-needs";
 import { fieldIn, type Meta } from "./labels";
+import { grainKept } from "./ranges";
 
 /** The builder's changes to measures, groups, time and filters. Calcs are in `calc.ts`. */
 
@@ -214,10 +215,14 @@ const compareOf = (compare: TimeChange["compare"]) =>
 function timeOf(current: Partial<Time>, change: TimeChange): Time | undefined {
 	const dimension = change.dimension ?? current.dimension;
 	if (dimension === undefined) return undefined;
+	const range = change.range ?? current.range ?? DEFAULT_RANGE;
+	// A range too long for the grain it had is drawn by one it reads well at.
+	const had = current.grain;
+	const kept = had === undefined || change.range === undefined ? had : grainKept(range, had);
 	return {
 		dimension,
-		range: change.range ?? current.range ?? DEFAULT_RANGE,
-		...grainOf(change.grain ?? current.grain),
+		range,
+		...grainOf(change.grain ?? kept),
 		...compareOf(change.compare ?? current.compare),
 	};
 }
