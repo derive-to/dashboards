@@ -148,6 +148,7 @@ export function useEditing(board: Board, props: DashboardProps) {
 	const now: EditorActions = {
 		start: edit.start,
 		apply: (commands: readonly CommandBody[]) => edit.apply(commands),
+		change: edit.change,
 		undo: () => edit.undo(),
 		redo: edit.redo,
 		discard: edit.discard,

@@ -50,6 +50,12 @@ export type EditorActions = {
 	start: () => Promise<boolean>;
 	/** Changes the draft by commands: the same ones an agent sends. Resolves to whether it was saved. */
 	apply: (commands: readonly CommandBody[]) => Promise<boolean>;
+	/**
+	 * Changes the dashboard as a whole: `to` is given the draft as it is now, opened where there is
+	 * none, and what differs in the document it returns is saved as edits, one step of Undo. For a
+	 * page that keeps settings of its own on the document, or changes several things at once.
+	 */
+	change: (to: (doc: Doc) => Doc) => Promise<boolean>;
 	undo: () => Promise<boolean>;
 	redo: () => Promise<boolean>;
 	discard: () => Promise<boolean>;
@@ -169,6 +175,7 @@ function steady(store: Store): EditorActions {
 	return {
 		start: () => now()?.start() ?? refused(),
 		apply: (commands) => now()?.apply(commands) ?? refused(),
+		change: (to) => now()?.change(to) ?? refused(),
 		undo: () => now()?.undo() ?? refused(),
 		redo: () => now()?.redo() ?? refused(),
 		discard: () => now()?.discard() ?? refused(),

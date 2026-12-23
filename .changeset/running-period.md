@@ -6,4 +6,4 @@ A period that is still running is marked so when the range ends after today, or 
 
 A `resolveDocument` may draw a widget as another kind for one viewer, such as one that says it is not for them. A save taken in from a host's copy (`mirror`) can say when it was made, so its history keeps its dates. It is told which widgets a read runs (`widgets`), so it need not fill in the rest.
 
-A tile of a host's own kind that is edited where it stands has its title typed in its own heading. A host's own library can add a widget it made whole (`onPlace`). `<DashboardEditors>` lets a page drive the editing of a dashboard from above its provider, and `refresh()` reads it again.
+A tile of a host's own kind that is edited where it stands has its title typed in its own heading. A host's own library can add a widget it made whole (`onPlace`). `<DashboardEditors>` lets a page drive the editing of a dashboard from above its provider, `change(to)` saves a whole new document as the edits between, and `refresh()` reads it again.

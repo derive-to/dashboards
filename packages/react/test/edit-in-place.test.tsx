@@ -357,6 +357,41 @@ describe("the page round a dashboard", () => {
 		]);
 	});
 
+	it("changes the dashboard as a whole, opening its draft first, one step for each change", async () => {
+		const Above = () => {
+			const { change } = useDashboardEditor(ID);
+			const rename = (title: string) => () => {
+				void change((now) => ({
+					...now,
+					meta: { ...now.meta, title: `${now.meta.title}${title}` },
+				}));
+			};
+			return (
+				<button
+					type="button"
+					onClick={() => {
+						rename(" A")();
+						rename(" B")();
+					}}
+				>
+					Rename twice
+				</button>
+			);
+		};
+		const { applied } = page({ props: { startEditing: false }, above: <Above /> });
+		await screen.findByText("Hello");
+		fireEvent.click(screen.getByRole("button", { name: "Rename twice" }));
+		await waitFor(() => {
+			expect(applied).toHaveLength(2);
+		});
+		// The second starts from the first, which the server had not answered yet.
+		const title = start.meta.title;
+		expect(applied).toMatchObject([
+			[{ type: "meta.set", title: `${title} A` }],
+			[{ type: "meta.set", title: `${title} A B` }],
+		]);
+	});
+
 	it("drives the editing from above the provider, where it shares its editors", async () => {
 		const Above = () => {
 			const { start: open } = useDashboardEditor(ID);

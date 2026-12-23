@@ -1181,6 +1181,10 @@ A page whose own filters make the provider's `context` is drawn above the provid
 `<DashboardEditors>`, and `useDashboardEditor` works in the page and under the provider alike.
 `refresh()` reads the dashboard again after the page changed it some other way.
 
+`change((doc) => next)` changes the dashboard as a whole: it opens the draft where there is none,
+gives the document as it is now, and saves what differs in the one returned as edits, one step of
+Undo. It suits a page with settings of its own on the document (`ext`).
+
 | `useReview(id, edit)` | |
 | --- | --- |
 | `open()`, `close()`, `preview` | What publishing would do now: `changes`, and over a newer version `since` (what others published), `refused` (what no longer applies), `overlaps` (the caller's changes to a part of a widget the newer version also changed) and `publishedBy`. |

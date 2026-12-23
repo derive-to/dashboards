@@ -1,8 +1,10 @@
-import type {
-	Command,
-	CommandBody,
-	DraftResponse,
-	PublishResponse,
+import {
+	type Command,
+	type CommandBody,
+	commandsBetween,
+	type Doc,
+	type DraftResponse,
+	type PublishResponse,
 } from "@derive-to/dashboards-core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DashboardsError } from "./client";
@@ -257,6 +259,8 @@ function useSending(
 	});
 	return {
 		outbox: outbox.value,
+		/** The edits that wait now, whatever was drawn last. */
+		waiting: outbox.current,
 		asking: asking.value,
 		flush,
 		/** Sends edits now, after any that wait. */
@@ -502,6 +506,11 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 	useBackOnline(() => {
 		if (requests.retrying && sending.asking === undefined) void sending.retry();
 	});
+	const apply = (bodies: readonly CommandBody[], confirmed?: () => void) =>
+		sending.apply(bodies, () => {
+			steps.forget();
+			confirmed?.();
+		});
 	const { value } = draft;
 	const shown = useMemo(
 		() =>
@@ -540,11 +549,16 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 			close({ removed: false });
 		},
 		error: status.error,
-		apply: (bodies: readonly CommandBody[], confirmed?: () => void) =>
-			sending.apply(bodies, () => {
-				steps.forget();
-				confirmed?.();
-			}),
+		apply,
+		/** Opens the draft where there is none, and saves what `to` makes of it as the edits between. */
+		change: async (to: (doc: Doc) => Doc): Promise<boolean> => {
+			if (!(await start())) return false;
+			const now = draft.current();
+			if (now === undefined) return false;
+			const doc = shownWith(now.doc, sending.waiting());
+			const commands = commandsBetween(doc, to(doc));
+			return commands.length === 0 || apply(commands);
+		},
 		/** Edits of a run of typing: drawn at once, sent when it pauses, and one step to undo. */
 		type: (bodies: readonly CommandBody[], step: string) => {
 			sending.type(bodies, step);
