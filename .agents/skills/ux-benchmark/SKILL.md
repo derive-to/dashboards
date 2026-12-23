@@ -58,7 +58,14 @@ size and case (for example, `h-dark-375-line-empty.png`), and close the tabs you
    with headers, nothing important `aria-hidden`, no duplicate announcements.
 5. **Touch.** Emulate a 375 px touch viewport; tap, scrub and long-press. A tap must preview
    before it commits; a horizontal scrub must not scroll the page.
-6. **States.** Empty, error, loading, no access, partial: each says what happened in words.
+6. **States.** Empty, error, loading, no access, partial: each is clear at a glance, with
+   a few words only where the look cannot say it.
+   **Prefer visual over text.** A UI should explain itself through layout, shape, color, icons,
+   motion and familiar controls. Text that repeats what the look already says usually goes, such
+   as "Removed because…" beside a struck line, a sentence under a control, or a banner that
+   narrates a click. This is a judgment call, not a ban. Keep text where a person would choose
+   wrong or get stuck without it. Do not ask for more text when a look, a control or a hover can
+   do the job. Accessible names stay.
 7. **First use and clarity.** Without a walkthrough, try the main task in the scope, such as
    interpreting a tile, changing its scope, or opening the records behind a mark. Record the
    first hesitation or wrong click. Use the UX rubric's clarity guidance. Recommend a clearer
