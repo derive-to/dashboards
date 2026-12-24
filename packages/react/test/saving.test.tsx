@@ -324,7 +324,7 @@ describe("saving edits", () => {
 		};
 		const result = await open(made);
 		await act(async () => {
-			const published = result.current.publish({ head: 1, revision: 0 });
+			const published = result.current.publish({ head: 1, revision: 0, changes: [] });
 			result.current.type([title("open", "Later")], "title");
 			answer.resolve();
 			await published;
@@ -351,7 +351,7 @@ describe("saving edits", () => {
 		const result = await open(made);
 		await act(async () => {
 			await result.current.apply([title("open", "Published")]);
-			await result.current.publish({ head: 1, revision: 1 });
+			await result.current.publish({ head: 1, revision: 1, changes: [] });
 		});
 		await act(async () => {
 			await result.current.undo();

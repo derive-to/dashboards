@@ -8,6 +8,7 @@ import {
 	DashboardsProvider,
 	useDashboardEditor,
 } from "../src/index";
+import { ENGLISH } from "../src/messages";
 import { doc } from "./fake";
 import { draftOf, editable, preview, removed, renamed, show, without } from "./review-fixture";
 
@@ -84,7 +85,7 @@ describe("what a publish leaves on screen", () => {
 					preview({
 						changes: [
 							removed,
-							{ kind: "widget.changed", widget: "revenue", title: "Sales", fields: ["title"] },
+							{ kind: "widget.edited", widget: "revenue", title: "Sales", parts: ["title"] },
 						],
 					}),
 				),
@@ -107,6 +108,26 @@ describe("what a publish leaves on screen", () => {
 		expect(await screen.findByText("Published version 3 · 2 changes")).toBeTruthy();
 		expect(screen.queryByText("Open tasks")).toBeNull();
 		expect(reads).toHaveLength(2);
+	});
+});
+
+describe("discarding a draft of a dashboard someone deleted", () => {
+	it("closes it, and says the dashboard is not there", async () => {
+		const client = editable({
+			startDraft: () => Promise.resolve(draftOf(1, without, [removed], 1)),
+			discardDraft: () => {
+				client.getDashboard = () =>
+					Promise.reject(new DashboardsError(404, { code: "NOT_FOUND", message: "Gone." }));
+				return Promise.reject(
+					new DashboardsError(403, { code: "FORBIDDEN", message: "Not yours." }),
+				);
+			},
+		});
+		show(client);
+		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+		fireEvent.click(await screen.findByRole("button", { name: ENGLISH.discardConfirm }));
+		expect(await screen.findByText(ENGLISH.dashboardMissing)).toBeTruthy();
 	});
 });
 

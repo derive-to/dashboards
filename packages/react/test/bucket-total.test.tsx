@@ -10,7 +10,12 @@ import { receipt } from "./fake";
 const query = (more: Partial<StoredQuery> = {}): StoredQuery => ({
 	kind: "aggregate",
 	source: "orders",
-	time: { dimension: "orders.at", grain: "week", range: { last: 2, unit: "week" }, whole: true },
+	time: {
+		dimension: "orders.at",
+		grain: "week",
+		range: { last: 2, unit: "week", includeCurrent: true },
+		whole: true,
+	},
 	measures: [{ id: "sold", measure: "orders.count" }],
 	total: true,
 	...more,
@@ -27,6 +32,7 @@ const answer = {
 	],
 	whole: { rows: [[7]] },
 	receipt,
+	status: "complete",
 } as TileAnswer;
 const read = (asked: StoredQuery, of = answer) =>
 	readyFrom(of, { query: asked, format: { messages: ENGLISH, locale: "en-US" } });

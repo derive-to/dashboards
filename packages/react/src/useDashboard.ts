@@ -116,7 +116,7 @@ export function useDashboard(
 		void mutate(LIST_KEY);
 	};
 	const edit = useDraft(id, (closed) => {
-		if (closed.published === undefined || closed.live === undefined) refresh();
+		if (closed.published === undefined || closed.live === null) refresh();
 		else {
 			void loaded.mutate(closed.live, { revalidate: false });
 			void mutate(LIST_KEY);

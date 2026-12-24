@@ -154,7 +154,7 @@ export type DraftClosed =
 			published: PublishResponse;
 			removed: false;
 			changes: number;
-			live: DashboardResponse | undefined;
+			live: DashboardResponse | null;
 	  }
 	| { published?: undefined; removed: boolean };
 
@@ -483,18 +483,23 @@ function useClose(
 				const changes = reviewed.changes.filter((c) => !isShifted(c)).length;
 				// The draft stays on screen until the version it became is read, so the page never
 				// shows the one before it in between.
-				const live = await client.getDashboard(dashboardId).catch(() => undefined);
+				const live = await client.getDashboard(dashboardId).catch(() => null);
 				work.close({ published, removed: false, changes, live });
 			}),
-		discard: async () =>
-			(
-				await work.attempt(async () => {
-					const now = draft.current();
-					if (now === undefined) return;
-					const { removed } = await client.discardDraft(madeOn(dashboardId, now));
-					work.close({ removed });
-				})
-			).ok,
+		discard: async () => {
+			const done = await work.attempt(async () => {
+				const now = draft.current();
+				if (now === undefined) return;
+				const { removed } = await client.discardDraft(madeOn(dashboardId, now));
+				work.close({ removed });
+			});
+			// The dashboard is gone, or no longer theirs to edit: there is no draft to hold on to,
+			// and the dashboard read again says which.
+			if (done.ok || !(coded(done.failure, "NOT_FOUND") || coded(done.failure, "FORBIDDEN")))
+				return done.ok;
+			work.close({ removed: false });
+			return true;
+		},
 		/** Deletes the dashboard for everyone (`manage`), which closes the draft with it. */
 		archive: async () =>
 			(
