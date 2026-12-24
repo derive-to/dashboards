@@ -140,10 +140,13 @@ export function Grid(props: GridProps) {
 	// edited, the saved one's, which a drag never reorders.
 	const cells = useReadingOrder(editing ? props.tab.layout : view.layout, view.layout);
 	return (
-		// biome-ignore lint/a11y/noStaticElementInteractions: Shift and a press picks a tile, which its menu does by keyboard.
 		<div
 			ref={arrange.gridRef}
 			className="dd-grid"
+			// Shift and a press picks a tile, as its menu does by keyboard, and selects no text up to it.
+			onMouseDownCapture={(event) => {
+				if (editing && event.shiftKey && cellAt(event.target) !== undefined) event.preventDefault();
+			}}
 			onClickCapture={(event) => {
 				const picked = editing && event.shiftKey ? cellAt(event.target) : undefined;
 				if (picked === undefined) return;

@@ -243,6 +243,31 @@ function stale(query: StoredQuery, time: Time): NonNullable<StoredQuery["calc"]>
  * A line picked for a widget that compares is drawn with its period before (`drawnCompared`).
  */
 export function pickKind(meta: Meta, state: BuilderState, kind: string): BuilderState {
+	const from = beforeTrying(state);
+	const { tried: _was, ...picked } = drawnAs(meta, from, kind);
+	if (kind === from.kind) return picked;
+	const { query, display } = picked;
+	return { ...picked, tried: { from, query, display } };
+}
+
+/**
+ * The widget the kinds are being tried on: the state before the first pick, where nothing but the
+ * kind (and the words) changed since. A kind passed on the way takes nothing from the next one.
+ */
+function beforeTrying(state: BuilderState): BuilderState {
+	const { tried, ...now } = state;
+	if (tried === undefined || tried.query !== now.query || tried.display !== now.display) return now;
+	const { description: _said, ...from } = tried.from;
+	return {
+		...from,
+		title: now.titleSet ? now.title : from.title,
+		titleSet: now.titleSet,
+		...(now.description === undefined ? {} : { description: now.description }),
+	};
+}
+
+/** The state drawn as a kind, with what that kind asks of its dates. */
+function drawnAs(meta: Meta, state: BuilderState, kind: string): BuilderState {
 	const next = setKind(meta, state, kind);
 	if (kind === state.kind) return next;
 	if (needOf(kind, next.query) === "whole") return setTime(meta, next, { grain: "total" });

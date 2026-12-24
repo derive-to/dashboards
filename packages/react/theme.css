@@ -2298,6 +2298,10 @@
 			min-height: 0;
 			--dd-chart-grow: 0;
 		}
+		/* Its title takes more lines here than where it was saved: a chart keeps a plot under them. */
+		.dd-dashboard .dd-cell[data-saved]:has(.dd-chart) {
+			min-height: min(260px, 70svh);
+		}
 		/* A number, and a short state (a refusal, no data), is as tall as its few lines. */
 		.dd-cell[data-kind="number"],
 		.dd-cell:has(.dd-tile-state:not([aria-busy])) {

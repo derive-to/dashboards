@@ -21,6 +21,8 @@ export type Batch = {
 	step?: string;
 	/** On its way, or its answer never came: it is sent again as it is, so nothing joins it. */
 	sent?: true;
+	/** Refused for an edit made elsewhere of the same thing: only its maker's answer sends it. */
+	asked?: true;
 };
 export type Outbox = readonly Batch[];
 
@@ -92,8 +94,8 @@ export function added(held: Outbox, batch: Batch): Outbox {
 	return one === undefined ? [...held, batch] : [...held.slice(0, -1), one];
 }
 
-export const markedSent = (held: Outbox, id: string): Outbox =>
-	held.map((batch) => (batch.id === id ? { ...batch, sent: true } : batch));
+export const marked = (held: Outbox, id: string, as: "sent" | "asked"): Outbox =>
+	held.map((batch) => (batch.id === id ? { ...batch, [as]: true } : batch));
 
 export const without = (held: Outbox, id: string): Outbox => held.filter((b) => b.id !== id);
 

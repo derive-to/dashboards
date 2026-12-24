@@ -212,6 +212,37 @@ describe("saving edits", () => {
 		expect(localStorage.length).toBe(0);
 	});
 
+	it("asks again after a reload about an edit of what was changed elsewhere, and sends it only on an answer", async () => {
+		const made = server();
+		const elsewhere = (to: string) => {
+			made.change([title("open", to)]);
+		};
+		const first = editor(made, "asked");
+		await act(async () => {
+			await first.result.current.start();
+		});
+		elsewhere("Theirs");
+		await act(async () => {
+			await first.result.current.apply([title("open", "Mine")]);
+		});
+		expect(first.result.current.asking).toBe("both");
+		first.unmount();
+
+		const again = editor(made, "asked");
+		await act(async () => {
+			await again.result.current.start();
+		});
+		await waitFor(() => {
+			expect(again.result.current.asking).toBe("both");
+		});
+		expect(titleOf(made.state.doc, "open")).toBe("Theirs");
+		await act(async () => {
+			await again.result.current.retryApply();
+		});
+		expect(titleOf(made.state.doc, "open")).toBe("Mine");
+		expect(again.result.current.unsent).toBe(false);
+	});
+
 	it("redoes what Undo is still taking back", async () => {
 		const { client } = draftClient();
 		const { result } = renderHook(() => useDraft("quick", () => {}), {

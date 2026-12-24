@@ -15,7 +15,7 @@ import {
 	added,
 	type Batch,
 	madeWith,
-	markedSent,
+	marked,
 	type Outbox,
 	shownWith,
 	stillMeant,
@@ -229,9 +229,15 @@ function useSending(
 		const turn = requests.run(async () => {
 			const batch = outbox.current().find((b) => b.id === id);
 			if (batch === undefined) return;
-			hold(markedSent(outbox.current(), id));
+			hold(marked(outbox.current(), id, "sent"));
+			// Left unanswered by a page since closed, it is asked about again before it is sent.
+			let unanswered = batch.asked === true;
 			await requests.retain(async () => {
 				try {
+					if (unanswered) {
+						unanswered = false;
+						throw new DashboardsError(409, { code: "DRAFT_CONFLICT", message: "unanswered" });
+					}
 					// Made while its draft was published, or sent again after it closed: it starts the next one.
 					if (draft.current() === undefined || asking.current() === "closed")
 						draft.set(await client.startDraft(dashboardId));
@@ -239,6 +245,7 @@ function useSending(
 				} catch (failure) {
 					// Refused for what it says, it can never be saved; anything else is sent again.
 					if (!waits(failure)) drop(id);
+					if (conflicted(failure)) hold(marked(outbox.current(), id, "asked"));
 					asking.set(askingOf(failure));
 					throw failure;
 				}
