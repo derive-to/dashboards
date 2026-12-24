@@ -111,8 +111,23 @@ describe("what a publish leaves on screen", () => {
 	});
 });
 
-describe("discarding a draft of a dashboard someone deleted", () => {
-	it("closes it, and says the dashboard is not there", async () => {
+describe("a dashboard someone deleted meanwhile", () => {
+	it("is said to be gone on Edit", async () => {
+		const client = editable({
+			startDraft: () => {
+				client.getDashboard = () =>
+					Promise.reject(new DashboardsError(404, { code: "NOT_FOUND", message: "Gone." }));
+				return Promise.reject(
+					new DashboardsError(403, { code: "FORBIDDEN", message: "Not yours." }),
+				);
+			},
+		});
+		show(client);
+		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+		expect(await screen.findByText(ENGLISH.dashboardMissing)).toBeTruthy();
+	});
+
+	it("closes its draft on Discard, and says the dashboard is not there", async () => {
 		const client = editable({
 			startDraft: () => Promise.resolve(draftOf(1, without, [removed], 1)),
 			discardDraft: () => {

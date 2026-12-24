@@ -173,6 +173,12 @@ type Asking = "both" | "closed";
 const coded = (failure: unknown, code: string) =>
 	failure instanceof DashboardsError && failure.code === code;
 
+/**
+ * Whether the dashboard is gone, or no longer theirs to edit: there is no draft to hold on to, and
+ * the dashboard read again says which.
+ */
+const shut = (failure: unknown) => coded(failure, "NOT_FOUND") || coded(failure, "FORBIDDEN");
+
 const conflicted = (failure: unknown) => coded(failure, "DRAFT_CONFLICT");
 
 const askingOf = (failure: unknown): Asking | undefined =>
@@ -493,10 +499,7 @@ function useClose(
 				const { removed } = await client.discardDraft(madeOn(dashboardId, now));
 				work.close({ removed });
 			});
-			// The dashboard is gone, or no longer theirs to edit: there is no draft to hold on to,
-			// and the dashboard read again says which.
-			if (done.ok || !(coded(done.failure, "NOT_FOUND") || coded(done.failure, "FORBIDDEN")))
-				return done.ok;
+			if (done.ok || !shut(done.failure)) return done.ok;
 			work.close({ removed: false });
 			return true;
 		},
@@ -569,14 +572,19 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 		const active = opening.current();
 		if (active !== null) return active;
 		if (draft.current() !== undefined) return Promise.resolve(true);
-		const next = run(async () => {
+		const next = attempt(async () => {
 			draft.set(await client.startDraft(dashboardId));
 			published.set(undefined);
 			// An edit sent now is a new one, after which there is nothing to redo.
 			if (!sending.resume()) steps.resume();
-		}).finally(() => {
-			opening.set(null);
-		});
+		})
+			.then((done) => {
+				if (!done.ok && shut(done.failure)) close({ removed: false });
+				return done.ok;
+			})
+			.finally(() => {
+				opening.set(null);
+			});
 		opening.set(next);
 		return next;
 	};
