@@ -102,7 +102,7 @@ export type Shown = Showing & { tab: Tab | undefined };
 const tabIn = (doc: Doc, tabId: string | undefined) =>
 	doc.tabs.find((t) => t.id === tabId) ?? doc.tabs[0];
 
-/** An earlier version in place, its tiles marked where it differs from the live dashboard. */
+/** An earlier version in place, its tiles marked where it differs from the live one as saved. */
 function versionShown(live: Doc, doc: Doc, version: number, tabId: string | undefined): Shown {
 	const changes = diffDocs(live, doc);
 	return {
@@ -152,6 +152,8 @@ function draftShown(a: {
  */
 export function showing(a: {
 	live: Doc;
+	/** The live dashboard as saved: `live` can hold what the host fills in for this viewer. */
+	saved: Doc | undefined;
 	tabId: string | undefined;
 	edit: DraftEditor;
 	review: Review;
@@ -161,7 +163,7 @@ export function showing(a: {
 }): Shown {
 	const { previewDoc, previewing } = a.panels;
 	if (previewDoc !== undefined && previewing !== undefined)
-		return versionShown(a.live, previewDoc, previewing, a.tabId);
+		return versionShown(a.saved ?? a.live, previewDoc, previewing, a.tabId);
 	const shown = draftShown({ ...a, reviewing: a.panels.panel === "review" });
 	return a.asReader === true
 		? { ...shown, marks: new Map(), ghosts: [], arrangeable: false }

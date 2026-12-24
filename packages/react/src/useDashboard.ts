@@ -125,6 +125,8 @@ export function useDashboard(
 	return {
 		...readState(shown, current),
 		doc: edit.draft?.doc ?? readDoc(shown.data),
+		/** The live dashboard as saved, what an earlier version is compared with. */
+		saved: shown.data?.document,
 		...rights(current ? loaded.data : undefined, editable),
 		version: loaded.data?.version ?? 0,
 		edit,

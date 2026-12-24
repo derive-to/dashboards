@@ -284,8 +284,12 @@ function useSending(
 		outbox: outbox.value,
 		asking: asking.value,
 		flush,
-		/** Sends edits now, after any that wait. */
+		/** Sends edits now, after any that wait. No edits are done as they are: nothing is sent. */
 		apply: (bodies: readonly CommandBody[], done?: () => void): Promise<boolean> => {
+			if (bodies.length === 0) {
+				done?.();
+				return flush();
+			}
 			const batch = make(bodies);
 			if (done !== undefined) confirmed.current.set(batch.id, done);
 			hold(added(outbox.current(), batch));

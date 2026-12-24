@@ -47,6 +47,38 @@ describe("history", () => {
 	});
 });
 
+describe("history of a dashboard its host fills in for the viewer", () => {
+	it("marks the tiles that differ from the live one as saved, not from what the host filled in", async () => {
+		const base = fakeClient([]);
+		const shown = structuredClone(without);
+		for (const widget of Object.values(shown.widgets)) widget.title = `${widget.title} (yours)`;
+		const client = editable({
+			getDashboard: (id) =>
+				Promise.resolve({
+					id,
+					version: 2,
+					document: without,
+					shown,
+					can: { edit: true, manage: true },
+				}),
+			tiles: (request, signal) => base.tiles(request, signal),
+			versions: () =>
+				Promise.resolve({ versions: [{ version: 1, createdAt: "2026-11-11T10:00:00Z" }] }),
+			version: () => Promise.resolve({ version: 1, document: without }),
+		});
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "History" }));
+		const panel = await screen.findByRole("complementary", { name: "History" });
+		fireEvent.click(await within(panel).findByRole("button", { name: /Version 1/u }));
+		expect(await screen.findByText(/Viewing version 1/u)).toBeTruthy();
+		expect(document.querySelectorAll("[data-mark]")).toHaveLength(0);
+	});
+});
+
 describe("history for a viewer", () => {
 	it("lists the versions to read, with nothing to open, since earlier versions need edit", async () => {
 		const client = {

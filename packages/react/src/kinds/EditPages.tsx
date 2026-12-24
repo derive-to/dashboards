@@ -41,11 +41,9 @@ function useEdited({ doc, tab, edit, widgetId, below, w, view, onDone }: KindPag
 			before === undefined
 				? addCommands({ tab, id, widget, size, below, w })
 				: widgetEdits(id, before, widget);
-		if (commands.length === 0) onDone(id);
-		else
-			void edit.apply(commands, () => {
-				onDone(id);
-			});
+		void edit.apply(commands, () => {
+			onDone(id);
+		});
 	};
 	return { start: start.widget, titled: start.titled, isNew: before === undefined, save };
 }

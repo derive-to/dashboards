@@ -128,6 +128,20 @@ describe("saving edits", () => {
 		expect(made.applied).toMatchObject([{ title: "First" }, { title: "Second" }]);
 	});
 
+	it("is done at once with a save that changes nothing, and sends nothing", async () => {
+		const made = server();
+		const edit = await open(made);
+		let done = 0;
+		await act(async () => {
+			await edit.current.apply([], () => {
+				done += 1;
+			});
+		});
+		expect(done).toBe(1);
+		expect(made.applied).toEqual([]);
+		expect(made.state.revision).toBe(0);
+	});
+
 	it("counts an edit once when it was saved and its answer lost", async () => {
 		const made = server();
 		const edit = await open(made);

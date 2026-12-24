@@ -69,10 +69,11 @@ export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement |
 	const { live, shell } = boardDoc(loaded.doc, props.shell);
 	// A view is judged against the document read: the shell has no filters, so it drops none.
 	const view = useView(loaded.doc, props.view, props.onViewChange, props.linkDropped);
+	const { saved } = loaded;
 	const shown =
 		live === undefined
 			? undefined
-			: showing({ live, tabId: view.tab, edit, review, panels, asReader: preview.on });
+			: showing({ live, saved, tabId: view.tab, edit, review, panels, asReader: preview.on });
 	const asked = askedOn(shell, shown);
 	useTabInView(props.inView, shown, view.setTab);
 	const tiles = useTiles({
