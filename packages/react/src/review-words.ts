@@ -151,9 +151,8 @@ function changeInEnglish(change: Change): string {
 	if ("label" in change) return `${CONTROL_DONE[change.kind]} the filter “${change.label}”`;
 	switch (change.kind) {
 		case "meta":
-			return change.title === undefined
-				? "Changed the description"
-				: `Renamed the dashboard to “${change.title.to}”`;
+			if (change.title === undefined) return "Changed the description";
+			return `Renamed the dashboard to “${change.title.to}”${change.description ? " and changed the description" : ""}`;
 		case "scope":
 			return "Changed what this dashboard shows by default";
 		case "ext":

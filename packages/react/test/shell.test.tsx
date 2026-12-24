@@ -1,11 +1,18 @@
-import type { DrillBody, DrillState, TilesRequest } from "@derive-to/dashboards-core";
+import {
+	type DrillBody,
+	type DrillState,
+	defineKind,
+	type TilesRequest,
+} from "@derive-to/dashboards-core";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
 	Dashboard,
 	type DashboardShell,
 	type DashboardsClient,
 	DashboardsProvider,
+	kindView,
 } from "../src/index";
 import { doc, fakeClient } from "./fake";
 
@@ -124,6 +131,44 @@ describe("a dashboard's shell", () => {
 		expect(drills).toHaveLength(0);
 		answer();
 		expect(await screen.findByRole("dialog")).toBeTruthy();
+	});
+
+	it("draws a tile whose queries come with the document as loading, and one with none at once", async () => {
+		const { client, answer } = heldClient();
+		const chart = kindView(
+			defineKind("chart", {
+				label: "Chart",
+				options: z.object({}),
+				queries: { main: "required" },
+				start: () => ({ options: {}, size: { w: 4, h: 3 } }),
+			}),
+			{ Tile: () => <p>Drawn</p> },
+		);
+		const note = kindView(
+			defineKind("note", {
+				label: "Note",
+				options: z.object({}),
+				queries: {},
+				start: () => ({ options: {}, size: { w: 4, h: 3 } }),
+			}),
+			{ Tile: () => <p>Read me first</p> },
+		);
+		const [first = "", second = ""] = Object.keys(shell.widgets);
+		const widgets = {
+			...shell.widgets,
+			[first]: { kind: "chart", title: "A chart" },
+			[second]: { kind: "note", title: "A note", display: { chart: {} } },
+		};
+		render(
+			<DashboardsProvider client={client} locale="en-US" kinds={[chart, note]}>
+				<Dashboard id="acme" editable={false} shell={{ ...shell, widgets }} />
+			</DashboardsProvider>,
+		);
+		expect(await screen.findByText("A chart")).toBeTruthy();
+		expect(screen.queryByText(/Missing query/u)).toBeNull();
+		expect(screen.getByText("Read me first")).toBeTruthy();
+		answer();
+		expect(await screen.findByText("Open tasks")).toBeTruthy();
 	});
 
 	it("draws the loading board when the host gives no shell", async () => {
