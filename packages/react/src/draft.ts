@@ -1,6 +1,8 @@
 import type {
+	Change,
 	Command,
 	CommandBody,
+	DashboardResponse,
 	Doc,
 	DraftResponse,
 	PublishResponse,
@@ -143,9 +145,17 @@ function useRun() {
 	};
 }
 
-/** How a draft closed: published (with the new version), or discarded or deleted (and whether the dashboard went with it). */
+/**
+ * How a draft closed: published (with the new version, and the dashboard as it reads now, when it
+ * could be read), or discarded or deleted (and whether the dashboard went with it).
+ */
 export type DraftClosed =
-	| { published: PublishResponse; removed: false; changes: number }
+	| {
+			published: PublishResponse;
+			removed: false;
+			changes: number;
+			live: DashboardResponse | undefined;
+	  }
 	| { published?: undefined; removed: boolean };
 
 type Latest<T> = { value: T; set: (next: T) => void; current: () => T };
@@ -452,7 +462,12 @@ function useClose(
 		 * Publishes exactly what a review showed: the draft at its revision, on top of its head.
 		 * The request id names this draft at that revision, so a retried publish makes one version.
 		 */
-		publish: (reviewed: { head: number; revision: number; generation?: number }) =>
+		publish: (reviewed: {
+			head: number;
+			revision: number;
+			generation?: number;
+			changes: readonly Change[];
+		}) =>
 			work.attempt(async () => {
 				const now = draft.current();
 				if (now === undefined) return;
@@ -465,8 +480,11 @@ function useClose(
 					head: reviewed.head,
 				});
 				// Room made for a change is part of that change, as the bar counts it.
-				const changes = now.changes.filter((c) => !isShifted(c)).length;
-				work.close({ published, removed: false, changes });
+				const changes = reviewed.changes.filter((c) => !isShifted(c)).length;
+				// The draft stays on screen until the version it became is read, so the page never
+				// shows the one before it in between.
+				const live = await client.getDashboard(dashboardId).catch(() => undefined);
+				work.close({ published, removed: false, changes, live });
 			}),
 		discard: async () =>
 			(
