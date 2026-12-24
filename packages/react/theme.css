@@ -2555,7 +2555,7 @@
 		background: var(--dd-hover);
 		color: var(--dd-ink);
 	}
-	.dd-button:disabled {
+	.dd-button:is(:disabled, [aria-disabled="true"]) {
 		opacity: 0.4;
 		cursor: default;
 	}

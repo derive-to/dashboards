@@ -4,8 +4,8 @@ import { readyFrom } from "../src/kinds/rows";
 import { ENGLISH } from "../src/messages";
 import { receipt } from "./fake";
 
-// The total of a query by time alone: its rows are the buckets, and none of them folds the rest,
-// so the total is the one row of its whole.
+// The total a kind's Tile reads: the row that folds every group. Of a query by time alone no row
+// folds the buckets, so it is the one row of its whole.
 
 const query = (more: Partial<StoredQuery> = {}): StoredQuery => ({
 	kind: "aggregate",
@@ -30,6 +30,37 @@ const answer = {
 } as TileAnswer;
 const read = (asked: StoredQuery, of = answer) =>
 	readyFrom(of, { query: asked, format: { messages: ENGLISH, locale: "en-US" } });
+
+describe("the total of rows by two groups", () => {
+	const all = { mark: "all" } as const;
+	const columns = [
+		{ id: "d1", role: "dimension", label: "Plan", type: "string" } as const,
+		{ id: "d2", role: "dimension", label: "Region", type: "string" } as const,
+		{ id: "m1", role: "measure", label: "Sold", type: "int" } as const,
+	];
+	const dimensions = [
+		{ id: "plan", member: "orders.plan" },
+		{ id: "region", member: "orders.region" },
+	];
+	const rows = [
+		["Pro", "EU", 1],
+		["Pro", all, 1],
+		["Team", "EU", 4],
+		["Team", all, 4],
+	];
+	const of = (more: unknown[][]) =>
+		({ ...answer, columns, rows: [...rows, ...more], whole: undefined }) as unknown as TileAnswer;
+
+	it("is the row that folds both, not the first group's", () => {
+		const { rows: drawn, total } = read(query({ dimensions }), of([[all, all, 5]]));
+		expect(drawn.map((row) => row.value("sold"))).toEqual([1, 4]);
+		expect(total?.value("sold")).toBe(5);
+	});
+
+	it("is none where the answer folds no more than one of them", () => {
+		expect(read(query({ dimensions }), of([])).total).toBeUndefined();
+	});
+});
 
 describe("the total of rows that are time buckets", () => {
 	it("is the whole's row, by the ids the widget gives its entries", () => {

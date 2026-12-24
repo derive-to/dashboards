@@ -169,7 +169,12 @@ export function readyFrom(
 	const source = { answer, names, format: at.format, drill: at.drill };
 	const places = answer.rows.map((_, place) => place);
 	const isWhole = (place: number) => (answer.rows[place] ?? []).some((cell) => isTotal(cell));
-	const folded = places.find((place) => isWhole(place));
+	// Of several groups, each has rows that total the ones after it: the total folds them all.
+	const folded = places.find(
+		(place) =>
+			isWhole(place) &&
+			answer.columns.every((column, i) => isValue(column) || isTotal(answer.rows[place]?.[i])),
+	);
 	const total = folded === undefined ? totalOfBuckets(source, at.query) : rowAt(source, folded);
 	return {
 		state: "ready",
