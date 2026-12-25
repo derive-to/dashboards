@@ -188,6 +188,11 @@ describe("a change over someone else's", () => {
 			{ commandId: "ke-t", widget: { id: "w1", title: "Agent's" }, parts: ["title"] },
 		]);
 		expect(preview.body.publishedBy?.author).toEqual({ id: "research-bot", kind: "agent" });
+		// And after someone publishes something else on top of that.
+		await edit("agent", id, [add("ke-b", "w8")]);
+		await publishAs("agent", id, "ke-p2");
+		const later = await ask("/dashboards/draft/preview", "narrow", { dashboardId: id });
+		expect(later.body.overlaps).toEqual(preview.body.overlaps);
 	});
 });
 

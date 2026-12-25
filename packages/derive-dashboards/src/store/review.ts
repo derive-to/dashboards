@@ -108,7 +108,8 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 		since,
 		// Named as it was when the draft started: the name both sides last agreed on.
 		refused: refusalsOf(kept, merged, [base, doc]),
-		overlaps: overlapsOf(kept, merged, since, head.doc),
+		// Since the draft first started: a decision that moved it hides no overlap left undecided.
+		overlaps: overlapsOf(kept, merged, diffDocs(originDoc(row) ?? base, head.doc), head.doc),
 		clashes: clashesOf(base, doc, head.doc),
 		...(by === null ? {} : { publishedBy: by }),
 	};
