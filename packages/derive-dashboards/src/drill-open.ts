@@ -10,7 +10,7 @@ import { EngineError } from "@derive-to/dashboards-core/engine";
 import { keptPath } from "@derive-to/dashboards-core/internal";
 import { admitQuery, checkSensitive } from "./authorize";
 import { modelDrills } from "./drill-access";
-import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
+import { fingerprint, isRevisionOf, pathDigest } from "./drill-identity";
 import {
 	type DrillScope,
 	isRowRef,
@@ -224,7 +224,7 @@ export async function openDrill(a: Asked): Promise<Opened> {
 	const x = settled(origin);
 	checkDrillable(a, x);
 	const at = openedExecution(execution);
-	if (at.revision !== undefined && at.revision !== (await revisionOf(x.query))) throw stale();
+	if (at.revision !== undefined && !(await isRevisionOf(at.revision, x.query))) throw stale();
 	// A drill drawn under another context (or before contexts) reads another view: it is stale.
 	if ((at.context ?? NO_SCOPE.key) !== scopeKeyOf(principal)) throw stale();
 	const all = await openPath(scope, a.state.path, at.id);
