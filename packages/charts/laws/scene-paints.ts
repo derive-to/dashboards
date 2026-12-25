@@ -123,14 +123,31 @@ export const paintsIn = (nodes: readonly SceneNode[]): string[] =>
 
 /**
  * The colours a scene's marks wear for some keys: the marks that carry one, and the marks in a
- * group that does; a legend's swatches too, unless `swatches` is false.
+ * group that does; a legend's swatches too.
  */
-function marksWear(scene: Scene, keys: ReadonlySet<string>, swatches = true): string[] {
-	const marks = flat(scene.nodes).filter(
-		(n) => n.key !== undefined && keys.has(n.key) && (swatches || n.part !== "legend"),
-	);
+function marksWear(scene: Scene, keys: ReadonlySet<string>): string[] {
+	const marks = flat(scene.nodes).filter((n) => n.key !== undefined && keys.has(n.key));
 	const groups = of(scene, "series", "group").filter((g) => g.key !== undefined && keys.has(g.key));
 	return [...paintsIn(marks), ...groups.flatMap((g) => paintsIn(g.children))];
+}
+
+/**
+ * The colours a scene's marks wear, by key: as `marksWear` reads them, a legend's swatches left
+ * out where `swatches` is false. The picture is walked once for every key: a crowded swarm has
+ * thousands, and walking it for each took seconds.
+ */
+function wornByKey(scene: Scene, swatches = true): (key: string) => readonly string[] {
+	const worn = new Map<string, string[]>();
+	const wears = (key: string | undefined, paints: readonly string[]) => {
+		if (key === undefined) return;
+		const had = worn.get(key);
+		if (had === undefined) worn.set(key, [...paints]);
+		else had.push(...paints);
+	};
+	for (const n of flat(scene.nodes))
+		if (swatches || n.part !== "legend") wears(n.key, paintsIn([n]));
+	for (const g of of(scene, "series", "group")) wears(g.key, paintsIn(g.children));
+	return (key) => worn.get(key) ?? [];
 }
 
 /**
@@ -172,10 +189,11 @@ export function paintsOff(scene: Scene, things: readonly Painted[], own?: string
  * key with a part, whose swatch is the part's.
  */
 export function swatchesOff(scene: Scene): string[] {
+	const [wearing, unlisted] = [wornByKey(scene), wornByKey(scene, false)];
 	return stopsOf(scene).flatMap((stop) =>
 		stop.items.flatMap((item) => {
-			const keys = new Set([item.key, pairKey(item.key, stop.key)]);
-			const worn = [...marksWear(scene, keys), ...marksWear(scene, new Set([stop.key]), false)];
+			const own = [item.key, pairKey(item.key, stop.key)].flatMap(wearing);
+			const worn = [...own, ...unlisted(stop.key)];
 			return worn.length === 0 || worn.includes(item.color)
 				? []
 				: [`${stop.key} ${item.key} is shown ${item.color}, drawn ${worn.join(" ")}`];
