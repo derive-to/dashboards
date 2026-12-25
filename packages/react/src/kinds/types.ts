@@ -136,6 +136,8 @@ export type Frame = {
 	dashboardId?: string;
 	title: string;
 	locale?: string;
+	/** The provider's `percentPlaces`. */
+	percentPlaces?: number;
 	messages: Messages;
 	/** The zone the dashboard's days are cut in. */
 	timeZone?: string;

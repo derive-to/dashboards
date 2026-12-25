@@ -177,7 +177,7 @@ function answerFor(a: {
 
 /** The answer drawn: a memo of its own, so a change to the tile's buttons or badge never draws the chart again. */
 const Body = memo(function Body({ widgetId, widget, result, loading, drill, fit }: BodyProps) {
-	const { renderers, locale, messages, link } = useDashboards();
+	const { renderers, locale, percentPlaces, messages, link } = useDashboards();
 	const notes = useTileNotes(widgetId);
 	// Outside a dashboard (one tile on a page of the host's) the tile keeps a book of its own, so
 	// a filter still repaints no series of it.
@@ -210,7 +210,7 @@ const Body = memo(function Body({ widgetId, widget, result, loading, drill, fit 
 			widget={widget}
 			messages={messages}
 			slots={slots}
-			{...given({ locale, drill, link, fit, timeZone, notes })}
+			{...given({ locale, percentPlaces, drill, link, fit, timeZone, notes })}
 		/>
 	);
 });
@@ -228,7 +228,7 @@ const NOTHING_READ = nothingRead("");
 
 /** A widget whose renderer draws it from the widget alone (`drawsItself`). */
 function SelfDrawn({ widget }: { widget: BodyProps["widget"] }) {
-	const { renderers, locale, messages, link } = useDashboards();
+	const { renderers, locale, percentPlaces, messages, link } = useDashboards();
 	const Renderer = rendererOf(renderers, widget.kind);
 	if (Renderer === undefined) return <Unrendered kind={widget.kind} />;
 	return (
@@ -236,8 +236,7 @@ function SelfDrawn({ widget }: { widget: BodyProps["widget"] }) {
 			answer={NOTHING_READ}
 			widget={widget}
 			messages={messages}
-			{...(locale === undefined ? {} : { locale })}
-			{...(link === undefined ? {} : { link })}
+			{...given({ locale, percentPlaces, link })}
 		/>
 	);
 }

@@ -25,7 +25,7 @@ export type ColumnSettings = {
 
 export const COLUMN_LEAST = 40;
 export const COLUMN_MOST = 1200;
-const PLACES_MOST = 6;
+export const PLACES_MOST = 6;
 
 const UNITS: readonly DurationUnit[] = ["day", "hour", "minute", "second"];
 

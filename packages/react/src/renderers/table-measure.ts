@@ -35,6 +35,7 @@ import { valueText } from "./table-whole";
 
 type Asked = Pick<TileRendererProps, "answer" | "widget" | "messages"> & {
 	locale: string | undefined;
+	percentPlaces?: number | undefined;
 	/** The places of the rows drawn, when they are not all of them: only those are written out. */
 	drawn: readonly number[] | undefined;
 	/** The columns written in whole units (`wholeColumns`). */

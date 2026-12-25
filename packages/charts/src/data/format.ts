@@ -27,6 +27,8 @@ export type MeasureStyle = {
 	additive?: boolean;
 	/** Which way is good, so a change is read as better or worse. */
 	better?: "up" | "down";
+	/** The decimal places every value is written to, 0 to 6; without them, as many as it needs. */
+	places?: number;
 	/** The locale the numbers are written in. */
 	locale?: string;
 };
@@ -38,6 +40,7 @@ const STYLE = keysOf<MeasureStyle>({
 	whole: true,
 	additive: true,
 	better: true,
+	places: true,
 	locale: true,
 });
 
@@ -69,8 +72,9 @@ export function checkLocale(locale: string | undefined): string | undefined {
 
 /** What a measure's style says of how its numbers are written, as core's writer reads a column. */
 function shapeOf(style: MeasureStyle): NumberShape {
-	if (style.percent === true) return { format: "percent", fraction: true };
-	return style.currency === undefined ? {} : { unit: currencyOf(style.currency) };
+	const places = style.places === undefined ? {} : { places: style.places };
+	if (style.percent === true) return { format: "percent", fraction: true, ...places };
+	return style.currency === undefined ? places : { unit: currencyOf(style.currency), ...places };
 }
 
 /** The charts' number writer for each locale, made once: every chart of a page writes by one. */
@@ -138,26 +142,37 @@ function nearWhole(locale: string | undefined): (share: number) => string {
  * as many more places as tell it apart ("99.6%"), and within a hundredth of a percent of the whole,
  * as over what is left (">99.99%"): never as all of it beside a part that is not nothing.
  */
-export function percentText(locale?: string): Percent {
-	const known = PERCENTS.get(locale);
+export function percentText(as: PercentStyle = {}): Percent {
+	const key = `${as.locale ?? ""}|${String(as.percentPlaces ?? "")}`;
+	const known = PERCENTS.get(key);
 	if (known !== undefined) return known;
-	const made = percentWriter(locale);
-	PERCENTS.set(locale, made);
+	const made = percentWriter(as);
+	PERCENTS.set(key, made);
 	return made;
 }
 
+/** What a share is written by: the reader's locale, and the decimals asked of every percent. */
+export type PercentStyle = { locale?: string; percentPlaces?: number };
+
+/** A share's style as a measure takes it. */
+export const percentStyle = ({ locale, percentPlaces }: PercentStyle): MeasureStyle => ({
+	percent: true,
+	...(locale === undefined ? {} : { locale }),
+	...(percentPlaces === undefined ? {} : { places: percentPlaces }),
+});
+
 /**
- * Each locale's percent writer (`percentText`), made once: a chart drawn again at a new size
+ * Each style's percent writer (`percentText`), made once: a chart drawn again at a new size
  * writes its shares by the very same one, so what it worked out with it is kept.
  */
-const PERCENTS = new Map<string | undefined, Percent>();
+const PERCENTS = new Map<string, Percent>();
 
-/** A locale's percent writer, made. */
-function percentWriter(locale: string | undefined): Percent {
-	const write = measure("", { percent: true, ...(locale === undefined ? {} : { locale }) }).text;
+/** A style's percent writer, made. */
+function percentWriter(as: PercentStyle): Percent {
+	const write = measure("", percentStyle(as)).text;
 	const under = `<${write(LEAST_SHARE)}`;
 	const whole = write(1);
-	const near = nearWhole(locale);
+	const near = nearWhole(as.locale);
 	const over = `>${near(1 - LEAST_SHARE)}`;
 	return (share) => {
 		if (share > 0 && share < LEAST_SHARE) return under;

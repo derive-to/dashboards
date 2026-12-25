@@ -68,7 +68,7 @@ export function partsChart(rows: readonly PartRow[], options: PartsOptions, env:
 	const { measure, names = "over" } = options;
 	const parts = once(READ, checked, [measure], () => cleaned(rows, measure));
 	const words = wordsOf(env);
-	const says = { measure, percent: percentText(env.locale), words };
+	const says = { measure, percent: percentText(env), words };
 	const adds = measure.additive !== false;
 	const whole = wholeOf(adds ? parts : [], { ...says, least: leastShare(env), sort: options.sort });
 	const layout = layoutOf(whole, { header: options, env, says, names });

@@ -81,6 +81,18 @@ export function groupText(
 }
 
 /**
+ * A column with the provider's places for a percent (`percentPlaces`), where it is one that asks
+ * for none of its own.
+ */
+export const placedColumn = (
+	column: Partial<Shape> | undefined,
+	format: CellFormat,
+): Partial<Shape> | undefined =>
+	format.percentPlaces === undefined || column?.format !== "percent" || column.places !== undefined
+		? column
+		: { ...column, places: format.percentPlaces };
+
+/**
  * A cell as text for a person, in their locale and words. A renderer can pass its own props as
  * `format`: they carry both.
  */
@@ -93,7 +105,7 @@ export function formatCell(
 	if (cell === null) return messages.noValue;
 	if (isMark(cell)) return isTotal(cell) ? messages.total : messages.other;
 	if (typeof cell === "boolean") return cell ? messages.drillYes : messages.drillNo;
-	if (typeof cell !== "string") return writerIn(locale).text(cell, column);
+	if (typeof cell !== "string") return writerIn(locale).text(cell, placedColumn(column, format));
 	return stringText(cell, column, format);
 }
 
@@ -103,7 +115,7 @@ function stringText(cell: string, column: Partial<Shape> | undefined, format: Ce
 	if (label !== undefined) return label;
 	const sent = numberSent(cell, column);
 	if (sent === undefined) return formatText(cell, column, format.locale, format.timeZone);
-	return writerIn(format.locale).text(sent, column);
+	return writerIn(format.locale).text(sent, placedColumn(column, format));
 }
 
 /** Decimal text as a driver may write it: a plus before it, a point with no digit before or after it. */

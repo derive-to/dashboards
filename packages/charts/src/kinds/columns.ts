@@ -69,7 +69,7 @@ function arranged(table: TimeTable, options: ColumnOptions, env: Env): Arranged 
 	const series = stackOrder(table.series);
 	if (wanted === "grouped" || !addsUp(series)) return { series, stack: false };
 	if (wanted === "stacked") return { series, stack: true };
-	return { series: asShares(series, table.x.buckets.length, env.locale), stack: true, share: true };
+	return { series: asShares(series, table.x.buckets.length, env), stack: true, share: true };
 }
 
 /**

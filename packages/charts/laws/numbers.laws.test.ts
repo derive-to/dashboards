@@ -47,7 +47,7 @@ describe("a share", () => {
 	// A share under the least step is written as under it, so it is not read back as a number:
 	// the laws of nearness hold for sizes far enough above it that a neighbour is not under it.
 	numberLaws(
-		[{ name: "percentText", write: percentText("en-US"), read: readFraction }],
+		[{ name: "percentText", write: percentText({ locale: "en-US" }), read: readFraction }],
 		LAW_VALUES.filter((v) => Math.abs(v) >= LEAST * 1.2),
 	);
 
@@ -57,7 +57,7 @@ describe("a share", () => {
 				fc.double({ min: Number.MIN_VALUE, max: LEAST, maxExcluded: true, noNaN: true }),
 				fc.constantFrom(...LOCALES),
 				(share, locale) => {
-					const write = percentText(locale);
+					const write = percentText({ locale });
 					expect(write(share)).toBe(`<${write(LEAST)}`);
 				},
 			),
@@ -68,7 +68,7 @@ describe("a share", () => {
 				],
 			},
 		);
-		expect(percentText("en-US")(1e-8)).toBe("<0.01%");
+		expect(percentText({ locale: "en-US" })(1e-8)).toBe("<0.01%");
 	});
 
 	it("from a hundredth of a percent up is written as any percent is, unless that reads as the whole, never in E notation", () => {
@@ -79,7 +79,7 @@ describe("a share", () => {
 					.tuple(fc.double({ min: LEAST, max: 1, noNaN: true }), fc.constantFrom(...LOCALES))
 					.filter(([share, locale]) => share === 1 || plain(locale)(share) !== plain(locale)(1)),
 				([share, locale]) => {
-					const written = percentText(locale)(share);
+					const written = percentText({ locale })(share);
 					expect(written).toBe(plain(locale)(share));
 					expect(written).not.toMatch(/E/u);
 				},
@@ -97,7 +97,7 @@ describe("a share", () => {
 				),
 				fc.constantFrom(...LOCALES),
 				(share, locale) => {
-					const write = percentText(locale);
+					const write = percentText({ locale });
 					expect([write(0), write(1)]).not.toContain(write(share));
 				},
 			),
@@ -110,7 +110,7 @@ describe("a share", () => {
 				],
 			},
 		);
-		const write = percentText("en-US");
+		const write = percentText({ locale: "en-US" });
 		expect([write(0.996), write(0.9996), write(0.9999), write(0.99995)]).toEqual([
 			"99.6%",
 			"99.96%",

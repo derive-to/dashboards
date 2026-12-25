@@ -28,7 +28,7 @@ export function partsUnseen(
 	at: { header: Header; measure: Measure; env: Env },
 ): Unnamed | undefined {
 	const { env } = at;
-	const says = { measure: at.measure, percent: percentText(env.locale), words: wordsOf(env) };
+	const says = { measure: at.measure, percent: percentText(env), words: wordsOf(env) };
 	// Named as a treemap lays its parts: by value, ties by key, whatever order they came in.
 	const whole = wholeOf(rows, { ...says, least: leastShare(env), sort: "value" });
 	const words = rowsSaid(says, whole.slices.length > 0);

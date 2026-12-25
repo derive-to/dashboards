@@ -246,6 +246,9 @@ describe("the display options an agent is told", () => {
 				},
 			},
 		});
+		expect(display["number"]).toMatchObject({
+			properties: { changePlaces: { type: "integer", minimum: 0, maximum: 6 } },
+		});
 		expect(display["bar"]).toMatchObject({
 			properties: {
 				goal: { type: "boolean" },

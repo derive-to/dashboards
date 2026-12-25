@@ -38,16 +38,27 @@ const pointsTo = (digits: Intl.NumberFormatOptions, points: number | `${number}`
  * The size of a rate's change in points as a reader takes it in ("4.1 pts"): to a tenth of a
  * point, a smaller move to a hundredth (0.04 pts), and one smaller than that as less than a
  * hundredth, never as none and never in the figures of a float (1E−7 pts). The number writer
- * does the rounding.
+ * does the rounding. The `places` a person asked for are written instead, all of them.
  */
 export function pointsText(
 	size: number,
 	column: Pick<ResultColumn, "fraction">,
 	format: Format,
+	places?: number,
 ): string {
 	const points = pointsOf(size, column);
+	if (places !== undefined) return placedPoints(points, places, format);
 	if (points >= LEAST_TENTH) return pointsTo(upTo(1), points, format);
 	return finePoints(points, points, format);
+}
+
+/** Points to the places asked for ("2.00 pts"); a move too small for them, as less than their last unit. */
+function placedPoints(points: number, places: number, format: Format): string {
+	const digits = { minimumFractionDigits: places, maximumFractionDigits: places };
+	const least = 10 ** -places;
+	return points < least / 2
+		? format.messages.changeUnder(pointsTo(digits, least, format))
+		: pointsTo(digits, points, format);
 }
 
 /** The detailed change in points, with a lower bound when rounding would write zero. */

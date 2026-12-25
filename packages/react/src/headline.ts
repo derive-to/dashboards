@@ -6,7 +6,7 @@ import {
 	type ResultCell,
 	signOf,
 } from "@derive-to/dashboards-core";
-import { formatCell, numberSent, type Shape, writerIn } from "./format";
+import { formatCell, numberSent, placedColumn, type Shape, writerIn } from "./format";
 import type { CellFormat } from "./messages";
 import { compareExact } from "./renderers/exact";
 
@@ -125,7 +125,7 @@ export function formatHeadline(
 	headline: ResultCell = cell,
 ): string {
 	// The places a person asked for are what is written: no headline rule rounds them away.
-	if (column?.places !== undefined) return formatCell(cell, column, format);
+	if (placedColumn(column, format)?.places !== undefined) return formatCell(cell, column, format);
 	const rate =
 		column?.format === "percent" ? rateText(cell, column, writerIn(format.locale)) : null;
 	return wholeText(cell, column, format, headline) ?? rate ?? formatCell(cell, column, format);
@@ -141,7 +141,7 @@ export function formatFull(
 	column?: Partial<Shape>,
 	format: CellFormat = {},
 ): string {
-	if (column?.places !== undefined) return formatCell(cell, column, format);
+	if (placedColumn(column, format)?.places !== undefined) return formatCell(cell, column, format);
 	const rate =
 		column?.format === "percent" ? rateText(cell, column, writerIn(format.locale)) : null;
 	return rate ?? formatCell(cell, column, format);

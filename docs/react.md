@@ -1101,6 +1101,11 @@ their drill.
 each viewer with `createAnswerMemory()`: a dashboard left and opened again is drawn at once, while
 its tiles are asked for again.
 
+`percentPlaces` sets the decimals of every percent that asks for none of its own: the shares a chart
+works out, a calc with no `places`, a change. With `percentPlaces={1}` a tile reads "67.0%" beside
+"4.5%"; left out, a percent from ten up is whole. A measure, a calc or a table's column still has
+the last word with its own `places`, and an axis keeps its short ticks.
+
 `deferTiles` reads a long dashboard from the top: the tiles on screen are asked for first, all at
 once, those below as a scroll nears them, and the next few once the screen has filled. Without it
 a tab asks for all its tiles. A host that wants the first stream to start before the dashboard's
@@ -1451,7 +1456,7 @@ every kind takes `keepDateRange`, `keepFilters`, `empty`, `calendarTimezone` and
 `up`, `interval` takes `low`, `high`, `reference` and `intervalLabel`, and `loom` takes
 `fromLabel` and `toLabel`; `heatmap`, `funnel`, `calendar`, `slope`, `density` and `chord` take
 only the ones every kind takes (see [Charts](#charts)); `number` takes `value`, `secondary`,
-`target` and `full`; `table` takes `bars`, `heat`,
+`target`, `changePlaces` (the decimals its change is written to, 0 to 6) and `full`; `table` takes `bars`, `heat`,
 `dots`, `parts`, `trend`, `change`, `compact`, `comparisons` and `full`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
 dashboard defined in code with one stops the server. At startup, the error carries
@@ -3103,7 +3108,7 @@ before you divide one by the other, compare `answer.receipt` and `query`
 ([Cutback](../examples/cutback/comparison.tsx) does).
 
 Beside `data` and `options`: `widgetId`, `dashboardId`, `title`, `context` (the provider's),
-`locale`, `timeZone`, `messages`, `drill`, `link`, `slots`, `notes` and `fit`.
+`locale`, `percentPlaces`, `timeZone`, `messages`, `drill`, `link`, `slots`, `notes` and `fit`.
 
 ### Editing one where it is
 

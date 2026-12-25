@@ -26,14 +26,16 @@ import { listParts } from "../renderers/list-parts";
 /** A widget's display as the builder holds it: options by name, a host's own among them. */
 export type Display = Readonly<Record<string, unknown>>;
 
-/** How an option is set: one entry, several entries, on or off, or a line of text. */
-type Shape = "entry" | "entries" | "boolean" | "text" | "fit";
+/** How an option is set: one entry, several entries, on or off, a line of text, or a count of places. */
+type Shape = "entry" | "entries" | "boolean" | "text" | "fit" | "places";
 
 /** The entries an option may name: the query's values (measures and calcs), its fields, or any entry. */
 type Names = "values" | "fields" | "any";
 
 /** How the builder edits an option: its shape and, for one that names entries, which. */
-type Rule = { shape: "boolean" | "text" | "fit" } | { shape: "entry" | "entries"; names: Names };
+type Rule =
+	| { shape: "boolean" | "text" | "fit" | "places" }
+	| { shape: "entry" | "entries"; names: Names };
 
 /**
  * The parts of a list row that name an entry of the query, any entry. The server does not check
@@ -91,6 +93,7 @@ function ruleOf(kind: string, name: string, type: OptionType): Rule | undefined 
 	if (type === "link") return { shape: "text" };
 	// A trend line is one of a few: a menu, not a word to type.
 	if (type === "fit") return { shape: "fit" };
+	if (type === "places") return { shape: "places" };
 	if (type !== "text" && type !== "texts") return undefined;
 	const names = namesOf(kind, name);
 	if (names !== undefined) return { shape: type === "text" ? "entry" : "entries", names };
@@ -163,6 +166,7 @@ const valueCount = (query: StoredQuery) => query.measures.length + (query.calc ?
 const NEEDS: Readonly<Record<string, (query: StoredQuery) => boolean>> = {
 	trend: (query) => query.time?.grain !== undefined,
 	change: (query) => query.time?.compare !== undefined,
+	changePlaces: (query) => query.time?.compare !== undefined,
 	shade: (query) => query.time?.grain !== undefined,
 	striped: (query) => query.time?.grain !== undefined,
 	valueLabels: (query) => query.time?.grain !== undefined,

@@ -60,7 +60,7 @@ export function statChart(
 		known: KEYS,
 		needs: ["measure", "title"],
 	});
-	const stat = statOf(options, percentText(env.locale));
+	const stat = statOf(options, percentText(env));
 	const table = settled(checked);
 	const layout = layoutOf(stat, table, env);
 	const at = { stat, layout, own: seriesPaint(options.slot ?? 0), env };

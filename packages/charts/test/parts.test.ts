@@ -167,7 +167,7 @@ describe("a parts chart", () => {
 	});
 
 	it("keys a part on the line for rows it has no room for by its own key, so two of one label stay two", () => {
-		const says = { measure: cancels, percent: percentText("en-US"), words: ENGLISH };
+		const says = { measure: cancels, percent: percentText({ locale: "en-US" }), words: ENGLISH };
 		const rows = (["a", "b"] as const).map((key) =>
 			wordsOf({ unseen: { part: { label: "Phone", key, value: null }, why: "none" } }, says, true),
 		);

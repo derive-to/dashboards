@@ -1,7 +1,13 @@
 import { didYouMean } from "../model/validate/fields";
 import { linkWhereIssues } from "../query/drill/links";
 import type { Issue } from "../types/primitives";
-import { COLUMN_LEAST, COLUMN_MOST, type ColumnSetting, isColumnSetting } from "./columns";
+import {
+	COLUMN_LEAST,
+	COLUMN_MOST,
+	type ColumnSetting,
+	isColumnSetting,
+	PLACES_MOST,
+} from "./columns";
 
 // What each kind of widget the library draws reads from `display`, typed. In a document
 // `display` stays a loose bag: a host's own renderer keeps its own options there, and an option
@@ -18,6 +24,7 @@ export type OptionType =
 	| "link"
 	| "texts"
 	| "fit"
+	| "places"
 	| "colors"
 	| "comparisons"
 	| "columns";
@@ -37,13 +44,15 @@ type ValueOf<T, Field extends string = string> = T extends "comparisons"
 		? "line" | "smooth"
 		: T extends "boolean"
 			? boolean
-			: T extends "text" | "zone" | "link"
-				? string
-				: T extends "texts"
-					? readonly string[]
-					: T extends "columns"
-						? Readonly<Record<string, ColumnSetting>>
-						: Readonly<Record<string, string>>;
+			: T extends "places"
+				? number
+				: T extends "text" | "zone" | "link"
+					? string
+					: T extends "texts"
+						? readonly string[]
+						: T extends "columns"
+							? Readonly<Record<string, ColumnSetting>>
+							: Readonly<Record<string, string>>;
 
 /** Options every widget takes. */
 const SHARED = {
@@ -65,6 +74,7 @@ export const DISPLAY_OPTIONS = {
 		value: "text",
 		secondary: "text",
 		target: "text",
+		changePlaces: "places",
 		full: "boolean",
 		colors: "colors",
 	},
@@ -139,6 +149,8 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 		"A query entry a number tile shows as a second, smaller figure under the number, beside its label.",
 	target:
 		"The query entry a number tile's value fills toward, read from the same row (a goal, or a limit when lower is better): a ring beside the number shows how much is reached and a line under it reads \"72% of Goal 500\" with the entry's label; a value that does not add up gets the line alone, over or under.",
+	changePlaces:
+		'How many decimal places a number tile\'s change from the comparison period is written to, 0 to 6: "2.00%", or "2.00 pts" of a rate. Without it the change is written as any percent is.',
 	full: "Write amounts in full: a number tile's large value, and a table's column of amounts that are all a thousand or more, are otherwise rounded to whole units.",
 	bars: "Query entries drawn with a bar in each cell, as long as the value is beside the column's largest.",
 	heat: "Query entries whose cells are shaded by their value, darker for more.",
@@ -257,6 +269,10 @@ const TYPES: Record<OptionType, OptionRule> = {
 	boolean: { fits: (v) => typeof v === "boolean", takes: "true or false" },
 	text: { fits: isText, takes: "text" },
 	zone: { fits: isZone, takes: 'a time zone ("Europe/Paris")' },
+	places: {
+		fits: (v) => Number.isInteger(v) && Number(v) >= 0 && Number(v) <= PLACES_MOST,
+		takes: `a whole number of decimal places, 0 to ${String(PLACES_MOST)}`,
+	},
 	fit: { fits: (v) => v === "line" || v === "smooth", takes: '"line" or "smooth"' },
 	// A link a viewer follows: an unsafe stored one (javascript:, another site by "//") is never read.
 	link: {

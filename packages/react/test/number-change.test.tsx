@@ -40,11 +40,19 @@ const answer = (column: ResultColumn, now: ResultCell, before: Before) =>
 		},
 	}) as unknown as TileAnswer;
 
-const said = (column: ResultColumn, now: ResultCell, before: Before) => {
+const said = (
+	column: ResultColumn,
+	now: ResultCell,
+	before: Before,
+	asked: { changePlaces?: number; percentPlaces?: number } = {},
+) => {
+	const { changePlaces, ...host } = asked;
+	const display = changePlaces === undefined ? {} : { display: { changePlaces } };
 	const { container } = render(
 		<NumberTile
 			answer={answer(column, now, before)}
-			widget={{ kind: "number", title: column.label, queries: {} }}
+			widget={{ kind: "number", title: column.label, queries: {}, ...display }}
+			{...host}
 			locale="en-US"
 			messages={ENGLISH}
 		/>,
@@ -54,6 +62,19 @@ const said = (column: ResultColumn, now: ResultCell, before: Before) => {
 };
 
 describe("the change against the period before", () => {
+	it("is written to the places asked for, on the tile or by the host", () => {
+		const amount = (asked: { changePlaces?: number; percentPlaces?: number }) =>
+			said(REVENUE, decimal("3651"), { was: decimal("3189") }, asked).text;
+		expect(amount({ percentPlaces: 1 })).toBe("↑ up 14.5% from 3,189");
+		expect(amount({ changePlaces: 2 })).toBe("↑ up 14.49% from 3,189");
+		expect(amount({ changePlaces: 0, percentPlaces: 1 })).toBe("↑ up 14% from 3,189");
+		// A rate moves in points, and a move under the places asked for is never none.
+		const rate = (now: number, was: number, changePlaces: number) =>
+			said(RATE, now, { was }, { changePlaces }).text;
+		expect(rate(0.5, 0.48, 2)).toBe("↑ up 2.00 pts from 48%");
+		expect(rate(0.503, 0.5, 0)).toBe("↑ up less than 1 pt from 50%");
+	});
+
 	it("says which way, by what share of where it was, and from what", () => {
 		const { text, moved } = said(REVENUE, decimal("3651"), { was: decimal("3189") });
 		expect(text).toBe("↑ up 14% from 3,189");

@@ -135,8 +135,8 @@ type Read = { from: ResultColumn; to: ResultColumn; value: ResultColumn; rest: R
 
 /** How the answer's rows are read as things and links. */
 function linksIn(props: TileRendererProps, read: Read, kind: LinkKind) {
-	const { answer, locale, messages, timeZone } = props;
-	const format = { locale, messages, timeZone };
+	const { answer, locale, percentPlaces, messages, timeZone } = props;
+	const format = { locale, percentPlaces, messages, timeZone };
 	const book = props.slots ?? seriesSlots();
 	const [from, to, value] = [read.from, read.to, read.value].map((c) => answer.columns.indexOf(c));
 	const things = new Map<string, Thing>();
