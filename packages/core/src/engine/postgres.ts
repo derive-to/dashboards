@@ -17,17 +17,34 @@ export const FOLD_FUNCTION = "derive_dashboards_fold";
 
 const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;
 
-/** The DDL for the fold function. Simple folding maps one code point to one, so `translate` does it. */
-export function foldFunctionSql(): string {
+/** Every character looked up in the fold table. Simple folding maps one code point to one, so `translate` does it. */
+function translated(): string {
 	const pairs = foldingPairs();
 	const from = pairs.map(([a]) => String.fromCodePoint(a)).join("");
 	const to = pairs.map(([, b]) => String.fromCodePoint(b)).join("");
-	return [
-		`CREATE OR REPLACE FUNCTION ${FOLD_FUNCTION}(value text) RETURNS text`,
-		"LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE",
-		`RETURN translate(value COLLATE "C", ${quote(from)}, ${quote(to)});`,
-	].join("\n");
+	return `translate(value COLLATE "C", ${quote(from)}, ${quote(to)})`;
 }
+
+const foldDdl = (volatility: string, body: string) =>
+	[
+		`CREATE OR REPLACE FUNCTION ${FOLD_FUNCTION}(value text) RETURNS text`,
+		`LANGUAGE sql ${volatility} PARALLEL SAFE`,
+		`RETURN ${body};`,
+	].join("\n");
+
+/**
+ * The DDL for the fold function. As many bytes as characters is plain ASCII, where the fold is
+ * lowercasing; only other text pays for the table. It is not STRICT: Postgres would not inline a
+ * strict function with this body. Null stays null through the expression.
+ */
+export const foldFunctionSql = (): string =>
+	foldDdl(
+		"IMMUTABLE",
+		`CASE WHEN octet_length(value) = char_length(value) THEN lower(value COLLATE "C") ELSE ${translated()} END`,
+	);
+
+/** The DDL before the ASCII shortcut: the same answers, slower. Run it to go back. */
+export const tableOnlyFoldFunctionSql = (): string => foldDdl("IMMUTABLE STRICT", translated());
 
 const TYPES: Record<SqlType, string> = {
 	text: "text",
