@@ -20,11 +20,16 @@ function Overlapped(props: {
 	const parts = [...new Set(overlaps.flatMap((o) => o.parts))];
 	const yours = preview.doc.widgets[first.widget.id]?.title;
 	const removed = parts.includes("removed");
+	// One the draft was already moved over is the earlier version's, not of whoever published since.
+	const { head, base, since } = preview;
+	const isNew = head === base || since.some((c) => "widget" in c && c.widget === first.widget.id);
 	return (
 		<li className="dd-refused">
 			<p>
 				<strong>{`“${first.widget.title}”: `}</strong>
-				{messages.alsoChanged(props.who, preview.head, parts)}
+				{isNew
+					? messages.alsoChanged(props.who, head, parts)
+					: messages.alsoChanged(undefined, base, parts)}
 			</p>
 			{parts.includes("title") && yours !== undefined ? (
 				<p className="dd-tile-note">{messages.bothTitles(first.widget.title, yours)}</p>

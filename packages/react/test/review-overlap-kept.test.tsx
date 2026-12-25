@@ -55,4 +55,33 @@ describe("the warning that both changed a widget", () => {
 		panel = await screen.findByRole("complementary", { name: "Review changes" });
 		expect(await within(panel).findByRole("button", { name: "Keep theirs" })).toBeTruthy();
 	});
+
+	it("names the earlier version, and nobody, once someone else published after it", async () => {
+		const client = editable({
+			startDraft: () => Promise.resolve(draftOf(1, doc, [removed], 1)),
+			previewDraft: () =>
+				Promise.resolve(
+					preview({
+						head: 3,
+						base: 2,
+						since: [{ kind: "meta", title: { from: "Tasks", to: "Work" } }],
+						overlaps: [
+							{ commandId: "c1", widget: { id: "open", title: "Open tasks" }, parts: ["removed"] },
+						],
+						publishedBy: { author: { id: "u2", kind: "user" }, at: "2026-11-12T10:00:00Z" },
+					}),
+				),
+		});
+		render(
+			<DashboardsProvider client={client} locale="en-US" authorName={() => "Grace"}>
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Review and publish" }));
+		const panel = await screen.findByRole("complementary", { name: "Review changes" });
+		expect(
+			await within(panel).findByText(/Someone changed it in version 2, and you removed it\./u),
+		).toBeTruthy();
+	});
 });
