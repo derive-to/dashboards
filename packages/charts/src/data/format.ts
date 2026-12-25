@@ -1,4 +1,10 @@
-import { MINUS, type NumberShape, numberWriters } from "@derive-to/dashboards-core";
+import {
+	MINUS,
+	type NumberShape,
+	numberWriters,
+	PLACES_MOST,
+	wholePlaces,
+} from "@derive-to/dashboards-core";
 import { keysOf, knownKeys } from "./clean";
 import { ChartInputError } from "./input-error";
 import type { Measure, Series } from "./types";
@@ -72,9 +78,20 @@ export function checkLocale(locale: string | undefined): string | undefined {
 
 /** What a measure's style says of how its numbers are written, as core's writer reads a column. */
 function shapeOf(style: MeasureStyle): NumberShape {
-	const places = style.places === undefined ? {} : { places: style.places };
+	const asked = checkPlaces(style.places);
+	const places = asked === undefined ? {} : { places: asked };
 	if (style.percent === true) return { format: "percent", fraction: true, ...places };
 	return style.currency === undefined ? places : { unit: currencyOf(style.currency), ...places };
+}
+
+/** Decimal places as given, refused when they are none a number is written to. */
+function checkPlaces(places: number | undefined): number | undefined {
+	if (places === undefined || (Number.isInteger(places) && places >= 0 && places <= PLACES_MOST))
+		return places;
+	throw new ChartInputError(
+		"places",
+		`Expected a whole number from 0 to ${String(PLACES_MOST)}, not ${String(places)}.`,
+	);
 }
 
 /** A difference of percents, in points: to the places its measure's values have. */
@@ -117,16 +134,14 @@ export function measure(label: string, style: MeasureStyle = {}): Measure {
 /** Writes a share of a whole as a percent. A chart makes one and hands it to all that say a share. */
 export type Percent = (share: number) => string;
 
-/** The least share written as a number: a hundredth of a percent. */
-const LEAST_SHARE = 1e-4;
-/** The most places a share near the whole is written to: a hundredth of a percent's. */
-const NEAR_PLACES = 2;
+/** The places the least share, and one near the whole, are written to: a hundredth of a percent, or finer where asked. */
+const finePlaces = (percentPlaces = 2) => Math.max(2, percentPlaces);
 
 /**
  * A share under the whole that its percent would write as the whole, written to as many places
  * as tell the two apart ("99.6%", "99.96%").
  */
-function nearWhole(locale: string | undefined): (share: number) => string {
+function nearWhole(locale: string | undefined, most: number): (share: number) => string {
 	const writer = writerIn(locale);
 	const at = (share: number, places: number) =>
 		writer.styled(
@@ -134,8 +149,8 @@ function nearWhole(locale: string | undefined): (share: number) => string {
 			share,
 		);
 	return (share) => {
-		const places = Array.from({ length: NEAR_PLACES }, (_v, i) => i + 1);
-		const apart = places.find((count) => at(share, count) !== at(1, count)) ?? NEAR_PLACES;
+		const places = Array.from({ length: most }, (_v, i) => i + 1);
+		const apart = places.find((count) => at(share, count) !== at(1, count)) ?? most;
 		return at(share, apart);
 	};
 }
@@ -176,15 +191,19 @@ const PERCENTS = new Map<string, Percent>();
 
 /** A style's percent writer, made. */
 function percentWriter(as: PercentStyle): Percent {
-	const write = measure("", percentStyle(as)).text;
-	const under = `<${write(LEAST_SHARE)}`;
+	const { locale, percentPlaces } = as;
+	const asked = percentPlaces === undefined ? {} : { percentPlaces: wholePlaces(percentPlaces) };
+	const write = measure("", percentStyle({ ...as, ...asked })).text;
+	const places = finePlaces(asked.percentPlaces);
+	const least = 10 ** -(places + 2);
+	const under = `<${write(least)}`;
 	const whole = write(1);
-	const near = nearWhole(as.locale);
-	const over = `>${near(1 - LEAST_SHARE)}`;
+	const near = nearWhole(locale, places);
+	const over = `>${near(1 - least)}`;
 	return (share) => {
-		if (share > 0 && share < LEAST_SHARE) return under;
+		if (share > 0 && share < least) return under;
 		if (!(share > 0 && share < 1)) return write(share);
-		if (share > 1 - LEAST_SHARE) return over;
+		if (share > 1 - least) return over;
 		const written = write(share);
 		return written === whole ? near(share) : written;
 	};

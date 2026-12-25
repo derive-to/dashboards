@@ -2164,6 +2164,10 @@ const svg = renderSvg(
 // A server draws its picture only when given `width` and `height`; otherwise only its words.
 <Chart draw={(env) => barChart(rows, { measure: revenue, sort: "value" }, env)} height={200} />;
 ```
+A measure writes its values with as many decimals as they need, two at most; `places: 1` in its
+style writes every one to one ("67.0%", "4.5%"). The shares a chart works out are no measure's:
+`percentPlaces` in the `env`, or on `<Chart>`, sets theirs.
+
 A grid (`gridChart`) reads its rows, its columns and a value for each pair, and takes a word
 for each side:
 

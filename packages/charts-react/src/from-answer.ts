@@ -15,12 +15,12 @@ import {
 	roleOf,
 	type TileAnswer,
 	type TimeBucket,
-	wholePlaces,
 } from "@derive-to/dashboards-core";
 import {
 	type CellFormat,
 	type Drawn,
 	formatCell,
+	formatPoints,
 	formatTick,
 	isValue,
 	levelReading,
@@ -300,34 +300,17 @@ export function barRowsOf(
 }
 
 /**
- * How a chart writes a share's difference in points, in the dashboards' words for it
- * (`changePoints`, "4 pts"): to a hundredth, and a smaller one as less than a hundredth, as the number tile writes a rate's change. A size is as the column holds
- * its values: a fraction of one is a hundred points. None for a column that is no share.
+ * How a chart writes a share's difference in points ("4 pts"), as the number tile writes a
+ * rate's change. A size is as the column holds its values: a fraction of one is a hundred
+ * points. None for a column that is no share.
  */
-export function pointsIn(
+export const pointsIn = (
 	column: ResultColumn,
-	at: {
-		locale?: string | undefined;
-		percentPlaces?: number | undefined;
-		messages: Pick<Messages, "changePoints" | "changeUnder">;
-	},
-): ((size: number) => string) | undefined {
-	if (column.format !== "percent") return undefined;
-	const { percentPlaces: places } = at;
-	const digits = {
-		minimumFractionDigits: wholePlaces(places ?? 0),
-		maximumFractionDigits: wholePlaces(places ?? 2),
-	};
-	const least = 10 ** -(places ?? 2);
-	const write = (points: number) =>
-		at.messages.changePoints(new Intl.NumberFormat(at.locale, digits).format(points));
-	return (size) => {
-		const points = Math.abs(size) * (column.fraction === true ? 100 : 1);
-		return points === 0 || points >= least / 2
-			? write(points)
-			: at.messages.changeUnder(write(least));
-	};
-}
+	at: CellFormat & { messages: Messages },
+): ((size: number) => string) | undefined =>
+	column.format === "percent"
+		? (size) => formatPoints(size, column, at, at.percentPlaces)
+		: undefined;
 
 /** Rows without the cell at a place; rows that do not reach it as they are. */
 const cut = (rows: ResultRows, place: number): ResultRows =>

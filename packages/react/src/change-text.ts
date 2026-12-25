@@ -55,8 +55,8 @@ export function pointsText(
  * for them, as less than their last unit. `exact` is the same number as decimal text.
  */
 function sizedPoints({ points, exact = points, places }: Sized, format: Format): string {
-	const least = 10 ** -(places ?? 2);
-	return points < least / 2
+	const least = 10 ** -wholePlaces(places ?? 2);
+	return points > 0 && points < least / 2
 		? format.messages.changeUnder(pointsTo(digitsOf(places), least, format))
 		: pointsTo(digitsOf(places), exact, format);
 }

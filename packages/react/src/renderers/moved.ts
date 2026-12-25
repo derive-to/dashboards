@@ -20,7 +20,7 @@ import { type Difference, exactDifference, exactDigits } from "./exact";
 
 /** What a change is written with: the widget (whether amounts are written in full), and the words and the locale. */
 type MovedFormat = {
-	widget: { display?: unknown };
+	widget: { kind?: string; display?: unknown };
 	messages: Messages;
 	locale?: string | undefined;
 	timeZone?: string | undefined;
@@ -125,8 +125,10 @@ const rateSize = (delta: Difference, column: ResultColumn): number | undefined =
 const MOST_SHARE = 100;
 
 /** The places a change is written to: this tile's own (`display.changePlaces`), else the provider's for a percent. */
-const changePlaces = ({ widget, percentPlaces }: MovedFormat) =>
-	displayOf("number", isRecord(widget.display) ? widget.display : {}).changePlaces ?? percentPlaces;
+function changePlaces({ widget, percentPlaces }: MovedFormat): number | undefined {
+	const own = widget.kind === "number" && isRecord(widget.display) ? widget.display : {};
+	return displayOf("number", own).changePlaces ?? percentPlaces;
+}
 
 /** The least share worth writing: half a unit of the last place it is written to, which is two unless asked. */
 const leastShare = (places = 2) => 0.5 * 10 ** -(places + 2);

@@ -35,6 +35,7 @@ describe("a number against its target, any number and any target", () => {
 					const read = readTarget(
 						{ column: column(way), cell: value },
 						{ column: TARGET, cell: target },
+						{},
 					);
 					expect(read?.missed).toBe(wrongSide(value, target, way));
 					expect(read?.stands).toBe(standing(value, target));

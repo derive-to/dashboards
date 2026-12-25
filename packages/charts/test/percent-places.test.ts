@@ -20,6 +20,20 @@ describe("the decimals a host asks of a percent", () => {
 		expect(measure("Rate", { percent: true }).points?.(0.02)).toBe("2 pts");
 	});
 
+	it("tells a tiny and a nearly whole share apart to the places asked for", () => {
+		const share = percentText({ locale: "en-US", percentPlaces: 3 });
+		expect([0.99995, 0.00005, 0.0000001, 0.9999999].map((value) => share(value))).toEqual([
+			"99.995%",
+			"0.005%",
+			"<0.001%",
+			">99.999%",
+		]);
+	});
+
+	it.each([-1, 1.5, 7, Number.NaN])("refuses a measure of %d places", (places) => {
+		expect(() => measure("Rate", { percent: true, places })).toThrow("places");
+	});
+
 	it("reaches the shares a chart works out", () => {
 		const series = [1, 2].map((value) => ({
 			key: String(value),

@@ -276,7 +276,7 @@ describe("a parts chart's names", () => {
 describe.each(["over", "under"] as const)("a parts chart's leaders, names %s", (names) => {
 	// Five labels on one line in a box too narrow for each to stand over its own segment: some
 	// slide off theirs and turn back to it, the others are tied by a straight tick.
-	const scene = chart(REASONS, names, sized(520, 320));
+	const scene = chart(REASONS, names, sized(600, 320));
 	const leaders = leadersOf(scene);
 	const turned = leaders.filter((leader) => leader.turns);
 	const straight = leaders.filter((leader) => !leader.turns);
