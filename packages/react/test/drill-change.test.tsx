@@ -145,6 +145,17 @@ describe("a Breakdown of the change", () => {
 		]);
 	});
 
+	it.each([
+		[Number.NaN, 0.25, "+25 pts"],
+		[-1, 0.25, "+25 pts"],
+		[7, 0.25, "+25.000000 pts"],
+		[7, 4e-9, "+0.0000004 pts"],
+	])("takes %d decimals as the nearest count it can write", (percentPlaces, size, said) => {
+		const rate: ResultColumn = { ...change("float"), format: "percent", fraction: true };
+		const format = { locale: "en-US", messages: ENGLISH, percentPlaces };
+		expect(signedChange(size, rate, format)).toBe(said);
+	});
+
 	it("keeps the comparison and its total when the displayed groups are new", () => {
 		const deals: ResultColumn = { id: "m1", role: "measure", label: "Deals", type: "int" };
 		draw(deals, [

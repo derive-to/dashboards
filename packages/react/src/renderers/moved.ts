@@ -6,6 +6,7 @@ import {
 	MINUS,
 	type ResultCell,
 	type ResultColumn,
+	wholePlaces,
 } from "@derive-to/dashboards-core";
 import { amountExact, pointsExact, pointsText, type Went, wentFor } from "../change-text";
 import { formatCell, numberSent } from "../format";
@@ -131,7 +132,7 @@ function changePlaces({ widget, percentPlaces }: MovedFormat): number | undefine
 }
 
 /** The least share worth writing: half a unit of the last place it is written to, which is two unless asked. */
-const leastShare = (places = 2) => 0.5 * 10 ** -(places + 2);
+const leastShare = (places = 2) => 0.5 / 10 ** (wholePlaces(places) + 2);
 
 /**
  * An amount's change as a share of where it was ("14%"), written as any percent is: none from

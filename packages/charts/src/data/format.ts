@@ -195,7 +195,7 @@ function percentWriter(as: PercentStyle): Percent {
 	const asked = percentPlaces === undefined ? {} : { percentPlaces: wholePlaces(percentPlaces) };
 	const write = measure("", percentStyle({ ...as, ...asked })).text;
 	const places = finePlaces(asked.percentPlaces);
-	const least = 10 ** -(places + 2);
+	const least = 1 / 10 ** (places + 2);
 	const under = `<${write(least)}`;
 	const whole = write(1);
 	const near = nearWhole(locale, places);

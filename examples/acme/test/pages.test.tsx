@@ -77,7 +77,7 @@ describe("the example page on Acme's model", () => {
 		expect(filled.issues).toEqual([]);
 		expect([filled.charts, filled.values]).toEqual([5, 3]);
 		const values = [...filled.html.matchAll(/<\/script>([^<]*)<\/dd-value>/gu)].map((m) => m[1]);
-		expect(values).toEqual(["601", "68.4%", "$24,282"]);
+		expect(values).toEqual(["601", "68.39%", "$24,282"]);
 	});
 
 	it("draws each chart as a dashboard draws the same widget on the same answer", async () => {

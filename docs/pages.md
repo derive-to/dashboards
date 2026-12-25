@@ -73,7 +73,7 @@ search index and a diff between two versions see. The script hides it once the c
 ```
 
 A number in a sentence. Its widget is a `number`. Filling writes its answer and its text, the
-number tile's headline as the tile writes it (`601`, `68.4%`, `$24,282`); the script adds a
+number tile's headline as the tile writes it (`601`, `68.39%`, `$24,282`); the script adds a
 tooltip with its dates and when it was fetched. Version 1 has one widget per value: a value read
 out of a chart (`of`, `entry`, `row`) is refused, not ignored.
 

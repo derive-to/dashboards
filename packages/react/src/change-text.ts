@@ -55,7 +55,7 @@ export function pointsText(
  * for them, as less than their last unit. `exact` is the same number as decimal text.
  */
 function sizedPoints({ points, exact = points, places }: Sized, format: Format): string {
-	const least = 10 ** -wholePlaces(places ?? 2);
+	const least = 1 / 10 ** wholePlaces(places ?? 2);
 	return points > 0 && points < least / 2
 		? format.messages.changeUnder(pointsTo(digitsOf(places), least, format))
 		: pointsTo(digitsOf(places), exact, format);
@@ -173,7 +173,7 @@ export function signedChange(
 	const points = pointsOf(size, line);
 	const { percentPlaces: places } = format;
 	const digits =
-		points === 0 || points >= 10 ** -(places ?? 2) / 2
+		points === 0 || points >= 0.5 / 10 ** wholePlaces(places ?? 2)
 			? digitsOf(places)
 			: { maximumSignificantDigits: 1 };
 	return pointsTo({ ...digits, ...signOf({ signed: true }) }, Math.sign(size) * points, format);

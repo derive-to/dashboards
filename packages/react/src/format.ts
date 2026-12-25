@@ -168,7 +168,7 @@ const SHARE = { format: "percent", fraction: true } as const;
 export function shareText(share: number, format: CellFormat): string {
 	const written = formatCell(share, SHARE, format);
 	if (!(share < 1) || written !== formatCell(1, SHARE, format)) return written;
-	const places = wholePlaces(Math.max(2, format.percentPlaces ?? 2));
+	const places = Math.max(2, wholePlaces(format.percentPlaces ?? 2));
 	const cut = { style: "percent", maximumFractionDigits: places } as const;
 	return writerIn(format.locale).styled({ ...cut, roundingMode: "floor" }, share);
 }
