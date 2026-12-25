@@ -48,9 +48,9 @@ const shares = (scene: Scene) => texts(scene, "share");
 describe("a parts chart", () => {
 	it("says what it is of, its total, its largest part and every part, each with its value and share", () => {
 		expect(chart(REASONS).summary).toBe(
-			"Parts of Cancellations, 5 parts. Total: 2,690. Largest: Too expensive, 1,240, 46%. " +
-				"Parts: Too expensive, 1,240, 46%; Missing features, 590, 22%; Switched tools, 410, 15%; " +
-				"Not using it, 280, 10%; Bugs, 170, 6.3%.",
+			"Parts of Cancellations, 5 parts. Total: 2,690. Largest: Too expensive, 1,240, 46.1%. " +
+				"Parts: Too expensive, 1,240, 46.1%; Missing features, 590, 21.93%; Switched tools, 410, 15.24%; " +
+				"Not using it, 280, 10.41%; Bugs, 170, 6.32%.",
 		);
 	});
 
@@ -60,7 +60,7 @@ describe("a parts chart", () => {
 			title: "Missing features",
 			items: [
 				{ key: "value", label: "Cancellations", value: "590" },
-				{ key: "share", label: "Share of total", value: "22%" },
+				{ key: "share", label: "Share of total", value: "21.93%" },
 			],
 		});
 	});
@@ -129,7 +129,7 @@ describe("a parts chart", () => {
 		expect(stopsOf(scene)[0]?.items[1]).toMatchObject({
 			key: "share",
 			label: "Share of those with a value",
-			value: "46%",
+			value: "46.1%",
 		});
 		expect(stopsOf(chart(REASONS))[0]?.items[1]?.label).toBe("Share of total");
 	});

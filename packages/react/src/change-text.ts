@@ -14,9 +14,6 @@ type Format = CellFormat & { messages: Messages };
 /** How a change is written as it is: `float` where it is two floats' change, not exact digits'. */
 type AsItIs = Format & { float?: boolean };
 
-/** The least move in points written to a tenth: under it a tenth would read as no move at all. */
-const LEAST_TENTH = 0.05;
-
 /** The least move in points written at all: under it a hundredth would read as none, too. */
 const LEAST_HUNDREDTH = 0.005;
 
@@ -35,9 +32,8 @@ const pointsTo = (digits: Intl.NumberFormatOptions, points: number | `${number}`
 	format.messages.changePoints(writerIn(format.locale).styled(digits, points));
 
 /**
- * The size of a rate's change in points as a reader takes it in ("4.1 pts"): to a tenth of a
- * point, a smaller move to a hundredth (0.04 pts), and one smaller than that as less than a
- * hundredth, never as none and never in the figures of a float (1E−7 pts). The number writer
+ * The size of a rate's change in points as a reader takes it in ("4.1 pts", "0.04 pts"): to a hundredth
+ * of a point, and a smaller move as less than a hundredth, never as none and never in the figures of a float (1E−7 pts). The number writer
  * does the rounding. The `places` a person asked for are written instead, all of them.
  */
 export function pointsText(
@@ -48,7 +44,6 @@ export function pointsText(
 ): string {
 	const points = pointsOf(size, column);
 	if (places !== undefined) return placedPoints(points, places, format);
-	if (points >= LEAST_TENTH) return pointsTo(upTo(1), points, format);
 	return finePoints(points, points, format);
 }
 
@@ -162,7 +157,7 @@ export function amountExact(size: ResultCell, column: ResultColumn, format: AsIt
 /**
  * A change with its sign, written as the line it is a change of: "−4.1 pts" of a rate,
  * "+$121.50" of an amount, "+6" of a count. No change at all has no sign. A rate's change is in
- * points, every row a number and none words: to a tenth, and a smaller one to its first figure
+ * points, every row a number and none words: to a hundredth, and a smaller one to its first figure
  * (0.04 pts, 0.001 pts), never in the figures of a float (1E−7 pts). The sign is the number
  * writer's, by the one rule for a change (core's `signOf`), so it stands where the locale puts it.
  */
@@ -177,7 +172,7 @@ export function signedChange(
 	if (line?.format !== "percent" || size === undefined || !Number.isFinite(size))
 		return formatCell(change, { ...line, signed: true }, format);
 	const points = pointsOf(size, line);
-	const digits = points >= LEAST_TENTH ? upTo(1) : { maximumSignificantDigits: 1 };
+	const digits = points >= LEAST_HUNDREDTH ? upTo(2) : { maximumSignificantDigits: 1 };
 	return pointsTo({ ...digits, ...signOf({ signed: true }) }, Math.sign(size) * points, format);
 }
 

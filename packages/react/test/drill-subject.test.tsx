@@ -137,7 +137,7 @@ describe("what a drill is of", () => {
 		// The large value is a headline, in whole dollars; the total beside it is written to match.
 		expect(document.querySelector(".dd-drill-stat strong")?.textContent).toBe("$77,643");
 		expect(document.querySelector(".dd-drill-share [aria-hidden]")?.textContent).toBe(
-			"5.3% of $1,473,058 in this chart",
+			"5.27% of $1,473,058 in this chart",
 		);
 	});
 

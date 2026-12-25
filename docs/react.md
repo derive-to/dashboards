@@ -756,16 +756,16 @@ the panel, a Breakdown of a field with many values has a search box; a ratio's r
 each measure it reads; and on a tile that reads the period before, the Breakdown shows now,
 before and the change. A number tile that reads the period before says how the number moved
 against it, under the number: which way (an arrow, and the word for a screen reader), by how
-much, from what, and over which period when it is the one just before ("↑ 14% from 3,189 in the
+much, from what, and over which period when it is the one just before ("↑ 14.49% from 3,189 in the
 13 weeks before"). An amount's change is said as a share of where it was, a rate's in points
-("↑ 2.2 pts from 41.8%"), and from nothing, or where the share is under a twentieth of a percent
+("↑ 2.2 pts from 41.8%"), and from nothing, or where the share is too small for its decimals
 or a hundredfold and more (10,000%), as the amount ("↑ 17 from 0"). A rate's change is to a
-tenth of a point, a smaller move to a hundredth ("↑ 0.01 pts"), and one smaller than that reads
-"↑ less than 0.01 pts", never "0 pts". Where the measure (or the calc) says which way is
+hundredth of a point ("↑ 0.01 pts"), and a smaller one reads "↑ less than 0.01 pts", never "0 pts".
+`display.changePlaces` on the tile sets the decimals of either, over the provider's `percentPlaces`. Where the measure (or the calc) says which way is
 better (`better: "higher"` or `"lower"` in the model), the arrow and the size are in the good
 colour for a change for the better and the danger colour for the worse, marked
 `data-better="true"` or `"false"`, and the word is said too: the arrow's `title`, and in the
-mark's name ("Sales up 14% (+462, better) from 3,189"). Where it does not, they stay in ink. The change as it is, is a pointer away and in the
+mark's name ("Sales up 14.49% (+462, better) from 3,189"). Where it does not, they stay in ink. The change as it is, is a pointer away and in the
 mark's name: an exact amount's with every digit it holds ("+462", "+1.23456789" where a cell
 would write 1.23, "+$27,000.50"), a rate's in points ("+2.2345 pts" where the line says 2.2),
 and a float's by the digits its two values are written in, rounded to the twelve figures a
@@ -1103,7 +1103,7 @@ its tiles are asked for again.
 
 `percentPlaces` sets the decimals of every percent that asks for none of its own: the shares a chart
 works out, a calc with no `places`, a change. With `percentPlaces={1}` a tile reads "67.0%" beside
-"4.5%"; left out, a percent from ten up is whole. A measure, a calc or a table's column still has
+"4.5%"; left out, a percent has two at most, as any number ("67%", "4.5%", "14.49%"). A measure, a calc or a table's column still has
 the last word with its own `places`, and an axis keeps its short ticks.
 
 `deferTiles` reads a long dashboard from the top: the tiles on screen are asked for first, all at
@@ -1492,11 +1492,9 @@ cents to two places, a whole amount with none) is its `title`, and, when the
 headline rounds it, also in the page (`.dd-number-full`): the headline's description for a
 screen reader, shown under it while it has focus. What opens its rows is named by its measure
 and the number as it is seen ("Revenue $1,487,340"), and its period before by the measure too
-("Revenue up $340.03 from $1,487,000"). A rate from ten percent to under a thousand keeps a
-tenth of a point ("25.2%", where a table's cell reads "25%"; a whole rate stays "25%"), since a
-tile's rate is read against what it was and half a point is a change to see. What the value
+("Revenue up $340.03 from $1,487,000"). A rate is written as its cell in a table is ("25.24%"; a whole rate stays "25%"). What the value
 was in the period before is written the same way as the headline ("down 0.5 pts from 25.7%",
-"up 14% from $1,300,001"). Smaller values, durations and a currency written to three places
+"up 14.41% from $1,300,001"). Smaller values, durations and a currency written to three places
 are written as everywhere else. `display.full: true` writes the large value in full whatever
 its size, for a unit price whose cents matter. A tile of your own can
 write a headline the same way with `formatHeadline`, exported beside `formatCell`. Both take a
@@ -1532,8 +1530,8 @@ places (two, or its currency's own) while rounding to them moves it by no more t
 itself; a smaller one keeps its first two figures, so 0.0049 reads "0.0049" and 0.0051 reads
 "0.0051", never "0.01". A number that is not zero is never written as zero, and a larger
 number never reads as the smaller. An amount with no cents drops them ($1,200, $4.50). A
-percent is whole from 10%, has one decimal down to 0.5%, and keeps its first two figures below
-that (0.06%). An axis tick has three figures, short (1.25K, $1.5M); money stays short at any
+percent follows the same rule: two places at most (67%, 14.49%), and its first two figures where
+those would not hold it (0.006%). An axis tick has three figures, short (1.25K, $1.5M); money stays short at any
 size ($15,000T), where a plain number past a thousand trillion is written by its power of ten.
 Every negative is written with a true minus (−12.5, −$205.35), in the place the locale writes
 its sign. A change (a calc that sets the period before against this one, as a change or a

@@ -80,7 +80,7 @@ describe("a number tile's change", () => {
 		expect(moved?.dataset["better"]).toBe("true");
 		expect(way?.getAttribute("title")).toBe("better");
 		expect(before?.getAttribute("aria-label")).toBe(
-			"Sales up 14% (+462, better) from 3,189. Open what is behind it.",
+			"Sales up 14.49% (+462, better) from 3,189. Open what is behind it.",
 		);
 	});
 
@@ -98,7 +98,7 @@ describe("a number tile's change", () => {
 		const CSAT: ResultColumn = { ...SALES, label: "CSAT", type: "float" };
 		const { moved, before } = line(CSAT, 4.043873079693, 3.87);
 		expect(before?.getAttribute("aria-label")).toBe(
-			"CSAT up 4.5% (+0.17, better) from 3.87. Open what is behind it.",
+			"CSAT up 4.49% (+0.17, better) from 3.87. Open what is behind it.",
 		);
 		expect(moved?.getAttribute("title")).toBe("+0.173873079693");
 	});
@@ -114,9 +114,9 @@ describe("a number tile's change", () => {
 		expect(way?.dataset["better"]).toBeUndefined();
 		expect(moved?.dataset["better"]).toBeUndefined();
 		expect(way?.hasAttribute("title")).toBe(false);
-		expect(before?.textContent).toBe("↑ up 14% from 3,189");
+		expect(before?.textContent).toBe("↑ up 14.49% from 3,189");
 		expect(before?.getAttribute("aria-label")).toBe(
-			"Revenue up 14% (+462) from 3,189. Open what is behind it.",
+			"Revenue up 14.49% (+462) from 3,189. Open what is behind it.",
 		);
 	});
 

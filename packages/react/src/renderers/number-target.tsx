@@ -93,15 +93,15 @@ export function readTarget(value: Figure, target: Figure): Target | undefined {
 
 /**
  * A share of the target as written. Short of the target it never reads as all of it: a share
- * that rounds to the whole is written to a tenth of a percent, cut short, never rounded up
- * ("99.8%", and "99.9%" for 99.96%).
+ * that rounds to the whole is written to a hundredth of a percent, cut short, never rounded up
+ * ("99.96%", and "99.99%" for 99.997%).
  */
 function shareText(share: number, props: TileRendererProps): string {
 	const write = (s: number) => formatCell(s, PERCENT, props);
 	const written = write(share);
 	if (share >= 1 || written !== write(1)) return written;
-	const tenth = { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 } as const;
-	return writerIn(props.locale).styled(tenth, Math.floor(share * 1000) / 1000);
+	const hundredth = { style: "percent", maximumFractionDigits: 2 } as const;
+	return writerIn(props.locale).styled(hundredth, Math.floor(share * 10_000) / 10_000);
 }
 
 /**

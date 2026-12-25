@@ -4,7 +4,7 @@ import { bucketName } from "../bucket-name";
 import { useDashboards } from "../context";
 import { formatCell, formatInstant, formatInstantAt } from "../format";
 import { spansYears } from "../format-time";
-import { formatFull, formatHeadline } from "../headline";
+import { formatHeadline } from "../headline";
 import { ShareButton } from "../Share";
 import { Beside } from "./Beside";
 import { countOf, countText } from "./counts";
@@ -357,7 +357,7 @@ function shareText(summary: DrillSummary, parent: string | undefined, format: Fo
 	if (share.of === "tile") {
 		const total = share.total;
 		if (total !== undefined && messages.drillShareOfChart !== undefined)
-			return messages.drillShareOfChart(percent, formatFull(total, valueColumn(summary), format));
+			return messages.drillShareOfChart(percent, formatCell(total, valueColumn(summary), format));
 	}
 	const metric = summary.column?.label;
 	const tile = metric === undefined ? undefined : messages.drillMetricTotal?.(metric);
@@ -450,7 +450,7 @@ export function Value({
 	onRefresh: () => void;
 }) {
 	const format = useDashboards();
-	const value = formatFull(summary.value, valueColumn(summary), format);
+	const value = formatCell(summary.value, valueColumn(summary), format);
 	// The panel's large number is a headline, as the tile's it was opened from: an amount of a
 	// thousand or more in whole units, and in full a pointer away.
 	const headline = formatHeadline(summary.value, valueColumn(summary), format);

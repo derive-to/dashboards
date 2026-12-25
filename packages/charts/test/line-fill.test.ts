@@ -251,8 +251,8 @@ describe("a line read around a level", () => {
 			"Above Target, which is worse, in 1 of 2 months. Furthest above: February 2026, +1 pts. Furthest below: January 2026, −1 pts.",
 		);
 		const untold = lineChart(churn, { around: target }, env);
-		expect(asides(untold)).toEqual(["vs Target 5.0%", "vs Target 5.0%"]);
-		expect(untold.summary).toContain("Furthest above: February 2026, 6.0%.");
+		expect(asides(untold)).toEqual(["vs Target 5%", "vs Target 5%"]);
+		expect(untold.summary).toContain("Furthest above: February 2026, 6%.");
 	});
 
 	it("signs, colours and counts a difference in points that is written, though the value and the level read alike", () => {

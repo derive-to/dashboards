@@ -218,7 +218,7 @@ export type MeasureDef = MemberMeta & {
 	better?: Better;
 	/**
 	 * How many places after the point its values are written with, where the library's own rule
-	 * (a whole percent from 10% up) is not the host's. An entry's own `places` is over it.
+	 * (two at most) is not the host's. An entry's own `places` is over it.
 	 */
 	places?: number;
 	/**

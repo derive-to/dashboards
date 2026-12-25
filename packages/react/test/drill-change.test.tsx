@@ -75,15 +75,15 @@ describe("a Breakdown of the change", () => {
 			["Too expensive", 0.25, 0.2496, 0.0004],
 			[{ mark: "all" }, 0.246, 0.2508, -0.0048],
 		]);
-		// A rate and what it was keep the tenth of a point their change is written to, so a row
+		// A rate and what it was keep the decimals their change is written to, so a row
 		// adds up: "7.6%, was 12%, −4.1 pts" left the reader at 4.4.
 		expect(values()).toEqual([
 			"7.6% | 11.7% | −4.1 pts",
 			"28% | 24.8% | +3.2 pts",
 			// A move under a twentieth of a point is written to the figures that show it.
-			"25% | 25% | +0.04 pts",
+			"25% | 24.96% | +0.04 pts",
 		]);
-		expect(totals()).toEqual(["24.6% | 25.1% | −0.5 pts"]);
+		expect(totals()).toEqual(["24.6% | 25.08% | −0.48 pts"]);
 		// Each column says which period it is: the field, now, before, the change.
 		expect(screen.getAllByRole("columnheader").map((s) => s.textContent?.trim())).toEqual([
 			"Reason",

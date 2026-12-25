@@ -52,16 +52,18 @@ export function tickDigits(value: number, whole: number, money: boolean): Intl.N
 		: { notation: "compact", maximumSignificantDigits: 3 };
 }
 
+/** The most places after the point a percent is written to where none are asked for: as a plain number's. */
+const PERCENT_PLACES = 2;
+
 /**
  * The digits a percent is written in, from its value and the whole it is a part of (1 for a
- * fraction, 100 for points). Whole percents read cleanly (67%); below 10% one decimal keeps
- * small rates apart (4.5%); a percent one decimal would move by more than a tenth of itself
- * (under 0.5%) keeps its first figures (`fine`), never "0.1%" for 0.06%. The value is weighed
- * against the whole, never divided by it: the smallest float divided by a hundred is zero.
+ * fraction, 100 for points): two places at most, none where it is whole, as a plain number
+ * (67%, 4.5%, 14.49%); one two places would move by more than a tenth of itself (under 0.05%)
+ * keeps its first figures (`fine`), never "0.01%" for 0.006%. The value is weighed against the
+ * whole, never divided by it: the smallest float divided by a hundred is zero.
  */
 export function percentDigits(value: number, whole: number): Intl.NumberFormatOptions {
-	const points = Math.abs(value) * (100 / whole);
-	const places = points >= 10 || value === 0 ? 0 : 1;
-	if (value !== 0 && !holds(points, places)) return fine(Math.abs(value), MINUTE * 0.01 * whole);
-	return { minimumFractionDigits: places, maximumFractionDigits: places };
+	return value === 0 || holds(Math.abs(value) * (100 / whole), PERCENT_PLACES)
+		? { maximumFractionDigits: PERCENT_PLACES }
+		: fine(Math.abs(value), MINUTE * 0.01 * whole);
 }

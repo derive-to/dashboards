@@ -141,8 +141,8 @@ describe("the hidden table of a chart of a whole", () => {
 				"Share of those above zero",
 			]);
 			expect(tableRows(scene)).toEqual([
-				["Email", "412", "51%"],
-				["Chat", "389", "49%"],
+				["Email", "412", "51.44%"],
+				["Chat", "389", "48.56%"],
 				...unseen,
 			]);
 		},

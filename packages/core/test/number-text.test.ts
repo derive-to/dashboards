@@ -10,12 +10,12 @@ const en = numberWriters()("en-US");
 describe("a number as text", () => {
 	it("reads a percent calc in percent points, exact digits without a float", () => {
 		const percent = { format: "percent" as const };
-		expect(en.text({ v: "42.857143" }, percent)).toBe("43%");
+		expect(en.text({ v: "42.857143" }, percent)).toBe("42.86%");
 		expect(en.text({ v: "100.000000" }, percent)).toBe("100%");
-		expect(en.text(12.5, percent)).toBe("13%");
+		expect(en.text(12.5, percent)).toBe("12.5%");
 		const change = { ...percent, signed: true as const };
-		expect(en.text({ v: "3.170000" }, change)).toBe("+3.2%");
-		expect(en.text({ v: "-8.420000" }, change)).toBe("−8.4%");
+		expect(en.text({ v: "3.170000" }, change)).toBe("+3.17%");
+		expect(en.text({ v: "-8.420000" }, change)).toBe("−8.42%");
 	});
 
 	it("keeps a change's direction and a non-zero value under the places a person asked for", () => {
@@ -106,9 +106,9 @@ describe("a number as text", () => {
 		expect(en.tick(2.32)).toBe("2.32");
 	});
 
-	it("reads a percent fraction whole from 10%, one decimal below it", () => {
+	it("reads a percent fraction to two decimals at most, a whole one whole", () => {
 		const rate = { format: "percent" as const, fraction: true as const };
-		expect(en.text({ v: "0.666667" }, rate)).toBe("67%");
+		expect(en.text({ v: "0.666667" }, rate)).toBe("66.67%");
 		expect(en.text({ v: "0.045" }, rate)).toBe("4.5%");
 		expect(en.text({ v: "0" }, rate)).toBe("0%");
 	});

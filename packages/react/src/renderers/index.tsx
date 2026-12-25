@@ -1,7 +1,7 @@
 import type { LibraryWidgetKind, ResultCell, ResultColumn } from "@derive-to/dashboards-core";
 import { type CSSProperties, type ReactNode, useId } from "react";
 import { formatCell, formatTick, plotValue } from "../format";
-import { formatFull, headlineWriterOf } from "../headline";
+import { headlineWriterOf } from "../headline";
 import { levelReading } from "../level-reading";
 import { figuresOf, rowOf } from "./figures";
 import { ListTile } from "./list";
@@ -58,7 +58,7 @@ function headlineOf(props: TileRendererProps, index: number) {
 	const cell = row?.[index] ?? null;
 	const column = answer.columns[index];
 	const shown = headlineWriterOf(props.widget)(cell, column, props);
-	const full = formatFull(cell, column, props);
+	const full = formatCell(cell, column, props);
 	return { row, full, shown, marks: headlineMarks(props, row, column, shown) };
 }
 

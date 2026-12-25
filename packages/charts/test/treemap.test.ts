@@ -45,7 +45,7 @@ describe("a treemap's words", () => {
 
 	it("says how many parts, the largest, how few make half, what Other holds, and what has no area", () => {
 		expect(scene.summary).toBe(
-			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 59%. Other: 12 parts, 36, 1.0%: Tail 1, Tail 10, Tail 11, Tail 12, and 8 more. Below zero, not in the shares: Refunded, −40. Zero: Unsure. No value, not in the shares: Not asked.",
+			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 34.97%. Largest 2 together: 59.22%. Other: 12 parts, 36, 1.02%: Tail 1, Tail 10, Tail 11, Tail 12, and 8 more. Below zero, not in the shares: Refunded, −40. Zero: Unsure. No value, not in the shares: Not asked.",
 		);
 	});
 
@@ -54,7 +54,7 @@ describe("a treemap's words", () => {
 	it("leaves out parts too small to find even together, with their sum, and folds no part that has room", () => {
 		const slivers = treemapChart(SLIVERS, { measure: answers }, env);
 		expect(slivers.summary).toBe(
-			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 60%. Too small to draw: 12 parts, 12, 0.34%: Tail 1, Tail 10, Tail 11, Tail 12, and 8 more. Below zero, not in the shares: Refunded, −40. Zero: Unsure. No value, not in the shares: Not asked.",
+			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35.21%. Largest 2 together: 59.63%. Too small to draw: 12 parts, 12, 0.34%: Tail 1, Tail 10, Tail 11, Tail 12, and 8 more. Below zero, not in the shares: Refunded, −40. Zero: Unsure. No value, not in the shares: Not asked.",
 		);
 		expect(otherStop(slivers)).toBeUndefined();
 		expect(stopsOf(slivers).map((stop) => stop.title)).toContain("Hard to set up");
@@ -81,12 +81,12 @@ describe("a treemap's words", () => {
 			title: "Too expensive",
 			items: [
 				{ key: "value", label: "Answers", value: "1,240" },
-				{ key: "share", label: "Share of those above zero", value: "35%" },
+				{ key: "share", label: "Share of those above zero", value: "34.97%" },
 			],
 		});
 		expect(otherStop(scene)?.items.map((item) => `${item.label} ${item.value}`)).toEqual([
 			"Answers 36",
-			"Share of those above zero 1.0%",
+			"Share of those above zero 1.02%",
 			// Tied parts go by key: "Tail 10" before "Tail 2".
 			...[1, 10, 11, 12, 2, 3, 4, 5].map((i) => `Tail ${String(i)} 3`),
 			"and 4 more 12",
@@ -103,12 +103,12 @@ describe("a treemap's words", () => {
 				{ label: "Team", value: 500 },
 				{ label: "Basic", value: 100 },
 			],
-			"Treemap of MRR, 3 parts. Parts: Pro, $500, 45%; Team, $500, 45%; Basic, $100, 9.1%.",
+			"Treemap of MRR, 3 parts. Parts: Pro, $500, 45.45%; Team, $500, 45.45%; Basic, $100, 9.09%.",
 		],
 		[
 			"six that read alike, the first few named and the rest counted",
 			["A", "B", "C", "D", "E", "F"].map((label) => ({ label, value: 100 })),
-			"Treemap of MRR, 6 parts. Parts: A, $100, 17%; B, $100, 17%; C, $100, 17%; D, $100, 17%; and 2 more. Largest 3 together: 50%.",
+			"Treemap of MRR, 6 parts. Parts: A, $100, 16.67%; B, $100, 16.67%; C, $100, 16.67%; D, $100, 16.67%; and 2 more. Largest 3 together: 50%.",
 		],
 	])("names the parts when no one is largest: %s", (_name, rows, said) => {
 		expect(treemapChart(rows, { measure: mrr }, env).summary).toBe(said);
@@ -269,7 +269,7 @@ describe("a treemap's Other", () => {
 		expect(stopsOf(scene).filter((stop) => stop.items[0]?.color === "--dd-other")).toHaveLength(1);
 		expect(other?.title).toBe(`${apart("Other")} +12`);
 		expect(other?.key).toBe("Other");
-		expect(other?.items.slice(0, 2).map((item) => item.value)).toEqual(["736", "21%"]);
+		expect(other?.items.slice(0, 2).map((item) => item.value)).toEqual(["736", "21.36%"]);
 	});
 
 	it("takes a row flagged as Other, and keeps apart a row named Other that says it is not", () => {

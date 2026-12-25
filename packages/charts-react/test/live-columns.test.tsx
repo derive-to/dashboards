@@ -116,19 +116,19 @@ describe("what a key reads out", () => {
 			"at a flow's path: no share of all, which a path does not have",
 			flow,
 			["End"],
-			"Started cancel to Left. Cancellations 2,700. Share of source 68%, Started cancel",
+			"Started cancel to Left. Cancellations 2,700. Share of source 67.5%, Started cancel",
 		],
 		[
 			"at a stack's row with a part that has no value: the part said to have none",
 			stack,
 			["Home"],
-			`Growth. Kept 655, 62% of those with a value. Paused ${ENGLISH.unvalued}. Left 402, 38% of those with a value`,
+			`Growth. Kept 655, 61.97% of those with a value. Paused ${ENGLISH.unvalued}. Left 402, 38.03% of those with a value`,
 		],
 		[
 			"within a stop, a part's share, with the part it is of",
 			parts,
 			["ArrowRight", "ArrowRight", "ArrowDown"],
-			"Missing features, Share of total 26%",
+			"Missing features, Share of total 26.34%",
 		],
 		[
 			"within a stop, a dot's size, with the point it is of",
@@ -188,7 +188,7 @@ describe("the reader's table of a flow and of a stack", () => {
 			"Share of source",
 		]);
 		expect(table.row(0)?.cells).toEqual(["4,000", "100%", "no source"]);
-		expect(table.row(table.size - 1)?.cells).toEqual(["2,700", "", "68% (Started cancel)"]);
+		expect(table.row(table.size - 1)?.cells).toEqual(["2,700", "", "67.5% (Started cancel)"]);
 	});
 
 	it("says a share not known as not known, in the host's own words", () => {
@@ -206,9 +206,9 @@ describe("the reader's table of a flow and of a stack", () => {
 		const table = readTable(stack);
 		expect(table.columns.map((column) => column.label)).toEqual(["Kept", "Paused", "Left"]);
 		expect(table.row(0)?.cells).toEqual([
-			"655 (62% of those with a value)",
+			"655 (61.97% of those with a value)",
 			undefined,
-			"402 (38% of those with a value)",
+			"402 (38.03% of those with a value)",
 		]);
 	});
 });

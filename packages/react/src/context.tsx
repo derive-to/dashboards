@@ -131,7 +131,7 @@ export type DashboardsProviderProps = {
 	/**
 	 * How many decimal places a percent is written to where its measure, calc or column asks for
 	 * none: the shares a chart works out, a change. One keeps a column's percents alike (67.0%
-	 * beside 4.5%). Left out, a percent from ten up is whole, and a smaller one keeps a tenth.
+	 * beside 4.5%). Left out, two at most, as a plain number: 67%, 4.5%, 14.49%.
 	 */
 	percentPlaces?: number;
 	/** Words to show instead of the English defaults; any subset. */

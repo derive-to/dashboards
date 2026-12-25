@@ -84,7 +84,7 @@ export function groupText(
  * A column with the provider's places for a percent (`percentPlaces`), where it is one that asks
  * for none of its own.
  */
-export const placedColumn = (
+const placedColumn = (
 	column: Partial<Shape> | undefined,
 	format: CellFormat,
 ): Partial<Shape> | undefined =>

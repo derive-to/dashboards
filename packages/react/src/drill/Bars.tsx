@@ -16,7 +16,6 @@ import { useDashboards } from "../context";
 import { ENGLISH } from "../english";
 import { formatCell, plotValue } from "../format";
 import { formatPeriod } from "../format-time";
-import { formatFull } from "../headline";
 import { orderOf } from "../renderers/table-sort";
 import { rowEntry } from "./state";
 import { Columns } from "./Trend";
@@ -119,11 +118,11 @@ type Reading = {
  */
 function written(row: readonly ResultCell[], r: Reading): Pick<Bar, "text" | "cells"> {
 	const column = r.columns[r.at];
-	const now = formatFull(row[r.at] ?? null, column, r.format);
+	const now = formatCell(row[r.at] ?? null, column, r.format);
 	if (!r.compared) return { text: now };
 	if ((row[r.before] ?? null) === null)
 		return { text: now, cells: { now, before: "–", change: "–" } };
-	const before = formatFull(row[r.before] ?? null, column, r.format);
+	const before = formatCell(row[r.before] ?? null, column, r.format);
 	const change = signedChange(row[r.change] ?? null, column, r.format);
 	return {
 		text: r.format.messages.drillChange(now, before, change),
@@ -324,8 +323,8 @@ function totalRow(view: DrillGroupedView, entry: string | undefined, format: For
 	const { columns } = view.answer;
 	const at = lineAt(view, entry);
 	return {
-		now: formatFull(total[at] ?? null, columns[at], format),
-		before: formatFull(total[before] ?? null, columns[at], format),
+		now: formatCell(total[at] ?? null, columns[at], format),
+		before: formatCell(total[before] ?? null, columns[at], format),
 		change: signedChange(total[change] ?? null, columns[at], format),
 	};
 }

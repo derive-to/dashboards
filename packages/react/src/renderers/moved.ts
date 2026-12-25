@@ -121,19 +121,15 @@ export function difference(
 const rateSize = (delta: Difference, column: ResultColumn): number | undefined =>
 	column.format === "percent" ? numberOf(delta.written ?? delta.size) : undefined;
 
-/** The least share worth writing: under a twentieth of a percent it would read as no change. */
-const LEAST_SHARE = 0.0005;
-
 /** The share from which the amount says more: a hundredfold is 10,000%, which no one takes in. */
 const MOST_SHARE = 100;
 
-/** The places a person asked this tile's change to be written to (`display.changePlaces`). */
-const changePlaces = ({ widget }: MovedFormat) =>
-	displayOf("number", isRecord(widget.display) ? widget.display : {}).changePlaces;
+/** The places a change is written to: this tile's own (`display.changePlaces`), else the provider's for a percent. */
+const changePlaces = ({ widget, percentPlaces }: MovedFormat) =>
+	displayOf("number", isRecord(widget.display) ? widget.display : {}).changePlaces ?? percentPlaces;
 
-/** The least share worth writing: half a unit of the last place asked for, else `LEAST_SHARE`. */
-const leastShare = (places: number | undefined) =>
-	places === undefined ? LEAST_SHARE : 0.5 * 10 ** -(places + 2);
+/** The least share worth writing: half a unit of the last place it is written to, which is two unless asked. */
+const leastShare = (places = 2) => 0.5 * 10 ** -(places + 2);
 
 /**
  * An amount's change as a share of where it was ("14%"), written as any percent is: none from

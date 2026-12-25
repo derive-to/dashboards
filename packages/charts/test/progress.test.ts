@@ -96,7 +96,7 @@ describe("a progress ring", () => {
 		const within = progressChart({ value: 31_000, goal: 40_000 }, { measure: spend }, BOX);
 		expect(of(within, "bar", "path").map((path) => path.fill)).toEqual(["--dd-series-1"]);
 		expect(stopsOf(within)[0]?.note).toBeUndefined();
-		expect(within.summary).toBe("Progress of Spend. $31,000, 78% of Goal $40,000.");
+		expect(within.summary).toBe("Progress of Spend. $31,000, 77.5% of Goal $40,000.");
 	});
 
 	it("writes a value given as decimal text with every digit", () => {

@@ -58,7 +58,7 @@ describe("a dumbbell", () => {
 	});
 
 	it("calls a change whose points read as none no change: no sign, no arrow, grey", () => {
-		const slight = [{ label: "Slight", from: 0.5, to: 0.504 }];
+		const slight = [{ label: "Slight", from: 0.5, to: 0.50004 }];
 		const told = dumbbellChart(slight, { ...OPTIONS, points: pts }, env);
 		expect(first(stopsOf(told)).items.map((i) => i.aside)).toEqual([undefined, "0 pts"]);
 		expect(texts(told, "value")).toEqual(["50%", "50%"]);

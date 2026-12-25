@@ -61,7 +61,7 @@ export function useComparisons(
 	drill: TileDrill | undefined,
 	format: CellAt["format"],
 ) {
-	const { locale, messages, timeZone } = format;
+	const { locale, percentPlaces, messages, timeZone } = format;
 	return useMemo(() => {
 		if (!groups || !drill?.compareGroups) return;
 		const openGroup = drill.compareGroups.bind(drill);
@@ -84,13 +84,15 @@ export function useComparisons(
 			});
 			if (!open) return;
 			const label = labels
-				.map(({ column, i }) => groupText(cells[i] ?? null, column, { locale, messages, timeZone }))
+				.map(({ column, i }) =>
+					groupText(cells[i] ?? null, column, { locale, percentPlaces, messages, timeZone }),
+				)
 				.join(" · ");
 			const action = { open, place, label };
 			known.set(cells, action);
 			return action;
 		};
-	}, [columns, groups, drill, locale, messages, timeZone]);
+	}, [columns, groups, drill, locale, percentPlaces, messages, timeZone]);
 }
 
 /** Whether the open drill started from this row: it stays marked while what is behind it is read. */

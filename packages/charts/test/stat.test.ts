@@ -32,7 +32,7 @@ describe("its change", () => {
 		const scene = statChart(undefined, { ...options, againstLabel: "last week" }, env);
 		expect(scene.summary).toContain("0.0031");
 		expect(scene.summary).not.toContain("No change");
-		expect(first(texts(scene, "change"))).toBe("↓ 26% vs last week");
+		expect(first(texts(scene, "change"))).toBe("↓ 26.19% vs last week");
 	});
 
 	it.each([
@@ -93,8 +93,8 @@ const points = (change: number) => `${String(Math.round(Math.abs(change) * 100))
 
 describe("the change of a share", () => {
 	it.each([
-		["without a way to write points, is its arrow and what it is against", {}, "↓ vs 4.0%"],
-		["with one, is written in points", { points }, "↓ 1 pt vs 4.0%"],
+		["without a way to write points, is its arrow and what it is against", {}, "↓ vs 4%"],
+		["with one, is written in points", { points }, "↓ 1 pt vs 4%"],
 	])("%s, never a percent of a percent", (_name, options, said) => {
 		expect(texts(churn(options), "change")).toEqual([said]);
 	});
