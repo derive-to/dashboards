@@ -154,7 +154,9 @@ function Subject(props: { d: DrillController; title: string; name: string; over:
 					onRefresh={d.retry}
 				/>
 			)}
-			{waiting ? null : <PointNote state={d.state} path={d.path} />}
+			{waiting ? null : (
+				<PointNote state={d.state} path={d.path} calendar={d.summary?.receipt.calendar} />
+			)}
 		</div>
 	);
 }

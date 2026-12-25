@@ -24,7 +24,8 @@ export function DiscardButton({ edit, isNew = false }: { edit: DraftEditor; isNe
 		setAsking(on);
 	};
 	// Nothing changed yet: the button just leaves, with nothing to ask about.
-	const untouched = !isNew && (edit.draft?.changes.filter((c) => !isShifted(c)).length ?? 0) === 0;
+	const untouched =
+		!isNew && !edit.unsent && (edit.draft?.changes.filter((c) => !isShifted(c)).length ?? 0) === 0;
 	if (!asking)
 		return (
 			<button

@@ -148,7 +148,9 @@ export function EditBar(props: {
 }) {
 	const { messages } = useDashboards();
 	const { edit, onReview } = props;
-	const count = edit.draft?.changes.filter((c) => !isShifted(c)).length ?? 0;
+	const saved = edit.draft?.changes.filter((c) => !isShifted(c)).length ?? 0;
+	// A first edit that is not saved yet is a change too.
+	const count = saved === 0 && edit.unsent ? 1 : saved;
 	return (
 		<div className="dd-draft-bar" role="toolbar" aria-label={messages.editing}>
 			<span className="dd-draft-who">{messages.editing}</span>

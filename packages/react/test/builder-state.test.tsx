@@ -219,6 +219,25 @@ describe("a kind with no time axis", () => {
 		}
 	});
 
+	it("takes nothing from the kind picked after it", () => {
+		const bars = b.setDisplay(META, weeklyBars(), "valueLabels", true);
+		const tried = ["funnel", "scatter", "table"].reduce((s, k) => b.pickKind(META, s, k), bars);
+		expect(b.pickKind(META, tried, "bar")).toEqual(bars);
+		expect(b.pickKind(META, tried, "line").query).toEqual(b.pickKind(META, bars, "line").query);
+	});
+
+	it("keeps the words and any other change made while it was picked", () => {
+		const funnel = b.pickKind(META, weeklyBars(), "funnel");
+		expect(b.pickKind(META, b.setTitle(META, funnel, "Mine"), "bar")).toEqual(
+			b.setTitle(META, weeklyBars(), "Mine"),
+		);
+		const grouped = b.addGroup(META, funnel, "task.status");
+		expect(b.pickKind(META, grouped, "bar").query).toMatchObject({
+			dimensions: [{ member: "task.status" }],
+		});
+		expect(b.pickKind(META, grouped, "bar").query?.time?.grain).toBeUndefined();
+	});
+
 	it("leaves the dates of a kind drawn over them", () => {
 		expect(b.pickKind(META, weeklyBars(), "line").query?.time?.grain).toBe("week");
 		expect(b.pickKind(META, weeklyBars(), "bar").query?.time?.grain).toBe("week");

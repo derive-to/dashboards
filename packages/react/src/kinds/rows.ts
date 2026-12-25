@@ -7,6 +7,7 @@ import {
 	type StoredQuery,
 	type TileAnswer,
 	type WrittenAs,
+	wholeAnswer,
 } from "@derive-to/dashboards-core";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { groupName } from "../bucket-name";
@@ -99,7 +100,12 @@ type Source = {
 	own?: OwnRows["rows"] | undefined;
 };
 
-function rowAt(source: Source, place: number): TileRow {
+/** The row at a place of the answer; `opened`: the row a drill knows it by, where that is another's. */
+function rowAt(
+	source: Source,
+	place: number,
+	opened: Parameters<TileDrill["props"]>[0] = place,
+): TileRow {
 	const { answer, names, format, drill, own } = source;
 	const cells = answer.rows[place] ?? [];
 	const at = (id: string) => {
@@ -122,7 +128,7 @@ function rowAt(source: Source, place: number): TileRow {
 		mark: (id) => {
 			const open = own?.[place]?.open;
 			if (open !== undefined) return opens(open, text(id ?? names[0] ?? ""));
-			return drill?.props(place, id === undefined ? undefined : at(id)?.column.id);
+			return drill?.props(opened, id === undefined ? undefined : at(id)?.column.id);
 		},
 	};
 }
@@ -140,6 +146,20 @@ export function columnsOf(
 	}));
 }
 
+/**
+ * The total of rows that are time buckets alone: no row of the answer folds them, and its whole
+ * (`time.whole`) is one row over the range. None where the query asks for no total.
+ */
+function totalOfBuckets(source: Source, query: StoredQuery | undefined): TileRow | undefined {
+	const whole = query?.total === true ? wholeAnswer(source.answer) : undefined;
+	const row = whole?.rows[0];
+	if (whole === undefined || row === undefined || !whole.columns.every(isValue)) return undefined;
+	const names = whole.columns.map(
+		({ id }) => source.names[source.answer.columns.findIndex((column) => column.id === id)] ?? id,
+	);
+	return rowAt({ ...source, answer: { ...source.answer, ...whole }, names }, 0, row);
+}
+
 /** A query's answer as a kind's Tile reads it. */
 export function readyFrom(
 	answer: TileAnswer,
@@ -149,12 +169,18 @@ export function readyFrom(
 	const source = { answer, names, format: at.format, drill: at.drill };
 	const places = answer.rows.map((_, place) => place);
 	const isWhole = (place: number) => (answer.rows[place] ?? []).some((cell) => isTotal(cell));
-	const total = places.find((place) => isWhole(place));
+	// Of several groups, each has rows that total the ones after it: the total folds them all.
+	const folded = places.find(
+		(place) =>
+			isWhole(place) &&
+			answer.columns.every((column, i) => isValue(column) || isTotal(answer.rows[place]?.[i])),
+	);
+	const total = folded === undefined ? totalOfBuckets(source, at.query) : rowAt(source, folded);
 	return {
 		state: "ready",
 		columns: columnsOf(answer, names),
 		rows: places.filter((place) => !isWhole(place)).map((place) => rowAt(source, place)),
-		...(total === undefined ? {} : { total: rowAt(source, total) }),
+		...(total === undefined ? {} : { total }),
 		answer,
 		...(at.query === undefined ? {} : { query: at.query }),
 	};

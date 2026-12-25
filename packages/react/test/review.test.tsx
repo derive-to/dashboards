@@ -1,5 +1,5 @@
-import type { Doc } from "@derive-to/dashboards-core";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { DashboardResponse, Doc } from "@derive-to/dashboards-core";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	Dashboard,
@@ -8,6 +8,7 @@ import {
 	DashboardsProvider,
 	useDashboardEditor,
 } from "../src/index";
+import { ENGLISH } from "../src/messages";
 import { doc } from "./fake";
 import { draftOf, editable, preview, removed, renamed, show, without } from "./review-fixture";
 
@@ -59,6 +60,89 @@ describe("editing, step by step", () => {
 			{ commands: [{ type: "widget.remove", id: "open" }] },
 			{ expectedRevision: 3, head: 2 },
 		]);
+	});
+});
+
+describe("what a publish leaves on screen", () => {
+	it("is the draft until the version it became is read, and a count of what the review showed", async () => {
+		const reads: ((read: DashboardResponse) => void)[] = [];
+		const read = (version: number, document: Doc) => ({
+			id: "default:acme",
+			version,
+			document,
+			can: { edit: true, manage: false },
+		});
+		const client = editable({
+			getDashboard: () => {
+				const next = Promise.withResolvers<DashboardResponse>();
+				reads.push(next.resolve);
+				return next.promise;
+			},
+			startDraft: () => Promise.resolve(draftOf(1, without, [removed], 1)),
+			// Another tab of the same person has renamed a widget in this draft since it was read here.
+			previewDraft: () =>
+				Promise.resolve(
+					preview({
+						changes: [
+							removed,
+							{ kind: "widget.edited", widget: "revenue", title: "Sales", parts: ["title"] },
+						],
+					}),
+				),
+			publishDraft: () => Promise.resolve({ dashboardId: "default:acme", version: 3 }),
+		});
+		show(client);
+		await waitFor(() => {
+			expect(reads).toHaveLength(1);
+		});
+		reads[0]?.(read(2, doc));
+		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Review and publish" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Publish version 1" }));
+		await waitFor(() => {
+			expect(reads).toHaveLength(2);
+		});
+		// Still the draft: the reader's page would show version 2, with the widget taken away.
+		expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+		reads[1]?.(read(3, without));
+		expect(await screen.findByText("Published version 3 · 2 changes")).toBeTruthy();
+		expect(screen.queryByText("Open tasks")).toBeNull();
+		expect(reads).toHaveLength(2);
+	});
+});
+
+describe("a dashboard someone deleted meanwhile", () => {
+	it("is said to be gone on Edit", async () => {
+		const client = editable({
+			startDraft: () => {
+				client.getDashboard = () =>
+					Promise.reject(new DashboardsError(404, { code: "NOT_FOUND", message: "Gone." }));
+				return Promise.reject(
+					new DashboardsError(403, { code: "FORBIDDEN", message: "Not yours." }),
+				);
+			},
+		});
+		show(client);
+		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+		expect(await screen.findByText(ENGLISH.dashboardMissing)).toBeTruthy();
+	});
+
+	it("closes its draft on Discard, and says the dashboard is not there", async () => {
+		const client = editable({
+			startDraft: () => Promise.resolve(draftOf(1, without, [removed], 1)),
+			discardDraft: () => {
+				client.getDashboard = () =>
+					Promise.reject(new DashboardsError(404, { code: "NOT_FOUND", message: "Gone." }));
+				return Promise.reject(
+					new DashboardsError(403, { code: "FORBIDDEN", message: "Not yours." }),
+				);
+			},
+		});
+		show(client);
+		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+		fireEvent.click(await screen.findByRole("button", { name: ENGLISH.discardConfirm }));
+		expect(await screen.findByText(ENGLISH.dashboardMissing)).toBeTruthy();
 	});
 });
 

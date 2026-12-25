@@ -116,7 +116,11 @@ export function useDashboard(
 		void mutate(LIST_KEY);
 	};
 	const edit = useDraft(id, (closed) => {
-		refresh();
+		if (closed.published === undefined || closed.live === null) refresh();
+		else {
+			void loaded.mutate(closed.live, { revalidate: false });
+			void mutate(LIST_KEY);
+		}
 		onClosed?.(closed);
 		tell(events, closed);
 	});
@@ -125,6 +129,8 @@ export function useDashboard(
 	return {
 		...readState(shown, current),
 		doc: edit.draft?.doc ?? readDoc(shown.data),
+		/** The live dashboard as saved, what an earlier version is compared with. */
+		saved: shown.data?.document,
 		...rights(current ? loaded.data : undefined, editable),
 		version: loaded.data?.version ?? 0,
 		edit,

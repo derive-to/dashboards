@@ -15,8 +15,9 @@ import {
 	ENGLISH,
 } from "../src/index";
 import { DashboardNotes } from "../src/notes";
-import { notePlaceOf } from "../src/notes/PointNote";
+import { notePlaceOf, PointNote } from "../src/notes/PointNote";
 import { TileNotes } from "../src/notes/TileNotes";
+import { OwnCache } from "../src/own-cache";
 import { fakeClient, receipt } from "./fake";
 
 // Notes are written where they are read: a tile's own note under it, a point's in its drill.
@@ -416,6 +417,27 @@ describe("a drill's point note", () => {
 		});
 	});
 
+	it("names a day by its date in the chart's zone, as the chart marks it, and an hour by its instant", () => {
+		const calendar = {
+			timezone: "America/Chicago",
+			weekStart: 1,
+			fiscalYearStartMonth: 1,
+		} as const;
+		const at = "2026-10-18T05:00:00.000000Z";
+		const crumb = (grain: "day" | "hour"): DrillCrumb => ({
+			label: "",
+			value: at,
+			kind: "time",
+			grain,
+		});
+		expect(notePlaceOf(state, [crumb("day")], calendar)?.at).toEqual({
+			point: { grain: "day", bucket: "2026-10-18" },
+		});
+		expect(notePlaceOf(state, [crumb("hour")], calendar)?.at).toEqual({
+			point: { grain: "hour", bucket: at },
+		});
+	});
+
 	it("finds the bucket among a split point's parts", () => {
 		const split: DrillCrumb = {
 			label: "",
@@ -479,6 +501,30 @@ describe("a drill's point note", () => {
 		const text = await screen.findByText("Launch week");
 		expect(text.closest(".dd-drill-subject")).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+	});
+
+	it("shows a note saved from under a cache of its own, as a dashboard's drill has", async () => {
+		const client: DashboardsClient = {
+			...fakeClient([]),
+			listNotes: () => Promise.resolve({ notes: [] }),
+			saveNote: (dashboardId, body) =>
+				Promise.resolve({ note: { ...note(body.text), ...body, dashboardId } }),
+		};
+		const deep = { ...state, path: ["s"] };
+		render(
+			<DashboardsProvider client={client} locale="en-US" notes>
+				<DashboardNotes dashboardId="d">
+					<OwnCache>
+						<PointNote state={deep} path={[week]} calendar={undefined} />
+					</OwnCache>
+				</DashboardNotes>
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Add note" }));
+		fireEvent.change(screen.getByRole("textbox"), { target: { value: "Rain" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		expect(await screen.findByText("Rain")).toBeTruthy();
+		expect(await screen.findByRole("button", { name: "Edit" })).toBeTruthy();
 	});
 
 	it("has none for a period before's mark, a deeper step, or a free query", () => {

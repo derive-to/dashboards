@@ -49,6 +49,15 @@ export type BuilderState = {
 	 * queries, a plugin's own fields) is saved back as it was.
 	 */
 	base?: Widget;
+	/**
+	 * While kinds are tried on one after another: the state before the first of them, and what the
+	 * last pick made of its query and display. Any other change to those ends it (`pickKind`).
+	 */
+	tried?: {
+		from: BuilderState;
+		query: StoredQuery | undefined;
+		display: Display | undefined;
+	};
 };
 
 /** A new widget's range: the last 7 days, today included. */

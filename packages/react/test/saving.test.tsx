@@ -67,7 +67,7 @@ function server(start: Doc = doc) {
 			return { draft: draft(), acknowledged: request.commands.map((c) => c.commandId) };
 		},
 	};
-	return { client, state, applied, lose, change };
+	return { client, state, applied, lose, change, reach };
 }
 
 function editor(made: ReturnType<typeof server>, viewerKey?: string) {
@@ -126,6 +126,20 @@ describe("saving edits", () => {
 			expect(edit.current.unsent).toBe(false);
 		});
 		expect(made.applied).toMatchObject([{ title: "First" }, { title: "Second" }]);
+	});
+
+	it("is done at once with a save that changes nothing, and sends nothing", async () => {
+		const made = server();
+		const edit = await open(made);
+		let done = 0;
+		await act(async () => {
+			await edit.current.apply([], () => {
+				done += 1;
+			});
+		});
+		expect(done).toBe(1);
+		expect(made.applied).toEqual([]);
+		expect(made.state.revision).toBe(0);
 	});
 
 	it("counts an edit once when it was saved and its answer lost", async () => {
@@ -212,6 +226,73 @@ describe("saving edits", () => {
 		expect(localStorage.length).toBe(0);
 	});
 
+	it("asks again after a reload about an edit of what was changed elsewhere, and sends it only on an answer", async () => {
+		const made = server();
+		const elsewhere = (to: string) => {
+			made.change([title("open", to)]);
+		};
+		const first = editor(made, "asked");
+		await act(async () => {
+			await first.result.current.start();
+		});
+		elsewhere("Theirs");
+		await act(async () => {
+			await first.result.current.apply([title("open", "Mine")]);
+		});
+		expect(first.result.current.asking).toBe("both");
+		first.unmount();
+
+		const again = editor(made, "asked");
+		await act(async () => {
+			await again.result.current.start();
+		});
+		await waitFor(() => {
+			expect(again.result.current.asking).toBe("both");
+		});
+		expect(titleOf(made.state.doc, "open")).toBe("Theirs");
+		await act(async () => {
+			await again.result.current.retryApply();
+		});
+		expect(titleOf(made.state.doc, "open")).toBe("Mine");
+		expect(again.result.current.unsent).toBe(false);
+	});
+
+	it("takes a step back once when Undo's answer is lost, and offers to send it again", async () => {
+		const made = server();
+		const before = made.state.doc;
+		let calls = 0;
+		let steps = () => made.state.revision;
+		made.client.undoDraft = async () => {
+			await made.reach();
+			calls += 1;
+			steps = () => 0;
+			made.state.doc = before;
+			made.state.revision += 1;
+			throw new TypeError("lost");
+		};
+		const startDraft = made.client.startDraft.bind(made.client);
+		made.client.startDraft = async (id) => ({
+			...(await startDraft(id)),
+			steps: steps(),
+		});
+		const edit = await open(made);
+		await act(async () => {
+			await edit.current.apply([title("open", "New")]);
+			await edit.current.undo();
+		});
+		expect(edit.current.retrying).toBe(true);
+		await act(async () => {
+			await edit.current.retryApply();
+		});
+		expect(calls).toBe(1);
+		expect(edit.current.retrying).toBe(false);
+		expect(titleOf(edit.current.draft?.doc, "open")).toBe(titleOf(before, "open"));
+		await act(async () => {
+			await edit.current.redo();
+		});
+		expect(titleOf(edit.current.draft?.doc, "open")).toBe("New");
+	});
+
 	it("redoes what Undo is still taking back", async () => {
 		const { client } = draftClient();
 		const { result } = renderHook(() => useDraft("quick", () => {}), {
@@ -279,7 +360,7 @@ describe("saving edits", () => {
 		};
 		const result = await open(made);
 		await act(async () => {
-			const published = result.current.publish({ head: 1, revision: 0 });
+			const published = result.current.publish({ head: 1, revision: 0, changes: [] });
 			result.current.type([title("open", "Later")], "title");
 			answer.resolve();
 			await published;
@@ -306,7 +387,7 @@ describe("saving edits", () => {
 		const result = await open(made);
 		await act(async () => {
 			await result.current.apply([title("open", "Published")]);
-			await result.current.publish({ head: 1, revision: 1 });
+			await result.current.publish({ head: 1, revision: 1, changes: [] });
 		});
 		await act(async () => {
 			await result.current.undo();

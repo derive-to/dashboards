@@ -32,6 +32,7 @@ import { isTotal } from "./renderers/table-scale";
 import { useRoving } from "./roving";
 import { ScopeContext, SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
+import { useBoardShell } from "./shell";
 import { queryProblem, Refused, rendererOf, TileState, Unrendered } from "./TileState";
 import { type TileAction, TileActions } from "./tile-actions";
 import { TileBoundary } from "./tile-boundary";
@@ -184,9 +185,16 @@ const Body = memo(function Body({ widgetId, widget, result, loading, drill, fit 
 	const [own] = useState(seriesSlots);
 	const slots = shared ?? own;
 	const zone = useContext(BoardZoneContext);
+	const shell = useBoardShell();
 	const made = renderers[widget.kind];
 	const problem = queryProblem(made, widget, messages);
-	if (problem !== undefined) return <Refused message={problem} />;
+	// A shell's tile has no queries yet: the document brings them, so it is loading, not at fault.
+	if (problem !== undefined)
+		return shell ? (
+			<TileState result={undefined} loading empty="" />
+		) : (
+			<Refused message={problem} />
+		);
 	const read = answerFor({ made, widget, widgetId, result });
 	if (read === undefined) {
 		const empty = emptyText(widget, messages.noData);

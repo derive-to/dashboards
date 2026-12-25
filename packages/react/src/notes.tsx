@@ -1,6 +1,6 @@
 import type { Note } from "@derive-to/dashboards-core";
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
-import useSWR from "swr";
+import useSWR, { type KeyedMutator } from "swr";
 import { useChanged } from "./changed";
 import { useDashboards } from "./context";
 
@@ -10,12 +10,16 @@ import { useDashboards } from "./context";
 
 const NO_NOTES: readonly Note[] = [];
 
+type NoteList = { notes: readonly Note[] } | undefined;
+
 /** One dashboard's notes by widget id, and the dashboard they are of. */
 type DashboardNotesValue = {
 	dashboardId: string;
 	byWidget: ReadonlyMap<string, readonly Note[]>;
 	/** Whether the one read has answered: before it, no tile offers to add a note. */
 	read: boolean;
+	/** Changes the read the notes came from: a drill has a cache of its own, which no tile reads. */
+	change: KeyedMutator<NoteList>;
 };
 
 /** None outside a dashboard or with notes off. */
@@ -40,7 +44,7 @@ export function useNotesStart(ready: boolean) {
  * the viewer's filters, and notes are of the tiles, not of a view: a pick never reads them again.
  * Every write is still checked by the server under the context it is made in.
  */
-export const notesKey = (dashboardId: string) => ["dd-notes", dashboardId] as const;
+const notesKey = (dashboardId: string) => ["dd-notes", dashboardId] as const;
 
 /**
  * Reads one dashboard's notes once, when notes are on, and gives each tile its own. With
@@ -62,7 +66,7 @@ export function DashboardNotes(props: {
 		},
 		[],
 	);
-	const read = useSWR(on && started ? notesKey(props.dashboardId) : null, () =>
+	const read = useSWR<NoteList>(on && started ? notesKey(props.dashboardId) : null, () =>
 		client.listNotes?.(props.dashboardId),
 	);
 	useChanged(props.refreshKey, () => {
@@ -75,8 +79,13 @@ export function DashboardNotes(props: {
 			list.push(note);
 			map.set(note.widgetId, list);
 		}
-		return { dashboardId: props.dashboardId, byWidget: map, read: read.data !== undefined };
-	}, [read.data, props.dashboardId]);
+		return {
+			dashboardId: props.dashboardId,
+			byWidget: map,
+			read: read.data !== undefined,
+			change: read.mutate,
+		};
+	}, [read.data, read.mutate, props.dashboardId]);
 	if (!on) return props.children;
 	return (
 		<NotesStartContext.Provider value={start}>
@@ -110,7 +119,9 @@ export function useTileNotes(widgetId: string): readonly Note[] | undefined {
 }
 
 /** The dashboard whose notes are read here, once they are: what a note is written to. */
-export function useNotesDashboard(): string | undefined {
+export function useNotesDashboard():
+	| Pick<DashboardNotesValue, "dashboardId" | "change">
+	| undefined {
 	const all = useContext(TileNotesContext);
-	return all?.read === true ? all.dashboardId : undefined;
+	return all?.read === true ? all : undefined;
 }

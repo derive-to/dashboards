@@ -7,6 +7,10 @@ import { failureWords, mayPass } from "./failure-words";
 export const uncertainWrite = (failure: unknown): boolean =>
 	failure instanceof DashboardsError ? mayPass(failure) : failure instanceof Error;
 
+/** Whether a request was given up because no answer came in time (a host's `AbortSignal.timeout`). */
+export const timedOut = (failure: unknown): boolean =>
+	failure instanceof Error && failure.name === "TimeoutError";
+
 /** Keep the original action, including its request ID and inputs, until the answer is known. */
 export function useWriteRetry() {
 	const { messages } = useDashboards();

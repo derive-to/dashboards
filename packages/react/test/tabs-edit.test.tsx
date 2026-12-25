@@ -82,7 +82,7 @@ describe("the tab strip, while an older version is looked at", () => {
 			</DashboardsProvider>
 		);
 		const view = render(strip(true));
-		expect(screen.getAllByRole("tab")).toHaveLength(3);
+		expect(screen.getAllByRole("tab")).toHaveLength(2);
 		expect(screen.queryByRole("button", { name: "Add tab" })).toBeNull();
 		expect(screen.queryByRole("button", { name: /^Tab options/u })).toBeNull();
 		view.rerender(strip(false));
@@ -91,7 +91,7 @@ describe("the tab strip, while an older version is looked at", () => {
 });
 
 describe("the tab strip, not editing", () => {
-	it("is hidden for one tab, and shows several tabs with no way to change them", async () => {
+	it("is hidden for one tab, and shows the tabs with something on them, with no way to change them", async () => {
 		const one = draftClient(base);
 		show(one.client);
 		await screen.findByRole("button", { name: "Edit" });
@@ -99,11 +99,7 @@ describe("the tab strip, not editing", () => {
 		cleanup();
 		show(draftClient(three).client);
 		await screen.findByRole("button", { name: "Edit" });
-		expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
-			"Overview",
-			"Offers",
-			"Notes",
-		]);
+		expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Offers"]);
 		expect(screen.queryByRole("button", { name: "Add tab" })).toBeNull();
 		expect(screen.queryByRole("button", { name: /^Tab options/u })).toBeNull();
 	});

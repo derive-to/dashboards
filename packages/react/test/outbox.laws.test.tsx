@@ -1,7 +1,7 @@
 import { type Command, type Doc, reduceAll } from "@derive-to/dashboards-core";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { added, type Batch, markedSent, type Outbox, shownWith, stillMeant } from "../src/outbox";
+import { added, type Batch, marked, type Outbox, shownWith, stillMeant } from "../src/outbox";
 import { doc } from "./fake";
 
 // What holds of the edits a browser keeps, whatever was typed and in whatever order.
@@ -53,7 +53,7 @@ const run = (edits: readonly Typed[]): Outbox =>
 	edits.reduce<Outbox>((held, t, n) => {
 		const next = added(held, batchOf(t, n));
 		const last = next.at(-1);
-		return t.send && last !== undefined ? markedSent(next, last.id) : next;
+		return t.send && last !== undefined ? marked(next, last.id, "sent") : next;
 	}, []);
 
 const plain = (edits: readonly Typed[]) =>
