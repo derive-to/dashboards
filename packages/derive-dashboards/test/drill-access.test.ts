@@ -1,4 +1,7 @@
+import { canonical, type WireQuery } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
+import { sha256 } from "../src/cache";
+import { isRevisionOf, revisionOf } from "../src/drill-identity";
 import { deriveDashboards } from "../src/index";
 import { drill, stateFor, tile } from "./drill-fixture";
 import { call, fixtureOptions } from "./fixture";
@@ -70,6 +73,26 @@ const BY_STATUS = {
 	measures: [{ id: "m1", measure: "task.count" }],
 	dimensions: [{ id: "d1", member: "task.status" }],
 };
+
+describe("a drill of a query whose names change", () => {
+	const named = (label: string, measure = "task.count"): WireQuery => ({
+		kind: "aggregate",
+		source: "task",
+		measures: [{ id: "m1", measure, label }],
+		dimensions: [{ id: "d1", member: "task.status", label }],
+	});
+
+	it("opens with other names, and is stale with another measure", async () => {
+		const revision = await revisionOf(named("Tasks"));
+		expect(await isRevisionOf(revision, named("Aufgaben"))).toBe(true);
+		expect(await isRevisionOf(revision, named("Tasks", "task.points"))).toBe(false);
+	});
+
+	it("opens a link sealed with the names in it", async () => {
+		const sealed = (await sha256(canonical(named("Tasks")))).slice(0, 32);
+		expect(await isRevisionOf(sealed, named("Tasks"))).toBe(true);
+	});
+});
 
 describe("a drill under a host's context", () => {
 	it("is stale under another context, and opens under the one it was drawn under", async () => {

@@ -32,9 +32,27 @@ const viewerAccess = (viewer: Extract<Principal, { channel: "user" }>["viewer"])
 	attributes: viewer.attributes ?? {},
 });
 
-/** The tile's composed query as drawn, as a digest: a draft or a version that changed it is stale. */
-export const revisionOf = async (query: WireQuery): Promise<string> =>
+const digestOf = async (query: WireQuery): Promise<string> =>
 	(await sha256(canonical(query))).slice(0, 32);
+
+const unnamed = <Entry extends { label?: string }>({ label: _label, ...entry }: Entry) => entry;
+
+/**
+ * The tile's composed query as drawn, as a digest: a draft or a version that changed it is stale.
+ * The names of its entries are left out. They change no answer, and a host may write them in each
+ * reader's language: a link opens for a reader of another.
+ */
+export const revisionOf = (query: WireQuery): Promise<string> =>
+	digestOf({
+		...query,
+		measures: query.measures.map(unnamed),
+		...(query.dimensions && { dimensions: query.dimensions.map(unnamed) }),
+		...(query.calc && { calc: query.calc.map(unnamed) }),
+	});
+
+/** Whether a drill was drawn from this query. A link sealed before 0.52.1 holds the names too. */
+export const isRevisionOf = async (revision: string, query: WireQuery): Promise<boolean> =>
+	revision === (await revisionOf(query)) || revision === (await digestOf(query));
 
 /** A path's steps as a digest: what a selection drawn under them is bound to. */
 export const pathDigest = async (steps: readonly DrillStep[]): Promise<string> =>
