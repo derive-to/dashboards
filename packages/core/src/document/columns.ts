@@ -1,3 +1,4 @@
+import { PLACES_MOST } from "../format/number";
 import type { DurationUnit, WrittenAs } from "../query/types";
 
 /**
@@ -25,7 +26,6 @@ export type ColumnSettings = {
 
 export const COLUMN_LEAST = 40;
 export const COLUMN_MOST = 1200;
-export const PLACES_MOST = 6;
 
 const UNITS: readonly DurationUnit[] = ["day", "hour", "minute", "second"];
 

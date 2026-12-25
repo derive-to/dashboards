@@ -2,7 +2,7 @@ import type { DrillCrumb, DrillSummary, ResolvedRange } from "@derive-to/dashboa
 import { type ReactNode, useContext, useEffect, useId, useRef } from "react";
 import { bucketName } from "../bucket-name";
 import { useDashboards } from "../context";
-import { formatCell, formatInstant, formatInstantAt } from "../format";
+import { formatCell, formatInstant, formatInstantAt, shareText } from "../format";
 import { spansYears } from "../format-time";
 import { formatHeadline } from "../headline";
 import { ShareButton } from "../Share";
@@ -349,10 +349,10 @@ function rowsLine(summary: DrillSummary, format: Format): string | undefined {
 }
 
 /** The share as one sentence, for a screen reader: "58% of this chart's total of 3,654". */
-function shareText(summary: DrillSummary, parent: string | undefined, format: Format) {
+function shareSaid(summary: DrillSummary, parent: string | undefined, format: Format) {
 	const share = summary.share;
 	if (share === undefined) return null;
-	const percent = formatCell(share.value, { format: "percent", fraction: true }, format);
+	const percent = shareText(share.value, format);
 	const { messages } = format;
 	if (share.of === "tile") {
 		const total = share.total;
@@ -398,9 +398,9 @@ function wholeText(summary: DrillSummary, parent: string | undefined, format: Fo
 function Share(props: { summary: DrillSummary; parent: string | undefined }) {
 	const format = useDashboards();
 	const share = props.summary.share;
-	const said = shareText(props.summary, props.parent, format);
+	const said = shareSaid(props.summary, props.parent, format);
 	if (share === undefined || said === null) return null;
-	const percent = formatCell(share.value, { format: "percent", fraction: true }, format);
+	const percent = shareText(share.value, format);
 	return (
 		<p className="dd-drill-share">
 			<span aria-hidden="true">

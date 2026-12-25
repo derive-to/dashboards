@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { PLACES_MOST } from "../document/columns";
 import { DISPLAY_HELP, DISPLAY_OPTIONS } from "../document/display";
+import { PLACES_MOST } from "../format/number";
 import { commandSchema } from "./commands";
 import { picksSchema } from "./picks";
 import { wireQuerySchema } from "./query";

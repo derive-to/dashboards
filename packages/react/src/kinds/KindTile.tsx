@@ -52,8 +52,12 @@ type Told = { frame: Frame; options: unknown };
 function Asked({ view, tile, frame, options }: Drawn & Told) {
 	const { context } = useDashboards();
 	const editing = useContext(TileEditingContext);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: the rest of a tile's props are the frame's, and change with it.
-	const data = useMemo(() => slotsOf({ view, tile }), [view, tile.answer, tile.widget, tile.drill]);
+	const { answer, widget, drill, locale, percentPlaces, messages, timeZone } = tile;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: what `slotsOf` reads of a tile is named here; the rest is the frame's.
+	const data = useMemo(
+		() => slotsOf({ view, tile }),
+		[view, answer, widget, drill, locale, percentPlaces, messages, timeZone],
+	);
 	return (
 		<view.Tile
 			{...frame}

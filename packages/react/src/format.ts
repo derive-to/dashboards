@@ -5,6 +5,7 @@ import {
 	numberWriters,
 	type ResultCell,
 	type ResultColumn,
+	wholePlaces,
 } from "@derive-to/dashboards-core";
 import { isNumberValue } from "./columns";
 import { formatBucket, formatInstant } from "./format-time";
@@ -155,3 +156,19 @@ export function formatTick(value: number, column?: Partial<Shape>, locale?: stri
 }
 
 export { formatBucket, formatInstant, formatInstantAt } from "./format-time";
+
+/** A share of a whole, as a column says it. */
+const SHARE = { format: "percent", fraction: true } as const;
+
+/**
+ * A share of a whole as every percent is written, but never as all of it when it is not: one
+ * that would round to the whole is cut short instead ("99.99%" for 99.997%), at its own places
+ * or a hundredth, whichever is finer.
+ */
+export function shareText(share: number, format: CellFormat): string {
+	const written = formatCell(share, SHARE, format);
+	if (!(share < 1) || written !== formatCell(1, SHARE, format)) return written;
+	const places = wholePlaces(Math.max(2, format.percentPlaces ?? 2));
+	const cut = { style: "percent", maximumFractionDigits: places } as const;
+	return writerIn(format.locale).styled({ ...cut, roundingMode: "floor" }, share);
+}

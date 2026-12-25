@@ -232,24 +232,24 @@ describe("a Breakdown's rows", () => {
 		expect(document.querySelector<HTMLElement>(".dd-drill-bars")?.dataset["whole"]).toBe("true");
 	});
 
-	it("write a share in whole percents, and never a part as none or as all of it", async () => {
+	it("write a share as every percent is, and never a part as none or as all of it", async () => {
 		const lopsided = byTeam();
 		const view = {
 			...lopsided,
 			answer: {
 				...lopsided.answer,
 				rows: [
-					["Core", int(2488)],
-					["Growth", int(8)],
-					["Labs", int(4)],
+					["Core", int(249_990)],
+					["Growth", int(9)],
+					["Labs", int(1)],
 				],
 			},
 		};
-		show({ summary: summary({ value: int(2500) }), path: [OPEN], view });
+		show({ summary: summary({ value: int(250_000) }), path: [OPEN], view });
 		await screen.findByRole("button", { name: /^Core/u });
 		expect(
 			[...document.querySelectorAll(".dd-drill-bar-share")].map((share) => share.textContent),
-		).toEqual([">99%", "<1%", "<1%"]);
+		).toEqual(["99.99%", "0.0036%", "0.0004%"]);
 	});
 
 	it("draw a rate as that much of a whole: a quarter is a quarter of its track", async () => {

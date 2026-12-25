@@ -77,6 +77,10 @@ function shapeOf(style: MeasureStyle): NumberShape {
 	return style.currency === undefined ? places : { unit: currencyOf(style.currency), ...places };
 }
 
+/** A difference of percents, in points: to the places its measure's values have. */
+const pointsShape = ({ places }: MeasureStyle): NumberShape =>
+	places === undefined ? {} : { places };
+
 /** The charts' number writer for each locale, made once: every chart of a page writes by one. */
 export const writerIn = numberWriters();
 
@@ -94,7 +98,10 @@ export function measure(label: string, style: MeasureStyle = {}): Measure {
 	return {
 		label,
 		...(percent
-			? { share: true, points: (size: number) => `${writer.text(size * 100, {})} pts` }
+			? {
+					share: true,
+					points: (size: number) => `${writer.text(size * 100, pointsShape(style))} pts`,
+				}
 			: {}),
 		tick: (value) => writer.tick(value, shape),
 		text: (value) => writer.text(value, shape),

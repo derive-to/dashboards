@@ -1,6 +1,7 @@
 import {
 	type DisplayOptionName,
 	entryAliases,
+	PLACES_MOST,
 	type StoredQuery,
 	toWire,
 	type WireQuery,
@@ -20,7 +21,6 @@ import {
 	TAKES_FIGURE,
 	typedFigures,
 } from "./display";
-import { PLACES_MOST } from "./entries";
 import type { Builder } from "./useBuilder";
 import { type BuilderMessages, ENGLISH_BUILDER } from "./words";
 

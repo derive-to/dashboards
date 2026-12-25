@@ -178,6 +178,8 @@ export type EditorProps<K extends AnyKind> = {
 	context: KindContext<K>;
 	messages: Messages;
 	locale?: string;
+	/** The provider's `percentPlaces`. */
+	percentPlaces?: number;
 };
 
 /** What a tile's own rows are asked for: all they depend on, as one key and in parts. */

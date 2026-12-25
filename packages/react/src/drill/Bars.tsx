@@ -14,7 +14,7 @@ import { useState } from "react";
 import { signedChange } from "../change-text";
 import { useDashboards } from "../context";
 import { ENGLISH } from "../english";
-import { formatCell, plotValue } from "../format";
+import { formatCell, plotValue, shareText } from "../format";
 import { formatPeriod } from "../format-time";
 import { orderOf } from "../renderers/table-sort";
 import { rowEntry } from "./state";
@@ -153,20 +153,6 @@ function wholeOf(
 	if (summary === undefined || view.by !== "breakdown" || view.change === true) return undefined;
 	const whole = plotValue(summary.value);
 	return partsAddUp(view, entry, summary) && whole !== null && whole > 0 ? whole : undefined;
-}
-
-/**
- * A row's share in whole percents, so a column of them keeps one edge down its right: a part
- * too small to round to one is "<1%", and one that is not the whole never reads as 100%.
- */
-function shareText(share: number, format: Format): string {
-	const percent = (value: number) =>
-		new Intl.NumberFormat(format.locale, { style: "percent", maximumFractionDigits: 0 }).format(
-			value,
-		);
-	if (share > 0 && share < 0.005) return `<${percent(0.01)}`;
-	if (share < 1 && share >= 0.995) return `>${percent(0.99)}`;
-	return percent(share);
 }
 
 /**

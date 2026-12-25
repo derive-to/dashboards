@@ -1,13 +1,8 @@
+import { PLACES_MOST } from "../format/number";
 import { didYouMean } from "../model/validate/fields";
 import { linkWhereIssues } from "../query/drill/links";
 import type { Issue } from "../types/primitives";
-import {
-	COLUMN_LEAST,
-	COLUMN_MOST,
-	type ColumnSetting,
-	isColumnSetting,
-	PLACES_MOST,
-} from "./columns";
+import { COLUMN_LEAST, COLUMN_MOST, type ColumnSetting, isColumnSetting } from "./columns";
 
 // What each kind of widget the library draws reads from `display`, typed. In a document
 // `display` stays a loose bag: a host's own renderer keeps its own options there, and an option
@@ -289,7 +284,7 @@ const TYPES: Record<OptionType, OptionRule> = {
 	},
 	columns: {
 		fits: (v) => isRecord(v) && Object.values(v).every((column) => isColumnSetting(column)),
-		takes: `a setting for each query entry: label, width (${String(COLUMN_LEAST)} to ${String(COLUMN_MOST)}), hidden, places (0 to 6) or durationUnit`,
+		takes: `a setting for each query entry: label, width (${String(COLUMN_LEAST)} to ${String(COLUMN_MOST)}), hidden, places (0 to ${String(PLACES_MOST)}) or durationUnit`,
 		read: (v) =>
 			isRecord(v)
 				? Object.fromEntries(Object.entries(v).filter(([, column]) => isColumnSetting(column)))

@@ -8,6 +8,7 @@ import {
 import { isValue } from "../columns";
 import { isTotal } from "../format";
 import { headlineWriterOf } from "../headline";
+import type { CellFormat } from "../messages";
 import { answerIds } from "./entries";
 import { figuresAnswer } from "./number-whole";
 import type { TileRendererProps } from "./props";
@@ -89,7 +90,7 @@ export const rowOf = (answer: TileRendererProps["answer"]) =>
  * (a bound value in a page's sentence). None when the answer has no figure to show.
  */
 export function headlineText(
-	props: Pick<TileRendererProps, "answer" | "widget" | "locale" | "messages" | "timeZone">,
+	props: Pick<TileRendererProps, "answer" | "widget"> & CellFormat,
 ): string | undefined {
 	const answer = figuresAnswer(props.answer);
 	const { index } = figuresOf({ widget: props.widget, answer });

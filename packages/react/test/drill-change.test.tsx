@@ -133,6 +133,18 @@ describe("a Breakdown of the change", () => {
 		expect(signedChange(size, rate, { locale: "en-US", messages: ENGLISH })).toBe("–");
 	});
 
+	it("writes a rate's change to the decimals the host asks of a percent", () => {
+		const rate: ResultColumn = { ...change("float"), format: "percent", fraction: true };
+		const said = (size: number, percentPlaces?: number) =>
+			signedChange(size, rate, { locale: "en-US", messages: ENGLISH, percentPlaces });
+		expect([said(0.02), said(0.02, 1), said(0.0004), said(0.0004, 1)]).toEqual([
+			"+2 pts",
+			"+2.0 pts",
+			"+0.04 pts",
+			"+0.04 pts",
+		]);
+	});
+
 	it("keeps the comparison and its total when the displayed groups are new", () => {
 		const deals: ResultColumn = { id: "m1", role: "measure", label: "Deals", type: "int" };
 		draw(deals, [

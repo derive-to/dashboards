@@ -15,6 +15,7 @@ import {
 	roleOf,
 	type TileAnswer,
 	type TimeBucket,
+	wholePlaces,
 } from "@derive-to/dashboards-core";
 import {
 	type CellFormat,
@@ -313,7 +314,10 @@ export function pointsIn(
 ): ((size: number) => string) | undefined {
 	if (column.format !== "percent") return undefined;
 	const { percentPlaces: places } = at;
-	const digits = { minimumFractionDigits: places ?? 0, maximumFractionDigits: places ?? 2 };
+	const digits = {
+		minimumFractionDigits: wholePlaces(places ?? 0),
+		maximumFractionDigits: wholePlaces(places ?? 2),
+	};
 	const least = 10 ** -(places ?? 2);
 	const write = (points: number) =>
 		at.messages.changePoints(new Intl.NumberFormat(at.locale, digits).format(points));

@@ -212,13 +212,14 @@ function Head(props: {
 
 /** What a page's Editor is given, over the widget the page holds. */
 function useEditorProps(props: KindPageProps, held: ReturnType<typeof useHeld>) {
-	const { context, messages, locale } = useDashboards();
+	const { context, messages, locale, percentPlaces } = useDashboards();
 	const { widget, setWidget } = held;
 	return {
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `kindView` tied the view to its kind's context; the provider holds the host's own
 		context: context as never,
 		messages,
 		...(locale === undefined ? {} : { locale }),
+		...(percentPlaces === undefined ? {} : { percentPlaces }),
 		scope: props.doc.scope,
 		queries: widget.queries,
 		update: (...change: Parameters<Update<object>>) => {

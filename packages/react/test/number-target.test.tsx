@@ -260,4 +260,26 @@ describe("a number tile with a target", () => {
 		).toMatchObject({ fills: false });
 		expect(numberTarget(props(of(SIGNUPS, GOAL, [362, 500]), {}))).toBeUndefined();
 	});
+
+	it("reads the target as the host's decimals write it, and never a part as all of it", () => {
+		const written = (value: number, asked: { percentPlaces?: number } = {}) => {
+			const { container } = render(
+				<NumberTile {...props(of(RATE, RATE_GOAL, [value, 0.25]), TARGETED)} {...asked} />,
+			);
+			const text = container.querySelector(".dd-number-target")?.textContent;
+			cleanup();
+			return text;
+		};
+		expect([
+			written(0.2),
+			written(0.2, { percentPlaces: 1 }),
+			written(0.249999, { percentPlaces: 1 }),
+			written(0.249999, { percentPlaces: 4 }),
+		]).toEqual([
+			"80% of Goal 25%",
+			"80.0% of Goal 25.0%",
+			"99.99% of Goal 25.0%",
+			"99.9996% of Goal 25.0000%",
+		]);
+	});
 });
