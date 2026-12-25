@@ -1,12 +1,11 @@
 import {
-	bucketLabel,
 	type Calendar,
 	type DrillCrumb,
 	type DrillState,
 	type NoteAt,
 	noteKey,
-	parseTextTime,
 } from "@derive-to/dashboards-core";
+import { zonedText } from "../format-time";
 import { useTileNotes } from "../notes";
 import { NoteEditor } from "./NoteEditor";
 import { useNoteWriter } from "./write";
@@ -25,11 +24,11 @@ function pointOf(crumb: DrillCrumb | undefined, calendar?: Calendar): NoteAt | u
 		(c) => c.kind === "time" && c.grain !== undefined && typeof c.value === "string",
 	);
 	if (time?.grain === undefined || typeof time.value !== "string") return undefined;
-	const start = calendar === undefined ? undefined : parseTextTime(time.value);
+	const byInstant = time.grain === "hour" || time.grain === "minute";
 	const bucket =
-		start === undefined || calendar === undefined
+		calendar === undefined || byInstant
 			? time.value
-			: bucketLabel(start, time.grain, calendar);
+			: zonedText(time.value, calendar.timezone).slice(0, "2026-10-18".length);
 	return { point: { grain: time.grain, bucket } };
 }
 

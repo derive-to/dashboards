@@ -1,13 +1,13 @@
 import type { Doc, Receipt } from "@derive-to/dashboards-core";
 import type { DashboardsClient } from "@derive-to/dashboards-react/client";
 
-/** A dashboard of two tabs with one number on the first. */
+/** A dashboard of two tabs with one number on each: a reader sees no tab with nothing on it. */
 export const doc: Doc = {
 	specVersion: 1,
 	meta: { title: "Acme overview" },
 	tabs: [
 		{ id: "main", title: "Overview", layout: [{ widget: "open", x: 0, y: 0, w: 4, h: 2 }] },
-		{ id: "more", title: "Delivery", layout: [] },
+		{ id: "more", title: "Delivery", layout: [{ widget: "open", x: 0, y: 0, w: 4, h: 2 }] },
 	],
 	widgets: { open: { kind: "number", title: "Open tasks", queries: {} } },
 	controls: [],

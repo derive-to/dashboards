@@ -1,8 +1,7 @@
 import { type Note, noteKey } from "@derive-to/dashboards-core";
-import { useSWRConfig } from "swr";
 import type { NotePlace } from "../client";
 import { useDashboards } from "../context";
-import { notesKey, useNotesDashboard } from "../notes";
+import { useNotesDashboard } from "../notes";
 
 // Writing a note: the dashboard's one cached read changes at once, and only the note at that
 // place is put back if the server refuses. A note someone else saved since the writer read it
@@ -45,14 +44,13 @@ const noteAt = (list: List, place: NotePlace) => {
  */
 export function useNoteWriter(): NoteWriter | undefined {
 	const { client } = useDashboards();
-	const dashboardId = useNotesDashboard();
-	const { mutate } = useSWRConfig();
+	const of = useNotesDashboard();
 	const saveNote = client.saveNote?.bind(client);
 	const deleteNote = client.deleteNote?.bind(client);
-	if (dashboardId === undefined || saveNote === undefined) return undefined;
-	const key = notesKey(dashboardId);
+	if (of === undefined || saveNote === undefined) return undefined;
+	const { dashboardId, change } = of;
 	const put = (place: NotePlace, note: Note | null | undefined) =>
-		mutate<List>(key, (list) => withAt(list, place, note), { revalidate: false });
+		change((list) => withAt(list, place, note), { revalidate: false });
 	/** Runs a write with its change shown at once, putting back what was there if it fails. */
 	const optimistic = async (
 		place: NotePlace,
@@ -60,8 +58,7 @@ export function useNoteWriter(): NoteWriter | undefined {
 		run: () => Promise<WriteOutcome>,
 	): Promise<WriteOutcome> => {
 		let before: Note | undefined;
-		await mutate<List>(
-			key,
+		await change(
 			(list) => {
 				before = noteAt(list, place);
 				return withAt(list, place, shown);
