@@ -1,5 +1,17 @@
 # derive-dashboards
 
+## 0.52.0
+
+### Minor Changes
+
+- 65991c9: Every percent is written by one rule, two decimals at most, as any other number: "67%", "4.5%", "14.49%". Before, a cell read "25%" where a tile read "25.2%", and a change read "0.5 pts" of a rate that moved by 0.48.
+  
+  The decimals are yours to set. `percentPlaces` on the provider fixes those of every percent and change that asks for none of its own (`percentPlaces={1}`: "67.0%" beside "4.5%", `{0}` for whole percents). `display.changePlaces` on a number tile, "Change decimals" in the builder, sets its change alone. A measure's, calc's or column's `places` still has the last word. A chart's `measure` takes `places`, and `Env` takes `percentPlaces`.
+
+### Patch Changes
+
+- 938c320: A dashboard drawn from its host's `shell` shows its tiles as loading until the document is read, not "Missing query". An edit the editor was asked about ("Keep this one") is asked about again after a reload, not sent over the other. Trying a chart type and going back keeps the dates and options. A save that changes nothing closes the page at once. An earlier version marks only the tiles that differ, also where the host fills in the document for each viewer. Also: the review names a changed description beside a new name, Shift and a press selects no text, and a chart keeps its plot on a phone where saved heights are kept. A table of time buckets alone shows its total. After a publish the draft stays on screen until the new version is read, and the notice counts the changes the review showed. A table of several groups takes its total from the row that folds them all. Edit and Discard on a dashboard someone deleted say it is gone. Removing a tab that someone put a widget on since names that widget in the review, to keep or remove. A reader no longer sees a tab with nothing on it; an editor still does. Undo that fails or gets no answer keeps its "Retry save", and is never taken twice. A write that gets no answer in the time the host allows says so. The bar no longer says "No changes yet" beside a first edit that did not save. A note written from the panel of a day or longer sits on that day in the chart's time zone.
+
 ## 0.51.2
 
 ### Patch Changes
