@@ -192,8 +192,8 @@ export function swatchesOff(scene: Scene): string[] {
 	const [wearing, unlisted] = [wornByKey(scene), wornByKey(scene, false)];
 	return stopsOf(scene).flatMap((stop) =>
 		stop.items.flatMap((item) => {
-			const own = [item.key, pairKey(item.key, stop.key)].flatMap(wearing);
-			const worn = [...own, ...unlisted(stop.key)];
+			const pair = pairKey(item.key, stop.key);
+			const worn = [...wearing(item.key), ...wearing(pair), ...unlisted(stop.key)];
 			return worn.length === 0 || worn.includes(item.color)
 				? []
 				: [`${stop.key} ${item.key} is shown ${item.color}, drawn ${worn.join(" ")}`];
