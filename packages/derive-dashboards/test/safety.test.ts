@@ -140,6 +140,29 @@ describe("a change over someone else's", () => {
 		]);
 	});
 
+	it("names a widget someone put on a tab the person removed, and keeps both when the removal is dropped", async () => {
+		const id = await published("TabGone", 1);
+		await edit("admin", id, [{ commandId: "tg-t", type: "tab.add", id: "later", title: "Later" }]);
+		await publishAs("admin", id, "tg-p1");
+		await edit("narrow", id, [{ commandId: "tg-x", type: "tab.remove", id: "later" }]);
+		await edit("agent", id, [{ ...add("tg-a", "w9"), tab: "later" }]);
+		await publishAs("agent", id, "tg-p2");
+		const { body } = await ask("/dashboards/draft/preview", "narrow", { dashboardId: id });
+		expect(body.overlaps).toEqual([
+			{ commandId: "tg-x", widget: { id: "w9", title: "Tasks" }, parts: ["removed"] },
+		]);
+		const draft = (await ask("/dashboards/draft/start", "narrow", { dashboardId: id })).body;
+		await ask("/dashboards/draft/rebase", "narrow", {
+			dashboardId: id,
+			expectedRevision: draft.revision,
+			head: 3,
+			drop: ["tg-x"],
+		});
+		const kept = await ask("/dashboards/draft/preview", "narrow", { dashboardId: id });
+		expect(kept.body.overlaps).toEqual([]);
+		expect(kept.body.doc).toMatchObject({ widgets: { w9: { title: "Tasks" } } });
+	});
+
 	it("stays named after a decision moves the draft onto the newer version, read fresh as after a reload", async () => {
 		const id = await published("Kept", 1);
 		await edit("narrow", id, [

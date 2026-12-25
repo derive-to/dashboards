@@ -1,5 +1,6 @@
 import {
 	type Change,
+	type CommandBody,
 	commandWidget,
 	type Doc,
 	type OverlapPart,
@@ -69,9 +70,19 @@ const OVERLAP_PARTS: ReadonlySet<string> = new Set([
 const isOverlapPart = (part: string): part is OverlapPart => OVERLAP_PARTS.has(part);
 
 /**
+ * The widgets a removed tab took with it that the newer version added, moved or edited: the
+ * person who removed the tab never saw them so.
+ */
+const takenWith = (body: CommandBody, before: Doc, after: Doc, since: readonly Change[]) => {
+	if (body.type !== "tab.remove") return [];
+	const news = new Set(since.flatMap((c) => ("widget" in c ? [c.widget] : [])));
+	return Object.keys(before.widgets).filter((id) => news.has(id) && !(id in after.widgets));
+};
+
+/**
  * The person's applied changes to a part of a widget (its title, kind, display, query or
  * place) that someone else changed since the draft started, or that remove a widget they
- * changed: nothing refuses them, so without this the other person's edit would go quietly.
+ * changed, or a tab they put one on: nothing refuses them, so without this the other person's edit would go quietly.
  * Each change is read by what it did to its own widget on top of the newer version, so a
  * change to another part of the same widget does not count.
  */
@@ -82,15 +93,20 @@ export function overlapsOf(
 	head: Doc,
 ): Preview["overlaps"] {
 	const theirs = new Set(touchedBy(since));
-	if (theirs.size === 0) return [];
+	if (since.length === 0) return [];
 	let current = head;
-	return kept.flatMap((k, i) => {
+	return kept.flatMap((k, i): Preview["overlaps"][number][] => {
 		const widget = commandWidget(k.body);
 		const step = merged.outcomes[i]?.applied === true ? reduceAll(current, [k.body]) : undefined;
 		if (step === undefined || !step.ok) return [];
 		const before = current;
 		current = step.doc;
-		if (widget === undefined) return [];
+		if (widget === undefined)
+			return takenWith(k.body, before, step.doc, since).map((id) => ({
+				commandId: k.commandId,
+				widget: { id, title: head.widgets[id]?.title ?? id },
+				parts: ["removed"],
+			}));
 		const parts = shared(touchedBy(widgetDiff(before, step.doc, widget)), theirs, widget);
 		if (parts.length === 0) return [];
 		const title = head.widgets[widget]?.title ?? widget;
