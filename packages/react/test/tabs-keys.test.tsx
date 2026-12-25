@@ -9,13 +9,16 @@ import { draftClient } from "./fake-draft";
 
 afterEach(cleanup);
 
+/** Any place will do: a reader sees only the tabs with something on them. */
+const filled = base.tabs[0]?.layout ?? [];
+
 /** Three tabs: Overview, Offers and Notes. */
 const three: Doc = {
 	...base,
 	tabs: [
 		...base.tabs,
-		{ id: "offers", title: "Offers", layout: [] },
-		{ id: "notes", title: "Notes", layout: [] },
+		{ id: "offers", title: "Offers", layout: filled },
+		{ id: "notes", title: "Notes", layout: filled },
 	],
 };
 

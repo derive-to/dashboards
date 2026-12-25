@@ -31,11 +31,12 @@ function useTabInSight(strip: RefObject<HTMLDivElement | null>, current: string)
 	}, [strip, current]);
 }
 
-/** The tabs as a reader sees them: hidden when there is only one. */
+/** The tabs as a reader sees them: those with something on them, and none when that is one. */
 function ReadTabs({ doc, current, onSelect }: Pick<StripProps, "doc" | "current" | "onSelect">) {
 	const strip = useRef<HTMLDivElement>(null);
 	useTabInSight(strip, current.id);
-	if (doc.tabs.length < 2) return null;
+	const tabs = doc.tabs.filter((t) => t.layout.length > 0 || t.id === current.id);
+	if (tabs.length < 2) return null;
 	return (
 		<div
 			ref={strip}
@@ -44,7 +45,7 @@ function ReadTabs({ doc, current, onSelect }: Pick<StripProps, "doc" | "current"
 			aria-label={doc.meta.title}
 			onKeyDown={onTabKey}
 		>
-			{doc.tabs.map((t) => (
+			{tabs.map((t) => (
 				<button
 					key={t.id}
 					type="button"
