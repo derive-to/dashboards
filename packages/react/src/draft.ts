@@ -1,11 +1,12 @@
-import type {
-	Change,
-	Command,
-	CommandBody,
-	DashboardResponse,
-	Doc,
-	DraftResponse,
-	PublishResponse,
+import {
+	type Change,
+	type Command,
+	type CommandBody,
+	commandsBetween,
+	type DashboardResponse,
+	type Doc,
+	type DraftResponse,
+	type PublishResponse,
 } from "@derive-to/dashboards-core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DashboardsError } from "./client";
@@ -24,12 +25,12 @@ import {
 	without,
 } from "./outbox";
 import { type Kept, keptEdits, type Redo } from "./outbox-store";
-import { uncertainWrite } from "./write-retry";
+import { timedOut, uncertainWrite } from "./write-retry";
 
 /** What to tell the editor when a draft request is refused: the common cases in their words. */
 function failureText(failure: unknown, messages: Messages): string {
-	// A connection failure can happen after a write commits.
-	if (failure instanceof TypeError) return messages.unreachable;
+	// A connection failure, or an answer that never came, can happen after a write commits.
+	if (failure instanceof TypeError || timedOut(failure)) return messages.unreachable;
 	if (!(failure instanceof DashboardsError)) return failureWords(failure, messages);
 	if (failure.code === "DRAFT_CONFLICT") return messages.draftChanged;
 	if (failure.code === "DRAFT_CLOSED") return messages.draftClosed;
@@ -364,6 +365,12 @@ function useCaughtUp(dashboardId: string, replace: (draft: DraftResponse) => voi
 	};
 }
 
+/** Whether a draft is an earlier one with steps taken back, and nothing else done to it since. */
+const isStepBack = (before: DraftResponse, now: DraftResponse) =>
+	now.generation === before.generation &&
+	now.revision === before.revision + 1 &&
+	now.steps < before.steps;
+
 /**
  * Undo and redo over the whole draft. Undo asks the server to step back the last edit, which
  * hands its commands back; Redo applies them again. A new edit clears what Redo could bring back.
@@ -373,6 +380,8 @@ function useSteps(
 	draft: Latest<DraftResponse | undefined>,
 	work: {
 		run: (work: () => Promise<void>) => Promise<boolean>;
+		/** Runs a step that is sent again when its answer never came. */
+		retain: (work: () => Promise<void>) => Promise<void>;
 		sending: ReturnType<typeof useSending>;
 		/** Whether a write waits to be sent again. */
 		holds: () => boolean;
@@ -425,12 +434,20 @@ function useSteps(
 			const step = work.run(async () => {
 				const now = draft.current();
 				if (now === undefined || now.steps === 0) return;
-				const back = await client.undoDraft({
-					...madeOn(dashboardId, now),
-					...(count === 1 ? {} : { count }),
+				let unanswered = false;
+				await work.retain(async () => {
+					// Its answer lost, the step may be back already: taken back again, it would be two.
+					const there = unanswered ? await client.startDraft(dashboardId) : now;
+					unanswered = true;
+					const back = isStepBack(now, there)
+						? { draft: there, undone: commandsBetween(there.doc, now.doc) }
+						: await client.undoDraft({
+								...madeOn(dashboardId, now),
+								...(count === 1 ? {} : { count }),
+							});
+					draft.set(back.draft);
+					tookBack(back.undone, line.current === from);
 				});
-				draft.set(back.draft);
-				tookBack(back.undone, line.current === from);
 			});
 			undone.current = step.finally(() => {
 				undoing.set(undoing.current() - 1);
@@ -549,6 +566,7 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 	const caughtUp = useCaughtUp(dashboardId, replace);
 	const attempt = (work: () => Promise<void>) => requests.attempt(caughtUp(work));
 	const run = (work: () => Promise<void>) => requests.run(caughtUp(work));
+	const retain = (work: () => Promise<void>) => requests.retain(caughtUp(work));
 	// A review decision or a conflict reload replaces the draft under the editor.
 	// Redo belongs to the old draft state and must not carry over.
 	function replace(next: DraftResponse): void {
@@ -556,16 +574,30 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 		steps.forget();
 	}
 	const sending = useSending(dashboardId, draft, requests, kept);
-	const steps = useSteps(dashboardId, draft, { run, sending, holds: requests.holds, kept });
+	const steps = useSteps(dashboardId, draft, {
+		run,
+		retain,
+		sending,
+		holds: requests.holds,
+		kept,
+	});
 	// What this editor published last: taking its last step back opens a draft without it.
 	const published = useLatest<number>();
 	const undoPublished = (version: number, count = 1) =>
 		run(async () => {
 			const body = { dashboardId, expectedRevision: 0, published: version, count };
-			const back = await client.undoDraft(body);
-			draft.set(back.draft);
-			steps.tookBack(back.undone);
-			published.set(undefined);
+			let unanswered = false;
+			await retain(async () => {
+				// Its answer lost, the draft it opens may be there already.
+				const open = unanswered && (await client.draftSteps?.(dashboardId))?.draft !== undefined;
+				unanswered = true;
+				const back = open
+					? { draft: await client.startDraft(dashboardId), undone: [] }
+					: await client.undoDraft(body);
+				draft.set(back.draft);
+				steps.tookBack(back.undone, back.undone.length > 0);
+				published.set(undefined);
+			});
 		});
 	const opening = useLatest<Promise<boolean> | null>(null);
 	const start = () => {

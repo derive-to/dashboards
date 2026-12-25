@@ -416,6 +416,27 @@ describe("a drill's point note", () => {
 		});
 	});
 
+	it("names a day by its date in the chart's zone, as the chart marks it, and an hour by its instant", () => {
+		const calendar = {
+			timezone: "America/Chicago",
+			weekStart: 1,
+			fiscalYearStartMonth: 1,
+		} as const;
+		const at = "2026-10-18T05:00:00.000000Z";
+		const crumb = (grain: "day" | "hour"): DrillCrumb => ({
+			label: "",
+			value: at,
+			kind: "time",
+			grain,
+		});
+		expect(notePlaceOf(state, [crumb("day")], calendar)?.at).toEqual({
+			point: { grain: "day", bucket: "2026-10-18" },
+		});
+		expect(notePlaceOf(state, [crumb("hour")], calendar)?.at).toEqual({
+			point: { grain: "hour", bucket: at },
+		});
+	});
+
 	it("finds the bucket among a split point's parts", () => {
 		const split: DrillCrumb = {
 			label: "",

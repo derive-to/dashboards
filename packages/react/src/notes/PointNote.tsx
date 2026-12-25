@@ -1,4 +1,12 @@
-import { type DrillCrumb, type DrillState, type NoteAt, noteKey } from "@derive-to/dashboards-core";
+import {
+	bucketLabel,
+	type Calendar,
+	type DrillCrumb,
+	type DrillState,
+	type NoteAt,
+	noteKey,
+	parseTextTime,
+} from "@derive-to/dashboards-core";
 import { useTileNotes } from "../notes";
 import { NoteEditor } from "./NoteEditor";
 import { useNoteWriter } from "./write";
@@ -7,20 +15,32 @@ import { useNoteWriter } from "./write";
 // drill, and the point's note is there, under its value, to read, write or take away. It is in
 // the drill's own sheet, never an overlay over it.
 
-/** The time bucket a mark is of, by its grain and label: a period before's mark has none. */
-function pointOf(crumb: DrillCrumb | undefined): NoteAt | undefined {
+/**
+ * The time bucket a mark is of, by its grain and label: a period before's mark has none. A crumb
+ * says the instant its bucket starts at; a chart, and so its note, names a day by its date.
+ */
+function pointOf(crumb: DrillCrumb | undefined, calendar?: Calendar): NoteAt | undefined {
 	if (crumb === undefined || crumb.previous === true) return undefined;
 	const time = [crumb, ...(crumb.parts ?? [])].find(
 		(c) => c.kind === "time" && c.grain !== undefined && typeof c.value === "string",
 	);
 	if (time?.grain === undefined || typeof time.value !== "string") return undefined;
-	return { point: { grain: time.grain, bucket: time.value } };
+	const start = calendar === undefined ? undefined : parseTextTime(time.value);
+	const bucket =
+		start === undefined || calendar === undefined
+			? time.value
+			: bucketLabel(start, time.grain, calendar);
+	return { point: { grain: time.grain, bucket } };
 }
 
 /** The place a drill's note is at: a dashboard tile's mark, at its first step, of one time bucket. */
-export function notePlaceOf(state: DrillState | undefined, path: readonly DrillCrumb[]) {
+export function notePlaceOf(
+	state: DrillState | undefined,
+	path: readonly DrillCrumb[],
+	calendar?: Calendar,
+) {
 	if (state?.origin.kind !== "dashboard" || state.path.length !== 1) return;
-	const at = pointOf(path[0]);
+	const at = pointOf(path[0], calendar);
 	return at === undefined ? undefined : { widgetId: state.origin.widgetId, at };
 }
 
@@ -28,11 +48,13 @@ export function notePlaceOf(state: DrillState | undefined, path: readonly DrillC
 export function PointNote({
 	state,
 	path,
+	calendar,
 }: {
 	state: DrillState | undefined;
 	path: readonly DrillCrumb[];
+	calendar: Calendar | undefined;
 }) {
-	const place = notePlaceOf(state, path);
+	const place = notePlaceOf(state, path, calendar);
 	const notes = useTileNotes(place?.widgetId ?? "");
 	const writer = useNoteWriter();
 	if (place === undefined || notes === undefined) return null;

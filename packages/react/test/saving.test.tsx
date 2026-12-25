@@ -67,7 +67,7 @@ function server(start: Doc = doc) {
 			return { draft: draft(), acknowledged: request.commands.map((c) => c.commandId) };
 		},
 	};
-	return { client, state, applied, lose, change };
+	return { client, state, applied, lose, change, reach };
 }
 
 function editor(made: ReturnType<typeof server>, viewerKey?: string) {
@@ -255,6 +255,42 @@ describe("saving edits", () => {
 		});
 		expect(titleOf(made.state.doc, "open")).toBe("Mine");
 		expect(again.result.current.unsent).toBe(false);
+	});
+
+	it("takes a step back once when Undo's answer is lost, and offers to send it again", async () => {
+		const made = server();
+		const before = made.state.doc;
+		let calls = 0;
+		let steps = () => made.state.revision;
+		made.client.undoDraft = async () => {
+			await made.reach();
+			calls += 1;
+			steps = () => 0;
+			made.state.doc = before;
+			made.state.revision += 1;
+			throw new TypeError("lost");
+		};
+		const startDraft = made.client.startDraft.bind(made.client);
+		made.client.startDraft = async (id) => ({
+			...(await startDraft(id)),
+			steps: steps(),
+		});
+		const edit = await open(made);
+		await act(async () => {
+			await edit.current.apply([title("open", "New")]);
+			await edit.current.undo();
+		});
+		expect(edit.current.retrying).toBe(true);
+		await act(async () => {
+			await edit.current.retryApply();
+		});
+		expect(calls).toBe(1);
+		expect(edit.current.retrying).toBe(false);
+		expect(titleOf(edit.current.draft?.doc, "open")).toBe(titleOf(before, "open"));
+		await act(async () => {
+			await edit.current.redo();
+		});
+		expect(titleOf(edit.current.draft?.doc, "open")).toBe("New");
 	});
 
 	it("redoes what Undo is still taking back", async () => {
