@@ -64,7 +64,7 @@ it.each(["Accepted", "Declined"])(
 // "Times picked" counts the rows where a reason was picked; the source's noun is every time one
 // was offered. The share says what the whole is without naming it by either.
 it.each([
-	[1453, "3221", "45% of this chart's total of 3,221"],
+	[1453, "3221", "45.11% of this chart's total of 3,221"],
 	[0, "9007199254740993", "0% of this chart's total of 9,007,199,254,740,993"],
 ] as const)("writes the reported chart total for a group of %i", (part, total, expected) => {
 	const summary: DrillSummary = {
@@ -133,8 +133,7 @@ it.each([
 	expect(strong.getAttribute("title")).toBe(full);
 });
 
-// A rate's headline keeps a tenth of a point, which says more than a cell's whole percent
-// does: it is its own value in full. The panel read "24.6%" and, a pointer away, "25%".
+// A rate's headline is its own value in full. The panel read "24.62%" and, a pointer away, "25%".
 it("gives a rate's headline no coarser value in full", () => {
 	const rate: DrillSummary = {
 		...amountOf("0"),
@@ -153,7 +152,7 @@ it("gives a rate's headline no coarser value in full", () => {
 			<Value summary={rate} parent={undefined} onRefresh={() => {}} />
 		</DashboardsProvider>,
 	);
-	const strong = screen.getByText("24.6%");
+	const strong = screen.getByText("24.62%");
 	expect(strong.getAttribute("title")).toBeNull();
 	expect(screen.queryByText("25%")).toBeNull();
 });
@@ -186,5 +185,5 @@ it("does not say a rate moved when it is the rate that was clicked", () => {
 			<Value summary={{ ...rate, clicked: 0.2512 }} parent={undefined} onRefresh={() => {}} />
 		</DashboardsProvider>,
 	);
-	expect(screen.getByText(/24\.6% now, 25\.1% when the chart loaded/u)).toBeTruthy();
+	expect(screen.getByText(/24\.62% now, 25\.12% when the chart loaded/u)).toBeTruthy();
 });

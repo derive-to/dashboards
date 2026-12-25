@@ -77,6 +77,8 @@ export type ChartProps = {
 	/** How wide a text is; a table of a system face's widths by default. */
 	measure?: TextMeasurer;
 	locale?: string;
+	/** The decimals of a share the chart works out (`Env.percentPlaces`). */
+	percentPlaces?: number;
 	words?: Words;
 	/**
 	 * A value chosen, with its stop: by a click, the item nearest the pointer, among all of the

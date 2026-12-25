@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
 import { KitChoiceMenu } from "../filters/choice-menu";
 import { formatCell } from "../format";
-import { formatFull } from "../headline";
 import { Input } from "../primitives";
 import { useFit } from "./fit";
 import { TrendPeriod } from "./Notes";
@@ -276,7 +275,7 @@ export function Operands({ d }: { d: DrillController }) {
 								<span className="dd-drill-scope">{format.messages.drillScope[o.scope]}</span>
 							</span>{" "}
 							{/* As the header writes a value in full: a rate as a percent, an amount in its unit. */}
-							<strong>{formatFull(o.value, o.column ?? {}, format)}</strong>
+							<strong>{formatCell(o.value, o.column ?? {}, format)}</strong>
 						</>
 					);
 					const state = o.state;

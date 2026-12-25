@@ -2,7 +2,6 @@ import {
 	cellDigits,
 	currencyOf,
 	displayOf,
-	type NumberWriter,
 	type ResultCell,
 	signOf,
 } from "@derive-to/dashboards-core";
@@ -35,45 +34,6 @@ export function wholeDigits(
 /** A cell's digits as decimal text, a number a driver sent as text among them; none for what is no number. */
 export const digitsOf = (cell: ResultCell, column: Partial<Shape> | undefined) =>
 	typeof cell === "string" ? numberSent(cell, column)?.v : cellDigits(cell);
-
-/**
- * The percents whose headline keeps a tenth of a point: from ten to under a thousand. Below
- * ten every percent is written to a tenth, or to its first figures, already, and so is one
- * that rounds up to ten (9.96 is "10.0%" in a cell, which a headline must not say less than);
- * from a thousand a tenth of a point is noise, as cents are from a thousand dollars.
- */
-const TENTHS = { from: 10, under: 999.95 };
-
-/** Whether a percent's headline keeps a tenth of a point (`TENTHS`), by its digits. */
-function keepsTenth(digits: string, fraction: boolean): boolean {
-	const points = Math.abs(Number(digits)) * (fraction ? 100 : 1);
-	return points >= TENTHS.from && points < TENTHS.under;
-}
-
-/** The style of a rate's headline: at most a tenth of a point, a whole rate whole, signed as its column says (core's `signOf`). */
-const rateStyle = (column: Partial<Shape>): Intl.NumberFormatOptions => ({
-	style: "percent",
-	minimumFractionDigits: 0,
-	maximumFractionDigits: 1,
-	...signOf(column),
-});
-
-/**
- * A rate as a headline, from ten percent to under a thousand: to a tenth of a point (25.2%),
- * where a cell keeps whole percents. A tile's rate is read against what it was, and half a
- * point is a change to see in both; a whole rate is written whole (25%). Null for a smaller
- * or a larger rate, written as everywhere, or for what is no number.
- */
-function rateText(cell: ResultCell, column: Partial<Shape>, writer: NumberWriter) {
-	const digits = digitsOf(cell, column);
-	const fraction = column.fraction === true;
-	if (digits === undefined || !keepsTenth(digits, fraction)) return null;
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, with an exponent Intl reads
-	const shifted = `${digits}${fraction ? "" : "E-2"}` as `${number}`;
-	const written = writer.styled(rateStyle(column), shifted);
-	// A rate past what Intl holds is written as infinite: its own digits are the truth.
-	return written.includes("∞") ? null : written;
-}
 
 /**
  * Whether a column's numbers can be written in whole units at all: not a percent or a duration,
@@ -112,9 +72,8 @@ export function wholeText(
 
 /**
  * A cell as a tile's headline, the one number it is read by. An amount or a plain number of a
- * thousand or more is written in whole units, rounded: $1,487,340 for 1487340.03. A rate of
- * ten percent or more keeps a tenth of a point: 25.2%. Anything else is written as
- * `formatCell` writes it, which is also how a headline is written in full.
+ * thousand or more is written in whole units, rounded: $1,487,340 for 1487340.03. Anything
+ * else is written as `formatCell` writes it, which is also how a headline is written in full.
  * A figure that stands beside the headline (its change, the period before) passes the
  * headline as `headline` and is written in its places: "1,981" then "+249 from 1,732".
  */
@@ -124,27 +83,7 @@ export function formatHeadline(
 	format: CellFormat = {},
 	headline: ResultCell = cell,
 ): string {
-	// The places a person asked for are what is written: no headline rule rounds them away.
-	if (column?.places !== undefined) return formatCell(cell, column, format);
-	const rate =
-		column?.format === "percent" ? rateText(cell, column, writerIn(format.locale)) : null;
-	return wholeText(cell, column, format, headline) ?? rate ?? formatCell(cell, column, format);
-}
-
-/**
- * A headline's value in full, a pointer away from it: as a cell writes it (an amount with its
- * cents), except a rate, whose headline says more than a cell does (25.2% for 25%) and is its
- * own value in full.
- */
-export function formatFull(
-	cell: ResultCell,
-	column?: Partial<Shape>,
-	format: CellFormat = {},
-): string {
-	if (column?.places !== undefined) return formatCell(cell, column, format);
-	const rate =
-		column?.format === "percent" ? rateText(cell, column, writerIn(format.locale)) : null;
-	return rate ?? formatCell(cell, column, format);
+	return wholeText(cell, column, format, headline) ?? formatCell(cell, column, format);
 }
 
 /**
@@ -161,8 +100,7 @@ export type HeadlineWriter = (
 /**
  * How a number tile writes its large value, and what that value is read against (the period
  * before): in full where its widget asks (`display.full`), else as a headline. In full is
- * `formatFull`: an amount with its cents, and a rate with the tenth its headline has, never the
- * whole percent of a cell, which says less than the headline does.
+ * `formatCell`: an amount with its cents.
  */
 export const headlineWriterOf = (widget: { display?: unknown }): HeadlineWriter =>
-	displayOf("number", widget.display).full === true ? formatFull : formatHeadline;
+	displayOf("number", widget.display).full === true ? formatCell : formatHeadline;

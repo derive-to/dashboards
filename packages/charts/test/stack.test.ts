@@ -57,19 +57,19 @@ describe("a stack", () => {
 			arrange: "stacked" as const,
 			summary:
 				"Stacked bars of Sessions, 3 rows by 3 parts. Largest row: Growth, 1,217. " +
-				"Largest part: Kept, 49% of all. Parts: Kept, 49%; Paused, 12%; Left, 39%.",
+				"Largest part: Kept, 48.96% of all. Parts: Kept, 48.96%; Paused, 12.42%; Left, 38.63%.",
 		},
 		{
 			arrange: "share" as const,
 			summary:
 				"Stacked bars of Sessions as shares of each row, 3 rows by 3 parts. Largest row: Growth, 1,217. " +
-				"Largest part: Kept, 49% of all. Parts: Kept, 49%; Paused, 12%; Left, 39%.",
+				"Largest part: Kept, 48.96% of all. Parts: Kept, 48.96%; Paused, 12.42%; Left, 38.63%.",
 		},
 		{
 			arrange: "grouped" as const,
 			summary:
 				"Grouped bars of Sessions, 3 rows by 3 parts. Largest row: Growth, 1,217. " +
-				"Largest part: Kept, 49% of all. Parts: Kept, 49%; Paused, 12%; Left, 39%.",
+				"Largest part: Kept, 48.96% of all. Parts: Kept, 48.96%; Paused, 12.42%; Left, 38.63%.",
 		},
 	])(
 		"says what it is when $arrange, its largest row and part, and every part's share",
@@ -84,9 +84,9 @@ describe("a stack", () => {
 			title: "Starter",
 			note: "Total 1,140",
 			items: [
-				{ key: "Kept", label: "Kept", value: "412", aside: "36%" },
-				{ key: "Paused", label: "Paused", value: "138", aside: "12%" },
-				{ key: "Left", label: "Left", value: "590", aside: "52%" },
+				{ key: "Kept", label: "Kept", value: "412", aside: "36.14%" },
+				{ key: "Paused", label: "Paused", value: "138", aside: "12.11%" },
+				{ key: "Left", label: "Left", value: "590", aside: "51.75%" },
 			],
 		});
 	});
@@ -134,12 +134,12 @@ describe("a stack", () => {
 			aside: "below zero, not drawn",
 		});
 		expect(stopsOf(scene)[1]?.items.map((item) => item.aside)).toEqual([
-			"62% of those with a value",
-			"38% of those with a value",
+			"61.97% of those with a value",
+			"38.03% of those with a value",
 		]);
 		expect(stopsOf(scene)[2]?.items.map((item) => item.aside)).toEqual([
-			"85% of those above zero",
-			"15% of those above zero",
+			"84.53% of those above zero",
+			"15.47% of those above zero",
 			"below zero, not drawn",
 		]);
 	});
@@ -162,7 +162,11 @@ describe("a stack", () => {
 			const scene = chart(data, options, sized(640, 260));
 			expect(texts(scene, "more")).toEqual([`Zero: ${apart("Starter · Paused")}`]);
 			expect(scene.summary).toContain("Zero: Starter · Paused.");
-			expect(stopsOf(scene)[0]?.items.map((item) => item.aside)).toEqual(["41%", "0%", "59%"]);
+			expect(stopsOf(scene)[0]?.items.map((item) => item.aside)).toEqual([
+				"41.12%",
+				"0%",
+				"58.88%",
+			]);
 		},
 	);
 
@@ -181,7 +185,7 @@ describe("a stack", () => {
 		]);
 		expect(stopsOf(scene).map((stop) => stop.items.map((item) => item.aside))).toEqual([
 			["100% of those with a value"],
-			["43%", "57%"],
+			["42.86%", "57.14%"],
 		]);
 		expect(stopsOf(scene)[0]?.note).toBeUndefined();
 	});
@@ -216,7 +220,7 @@ describe("a stack", () => {
 		);
 		expect(scene.summary).toBe(
 			"Grouped bars of Churn, 3 rows by 3 parts. Its values do not add up, so the parts stand side by side. " +
-				"Highest: Starter · Kept, 6.0%. Zero: Scale · Left.",
+				"Highest: Starter · Kept, 6%. Zero: Scale · Left.",
 		);
 		expect(totals(scene)).toEqual([]);
 		expect(texts(scene, "more")).toEqual([`Zero: ${apart("Scale · Left")}`]);

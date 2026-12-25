@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 // A number tile with a target (`display.target`): the entry its number fills toward, read from
 // the same row as the number. Under the number one line says how much of it is reached, in the
-// tile's own words ("72% of Goal 500"); a target the measure is better under is a limit, and
+// tile's own words ("72.4% of Goal 500"); a target the measure is better under is a limit, and
 // past it the line says so. A value that fills toward nothing (an average) says only whether
 // it is over or under. The target's own column is never also the number or its second figure.
 
@@ -98,7 +98,7 @@ it("rounds the budget fraction once, from the same decimal cells shown in the ti
 		{ t: "decimal", v: "4.02" },
 		{ t: "decimal", v: "10.72" },
 	]);
-	expect(drawn(given, TARGETED).line).toContain("38%");
+	expect(drawn(given, TARGETED).line).toContain("37.5%");
 });
 
 /** The line about the target a tile writes, for a widget with a target unless said. */
@@ -121,7 +121,7 @@ const FRENCH: Messages = {
 
 describe("a number tile with a target", () => {
 	it.each([
-		["under it", 362, "72% of Goal 500"],
+		["under it", 362, "72.4% of Goal 500"],
 		["at it", 500, "100% of Goal 500"],
 		["past it", 560, "112% of Goal 500"],
 	])("says how much of a goal is reached, %s", (_name, value, said) => {
@@ -142,7 +142,7 @@ describe("a number tile with a target", () => {
 					{ t: "decimal", v: "50000" },
 				]),
 			),
-		).toBe("72% of Goal $50,000");
+		).toBe("72.4% of Goal $50,000");
 	});
 
 	it("reads a limit when the measure is better lower: under it plainly, past it as over", () => {
@@ -212,7 +212,7 @@ describe("a number tile with a target", () => {
 		// With nothing named the number is a calc when there is one: never the target's.
 		expect(drawn(of(SIGNUPS, GOAL, [362, 500]), TARGETED)).toEqual({
 			number: "362",
-			line: "72% of Goal 500",
+			line: "72.4% of Goal 500",
 			second: undefined,
 		});
 		expect(drawn(of(SIGNUPS, GOAL, [362, 500]), { target: "c1", secondary: "c1" }).second).toBe(
@@ -237,7 +237,7 @@ describe("a number tile with a target", () => {
 				[{ mark: "all" }, 362, 500],
 			],
 		} as unknown as TileAnswer;
-		expect(drawn(given, TARGETED)).toMatchObject({ number: "362", line: "72% of Goal 500" });
+		expect(drawn(given, TARGETED)).toMatchObject({ number: "362", line: "72.4% of Goal 500" });
 	});
 
 	it("is written in the host's words", () => {
@@ -259,5 +259,27 @@ describe("a number tile with a target", () => {
 			numberTarget(props(of(RESPONSE, TARGET, [16_200, 14_400]), { target: "c1" })),
 		).toMatchObject({ fills: false });
 		expect(numberTarget(props(of(SIGNUPS, GOAL, [362, 500]), {}))).toBeUndefined();
+	});
+
+	it("reads the target as the host's decimals write it, and never a part as all of it", () => {
+		const written = (value: number, asked: { percentPlaces?: number } = {}) => {
+			const { container } = render(
+				<NumberTile {...props(of(RATE, RATE_GOAL, [value, 0.25]), TARGETED)} {...asked} />,
+			);
+			const text = container.querySelector(".dd-number-target")?.textContent;
+			cleanup();
+			return text;
+		};
+		expect([
+			written(0.2),
+			written(0.2, { percentPlaces: 1 }),
+			written(0.249999, { percentPlaces: 1 }),
+			written(0.249999, { percentPlaces: 4 }),
+		]).toEqual([
+			"80% of Goal 25%",
+			"80.0% of Goal 25.0%",
+			"99.99% of Goal 25.0%",
+			"99.9996% of Goal 25.0000%",
+		]);
 	});
 });

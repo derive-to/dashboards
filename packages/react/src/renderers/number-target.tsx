@@ -4,7 +4,8 @@ import {
 	type ResultCell,
 	type ResultColumn,
 } from "@derive-to/dashboards-core";
-import { formatCell, plotValue, writerIn } from "../format";
+import { formatCell, plotValue, shareText } from "../format";
+import type { CellFormat } from "../messages";
 import type { TileRendererProps } from "./props";
 
 // Under a number with a target (`display.target`): how much of it the number has reached, in
@@ -39,9 +40,6 @@ export type Target = {
 	missed: boolean;
 };
 
-/** A share and its percent as every percent is written: 0.72 reads 72%. */
-const PERCENT = { format: "percent", fraction: true } as const;
-
 /**
  * Whether a column's values fill toward a goal: they add up (a count, a sum), or are a share
  * (a conversion rate). An average, a growth rate, a percentile fills toward nothing.
@@ -60,10 +58,10 @@ function numberOf(cell: ResultCell): number | undefined {
  * either column writes them (a time of 4.02 hours written "4 hr" beside a target of 4 hours is
  * never said to be over it).
  */
-function standsOf(value: Figure, target: Figure, order: number): Stands {
+function standsOf(value: Figure, target: Figure, order: number, format: CellFormat): Stands {
 	if (order === 0) return "at";
 	const alike = [value.column, target.column].some(
-		(column) => formatCell(value.cell, column) === formatCell(target.cell, column),
+		(column) => formatCell(value.cell, column, format) === formatCell(target.cell, column, format),
 	);
 	if (alike) return "at";
 	return order > 0 ? "over" : "under";
@@ -78,30 +76,17 @@ const missedOf = (value: Figure, stands: Stands) =>
  * A number and its target read: where it stands, whether a ring fills and how far, and whether
  * a limit is passed. None where either has no value, so nothing is said of it.
  */
-export function readTarget(value: Figure, target: Figure): Target | undefined {
+export function readTarget(value: Figure, target: Figure, format: CellFormat): Target | undefined {
 	const v = numberOf(value.cell);
 	const t = numberOf(target.cell);
 	if (v === undefined || t === undefined) return undefined;
 	const pair = numericPair(value.cell, target.cell);
 	if (pair === undefined) return undefined;
-	const stands = standsOf(value, target, pair.order);
+	const stands = standsOf(value, target, pair.order, format);
 	const fills = fillsUp(value.column) && t > 0 && v >= 0;
 	const share = fills && Number.isFinite(pair.quotient) ? pair.quotient : undefined;
 	const over = value.column.better === "lower" && stands === "over";
 	return { value, target, stands, fills, share, over, missed: missedOf(value, stands) };
-}
-
-/**
- * A share of the target as written. Short of the target it never reads as all of it: a share
- * that rounds to the whole is written to a tenth of a percent, cut short, never rounded up
- * ("99.8%", and "99.9%" for 99.96%).
- */
-function shareText(share: number, props: TileRendererProps): string {
-	const write = (s: number) => formatCell(s, PERCENT, props);
-	const written = write(share);
-	if (share >= 1 || written !== write(1)) return written;
-	const tenth = { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 } as const;
-	return writerIn(props.locale).styled(tenth, Math.floor(share * 1000) / 1000);
 }
 
 /**

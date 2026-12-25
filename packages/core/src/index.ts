@@ -62,7 +62,9 @@ export {
 	type NumberShape,
 	type NumberWriter,
 	numberWriters,
+	PLACES_MOST,
 	signOf,
+	wholePlaces,
 } from "./format/index";
 export * from "./kinds/index";
 export { checkCatalog } from "./model/catalog/check";

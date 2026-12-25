@@ -52,7 +52,7 @@ export function histogramChart(
 		measure: options.measure,
 		own: seriesPaint(options.slot ?? 0),
 		lit: taken(layout.bins, highlight),
-		percent: percentText(env.locale),
+		percent: percentText(env),
 		env,
 	};
 	// Bars are drawn when there is a value to count and the plot has room for them.

@@ -299,6 +299,7 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		value: "Main number",
 		secondary: "Second number",
 		target: "Target",
+		changePlaces: "Change decimals",
 		full: "Full numbers",
 		bars: "Bars",
 		heat: "Color by value",

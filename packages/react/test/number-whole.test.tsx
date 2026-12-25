@@ -131,7 +131,7 @@ describe("a number over time", () => {
 
 	it("reads the period before from the comparison's whole", () => {
 		const { text } = draw(WEEKLY);
-		expect(text(".dd-number-before")).toBe("↑ up 43% from 3,000");
+		expect(text(".dd-number-before")).toBe("↑ up 43.37% from 3,000");
 	});
 
 	it("draws no line under it when the comparison's whole has no rows", () => {

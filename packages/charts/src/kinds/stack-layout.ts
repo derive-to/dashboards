@@ -81,8 +81,7 @@ export type StackRule = {
 };
 
 /** How a share reads along the axis of a stack of shares: a percent of the whole, named so. */
-export const sharesOf = (measure: Measure, env: Env): Reads =>
-	shareMeasure(measure.label, env.locale);
+export const sharesOf = (measure: Measure, env: Env): Reads => shareMeasure(measure.label, env);
 
 /** How thick a part's own bar is at most when the parts stand side by side: thin, so a row of six stays a row. */
 const PART_MOST = 9;

@@ -98,7 +98,7 @@ export function stackChart(data: StackData, options: StackOptions, env: Env): Sc
 	// With nothing to draw, no room for a row, or no room to name the parts' colours, the chart is
 	// its header and its words.
 	const roomy = layout.legend !== undefined && hasRoom(frame, layout.reach, layout.drawn);
-	const percent = percentText(env.locale);
+	const percent = percentText(env);
 	const wording = { measure, percent, words, arrange, asked: options.arrange };
 	const said = once(SAID, split, [measure, percent, options.arrange], () =>
 		stackSaid(split, wording),

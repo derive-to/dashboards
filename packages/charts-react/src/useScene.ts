@@ -14,14 +14,14 @@ import { type Size, useSize } from "./useSize";
 // to match. When the browser measures a collapsed box, its words still use a usual tile’s size.
 
 /** What a scene is drawn from: the chart's `draw`, and how its text is measured and worded. */
-type Drawing = Pick<ChartProps, "draw" | "measure" | "locale" | "words">;
+type Drawing = Pick<ChartProps, "draw" | "measure" | "locale" | "percentPlaces" | "words">;
 
 /** A size to lay a scene out for, or to ask only how tall the picture would be (`Env.sizing`). */
 type Room = Size & { sizing?: true };
 
 /** The scene for a size, none for no size; made again only when the size, `draw` or how text is read changes. */
 function useDrawn(props: Drawing, room: Room | undefined) {
-	const { draw, measure = tableMeasure, locale, words } = props;
+	const { draw, measure = tableMeasure, locale, percentPlaces, words } = props;
 	const width = room?.width;
 	const height = room?.height;
 	const sizing = room?.sizing === true;
@@ -34,10 +34,11 @@ function useDrawn(props: Drawing, room: Room | undefined) {
 						height,
 						measure,
 						...(locale === undefined ? {} : { locale }),
+						...(percentPlaces === undefined ? {} : { percentPlaces }),
 						...(words === undefined ? {} : { words }),
 						...(sizing ? { sizing } : {}),
 					}),
-		[draw, width, height, measure, locale, words, sizing],
+		[draw, width, height, measure, locale, percentPlaces, words, sizing],
 	);
 }
 

@@ -391,15 +391,19 @@ describe("bars around a level", () => {
 
 	it("signs, colours and counts a difference in points that is written, though the two values read alike", () => {
 		const rows = [
-			{ label: "Starter", value: 0.124 },
+			{ label: "Starter", value: 0.12004 },
 			{ label: "Team", value: 0.12 },
-			{ label: "Scale", value: 0.117 },
+			{ label: "Scale", value: 0.11997 },
 		];
-		const tenths = (size: number) => `${(size * 100).toFixed(1)} pts`;
+		const thousandths = (size: number) => `${(size * 100).toFixed(3)} pts`;
 		const around = { value: 0.12, label: "All plans" };
-		const drawn = barChart(rows, { measure: churn, around, points: tenths }, env);
+		const drawn = barChart(rows, { measure: churn, around, points: thousandths }, env);
 		expect(rows.map((row) => churn.text(row.value))).toEqual(["12%", "12%", "12%"]);
-		expect(texts(drawn, "value")).toEqual(["12% (+0.4 pts)", "12% (0.0 pts)", "12% (−0.3 pts)"]);
+		expect(texts(drawn, "value")).toEqual([
+			"12% (+0.004 pts)",
+			"12% (0.000 pts)",
+			"12% (−0.003 pts)",
+		]);
 		expect(of(drawn, "bar", "rect").map((bar) => bar.fill)).toEqual([BAD, MUTED, GOOD]);
 		expect(drawn.summary).toContain("1 of 3 is above All plans 12%");
 	});

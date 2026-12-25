@@ -91,16 +91,16 @@ describe("a flow", () => {
 
 	it("says where the flow starts and ends, and its largest path", () => {
 		expect(scene.summary).toBe(
-			"Flow of Sessions, 3 stages, 5 nodes, 4 paths. Starts: Started cancel, 4,000. Ends: Left, 2,700, 68%; Discount, 700, 18%; Pause, 600, 15%. Largest path: Started cancel to Left, 2,700, 68% of all.",
+			"Flow of Sessions, 3 stages, 5 nodes, 4 paths. Starts: Started cancel, 4,000. Ends: Left, 2,700, 67.5%; Discount, 700, 17.5%; Pause, 600, 15%. Largest path: Started cancel to Left, 2,700, 67.5% of all.",
 		);
 	});
 
 	it("labels each node with its name, its value and its share of the first stage, the one start with no share", () => {
 		expect(texts(scene, "name")).toEqual([
 			named("Started cancel", " 4,000"),
-			named("Kept", " 1,300 · 33%"),
-			named("Left", " 2,700 · 68%"),
-			named("Discount", " 700 · 18%"),
+			named("Kept", " 1,300 · 32.5%"),
+			named("Left", " 2,700 · 67.5%"),
+			named("Discount", " 700 · 17.5%"),
 			named("Pause", " 600 · 15%"),
 		]);
 	});
@@ -135,8 +135,8 @@ describe("a flow", () => {
 		);
 		expect(texts(drawn, "name")).toEqual([
 			named("Reason", " 800"),
-			named("\u0627\u0644\u0633\u0639\u0631", " 500 · 63%"),
-			named("Japan", " 300 · 38%"),
+			named("\u0627\u0644\u0633\u0639\u0631", " 500 · 62.5%"),
+			named("Japan", " 300 · 37.5%"),
 			named("\u05D7\u05E1\u05E8", " 200 · 25%"),
 		]);
 	});
@@ -191,15 +191,15 @@ describe("a flow", () => {
 			title: "Discount",
 			items: [
 				{ key: "value", label: "Sessions", value: "700" },
-				{ key: "share", label: "Share of all", value: "18%" },
-				{ key: "source", label: "Share of source", value: "54%", aside: "Kept" },
+				{ key: "share", label: "Share of all", value: "17.5%" },
+				{ key: "source", label: "Share of source", value: "53.85%", aside: "Kept" },
 			],
 		});
 	});
 
 	it("tells a pointer no share of source for a node fed by a stage and by one it skipped, as what reached the later one is inside the earlier", () => {
 		// 1,000 open the cancel page; 600 see an offer; of those 250 keep and 350 cancel; 400
-		// cancel from the page itself. Kept came from the offer alone: 250 of 600 is 42%. The 750
+		// cancel from the page itself. Kept came from the offer alone: 250 of 600 is 41.67%. The 750
 		// who cancelled came from the page and from the offer, and the offer's 600 are inside the
 		// page's 1,000: no sum of the two is a whole, so only the share of all is said, 75%.
 		const skipped = flowChart(
@@ -218,7 +218,7 @@ describe("a flow", () => {
 		expect(items("Kept")).toMatchObject([
 			{ key: "value", value: "250" },
 			{ key: "share", value: "25%" },
-			{ key: "source", label: "Share of source", value: "42%", aside: "Saw offer" },
+			{ key: "source", label: "Share of source", value: "41.67%", aside: "Saw offer" },
 		]);
 		expect(items("Cancelled")).toMatchObject([
 			{ key: "value", value: "750" },
@@ -276,7 +276,7 @@ describe("a flow", () => {
 			title: "Kept to Pause",
 			items: [
 				{ key: "value", value: "600", color: "--dd-good" },
-				{ key: "source", label: "Share of source", value: "46%", aside: "Kept" },
+				{ key: "source", label: "Share of source", value: "46.15%", aside: "Kept" },
 			],
 		});
 	});
@@ -346,7 +346,7 @@ describe("a flow", () => {
 	it("folds the smallest of a stage with too many nodes into Other, which names how many it holds", () => {
 		const folded = flowChart(MANY, { measure: sessions }, sized(640, 160));
 		expect(texts(folded, "name").filter((text) => text.includes("Other"))).toEqual([
-			named("Other (10)", " 5,750 · 61%"),
+			named("Other (10)", " 5,750 · 60.85%"),
 		]);
 		expect(folded.left?.map((thing) => thing.key)).toEqual([
 			"Source 10",
@@ -468,8 +468,8 @@ describe("a flow", () => {
 		expect(texts(drawn, "name")).toEqual([
 			named("Started cancel", " 4,000"),
 			named("Kept", " ≥ 1,300"),
-			named("Left", " 2,700 · 68%"),
-			named("Discount", " 700 · 18%"),
+			named("Left", " 2,700 · 67.5%"),
+			named("Discount", " 700 · 17.5%"),
 			named("Pause", " 600 · 15%"),
 		]);
 		const items = (key: string) => stopsOf(drawn).find((stop) => stop.key === key)?.items;
@@ -480,10 +480,10 @@ describe("a flow", () => {
 		expect(items(pairKey("kept", "pause"))).toHaveLength(1);
 		expect(items(pairKey("start", "kept"))).toMatchObject([
 			{ key: "value", value: "1,300" },
-			{ key: "source", value: "33%" },
+			{ key: "source", value: "32.5%" },
 		]);
 		expect(drawn.summary).toBe(
-			"Flow of Sessions, 3 stages, 5 nodes, 5 paths. Starts: Started cancel, 4,000. Ends: Left, 2,700, 68%; Discount, 700, 18%; Pause, 600, 15%. Largest path: Started cancel to Left, 2,700, 68% of all. Known only in part: Kept, at least 1,300. No value: Kept to plan.",
+			"Flow of Sessions, 3 stages, 5 nodes, 5 paths. Starts: Started cancel, 4,000. Ends: Left, 2,700, 67.5%; Discount, 700, 17.5%; Pause, 600, 15%. Largest path: Started cancel to Left, 2,700, 67.5% of all. Known only in part: Kept, at least 1,300. No value: Kept to plan.",
 		);
 	});
 
@@ -521,7 +521,7 @@ describe("a flow", () => {
 			100,
 			40,
 			["Too small to draw"],
-			"Flow of Sessions, 3 stages, 5 nodes, 4 paths. Starts: Started cancel, 4,000. Ends: Left, 2,700, 68%; Discount, 700, 18%; Pause, 600, 15%. Largest path: Started cancel to Left, 2,700, 68% of all.",
+			"Flow of Sessions, 3 stages, 5 nodes, 4 paths. Starts: Started cancel, 4,000. Ends: Left, 2,700, 67.5%; Discount, 700, 17.5%; Pause, 600, 15%. Largest path: Started cancel to Left, 2,700, 67.5% of all.",
 		],
 	])(
 		"is its header and its words with %s, and says why it draws nothing",
@@ -631,7 +631,7 @@ describe("a flow", () => {
 		expect(texts(drawn, "name")).toHaveLength(5);
 		expect(texts(drawn, "more")).toEqual([`No paths: ${apart("Changed plan")}`]);
 		expect(drawn.summary).toContain(
-			"Largest path: Started cancel to Left, 2,700, 68% of all. No paths: Changed plan.",
+			"Largest path: Started cancel to Left, 2,700, 67.5% of all. No paths: Changed plan.",
 		);
 		expect(drawn.hover?.unseen).toEqual([
 			{ key: "plan", title: "Changed plan", items: [{ key: "share", value: "no paths" }] },

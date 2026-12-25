@@ -756,16 +756,16 @@ the panel, a Breakdown of a field with many values has a search box; a ratio's r
 each measure it reads; and on a tile that reads the period before, the Breakdown shows now,
 before and the change. A number tile that reads the period before says how the number moved
 against it, under the number: which way (an arrow, and the word for a screen reader), by how
-much, from what, and over which period when it is the one just before ("↑ 14% from 3,189 in the
+much, from what, and over which period when it is the one just before ("↑ 14.49% from 3,189 in the
 13 weeks before"). An amount's change is said as a share of where it was, a rate's in points
-("↑ 2.2 pts from 41.8%"), and from nothing, or where the share is under a twentieth of a percent
+("↑ 2.2 pts from 41.8%"), and from nothing, or where the share is too small for its decimals
 or a hundredfold and more (10,000%), as the amount ("↑ 17 from 0"). A rate's change is to a
-tenth of a point, a smaller move to a hundredth ("↑ 0.01 pts"), and one smaller than that reads
-"↑ less than 0.01 pts", never "0 pts". Where the measure (or the calc) says which way is
+hundredth of a point ("↑ 0.01 pts"), and a smaller one reads "↑ less than 0.01 pts", never "0 pts".
+`display.changePlaces` on the tile sets the decimals of either, over the provider's `percentPlaces`. Where the measure (or the calc) says which way is
 better (`better: "higher"` or `"lower"` in the model), the arrow and the size are in the good
 colour for a change for the better and the danger colour for the worse, marked
 `data-better="true"` or `"false"`, and the word is said too: the arrow's `title`, and in the
-mark's name ("Sales up 14% (+462, better) from 3,189"). Where it does not, they stay in ink. The change as it is, is a pointer away and in the
+mark's name ("Sales up 14.49% (+462, better) from 3,189"). Where it does not, they stay in ink. The change as it is, is a pointer away and in the
 mark's name: an exact amount's with every digit it holds ("+462", "+1.23456789" where a cell
 would write 1.23, "+$27,000.50"), a rate's in points ("+2.2345 pts" where the line says 2.2),
 and a float's by the digits its two values are written in, rounded to the twelve figures a
@@ -1100,6 +1100,11 @@ their drill.
 `memory={answers}` keeps the answers lately drawn past the provider's own life. Make it once for
 each viewer with `createAnswerMemory()`: a dashboard left and opened again is drawn at once, while
 its tiles are asked for again.
+
+`percentPlaces` sets the decimals (0 to 6) of every percent that asks for none of its own: the shares a chart
+works out, a calc with no `places`, a change. With `percentPlaces={1}` a tile reads "67.0%" beside
+"4.5%"; left out, a percent has two at most, as any number ("67%", "4.5%", "14.49%"). A measure, a calc or a table's column still has
+the last word with its own `places`, and an axis keeps its short ticks.
 
 `deferTiles` reads a long dashboard from the top: the tiles on screen are asked for first, all at
 once, those below as a scroll nears them, and the next few once the screen has filled. Without it
@@ -1451,7 +1456,7 @@ every kind takes `keepDateRange`, `keepFilters`, `empty`, `calendarTimezone` and
 `up`, `interval` takes `low`, `high`, `reference` and `intervalLabel`, and `loom` takes
 `fromLabel` and `toLabel`; `heatmap`, `funnel`, `calendar`, `slope`, `density` and `chord` take
 only the ones every kind takes (see [Charts](#charts)); `number` takes `value`, `secondary`,
-`target` and `full`; `table` takes `bars`, `heat`,
+`target`, `changePlaces` (the decimals its change is written to, 0 to 6) and `full`; `table` takes `bars`, `heat`,
 `dots`, `parts`, `trend`, `change`, `compact`, `comparisons` and `full`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
 dashboard defined in code with one stops the server. At startup, the error carries
@@ -1487,11 +1492,9 @@ cents to two places, a whole amount with none) is its `title`, and, when the
 headline rounds it, also in the page (`.dd-number-full`): the headline's description for a
 screen reader, shown under it while it has focus. What opens its rows is named by its measure
 and the number as it is seen ("Revenue $1,487,340"), and its period before by the measure too
-("Revenue up $340.03 from $1,487,000"). A rate from ten percent to under a thousand keeps a
-tenth of a point ("25.2%", where a table's cell reads "25%"; a whole rate stays "25%"), since a
-tile's rate is read against what it was and half a point is a change to see. What the value
+("Revenue up $340.03 from $1,487,000"). A rate is written as its cell in a table is ("25.24%"; a whole rate stays "25%"). What the value
 was in the period before is written the same way as the headline ("down 0.5 pts from 25.7%",
-"up 14% from $1,300,001"). Smaller values, durations and a currency written to three places
+"up 14.41% from $1,300,001"). Smaller values, durations and a currency written to three places
 are written as everywhere else. `display.full: true` writes the large value in full whatever
 its size, for a unit price whose cents matter. A tile of your own can
 write a headline the same way with `formatHeadline`, exported beside `formatCell`. Both take a
@@ -1527,8 +1530,8 @@ places (two, or its currency's own) while rounding to them moves it by no more t
 itself; a smaller one keeps its first two figures, so 0.0049 reads "0.0049" and 0.0051 reads
 "0.0051", never "0.01". A number that is not zero is never written as zero, and a larger
 number never reads as the smaller. An amount with no cents drops them ($1,200, $4.50). A
-percent is whole from 10%, has one decimal down to 0.5%, and keeps its first two figures below
-that (0.06%). An axis tick has three figures, short (1.25K, $1.5M); money stays short at any
+percent follows the same rule: two places at most (67%, 14.49%), and its first two figures where
+those would not hold it (0.006%). An axis tick has three figures, short (1.25K, $1.5M); money stays short at any
 size ($15,000T), where a plain number past a thousand trillion is written by its power of ten.
 Every negative is written with a true minus (−12.5, −$205.35), in the place the locale writes
 its sign. A change (a calc that sets the period before against this one, as a change or a
@@ -1661,7 +1664,7 @@ A table draws more than numbers in a value column when its widget asks:
 | `dots` | each value as a dot on a scale the column shares, with a tick where the total row stands: how each row compares with all of them. For a rate or an average, which is a place on a scale and no length. The scale ends on a round number no value is past (rates of 41% at most are read on a scale to 50%), and the total row is the tick alone |
 | `parts` | two values, one a part of the other (accepted, of shown), as one bar in the whole's column: as long as the whole beside the column's largest, the part filled inside it. Either may be named first; two values of which neither is a part of the other on every row draw nothing. The two colours are keyed in the two columns' headers |
 | `trend` | a small chart of each row's time buckets before its number: columns for a value that adds up, a line for one that does not |
-| `change` | how each value moved against the comparison period, after the value: an arrow and how far (points for a rate, a percent of where it was for an amount), in the colour of better or worse where the measure says which is which, and the whole of it in words a pointer away and for a screen reader. A rate with its change beside it is written to a tenth |
+| `change` | how each value moved against the comparison period, after the value: an arrow and how far (points for a rate, a percent of where it was for an amount), in the colour of better or worse where the measure says which is which, and the whole of it in words a pointer away and for a screen reader |
 
 `trend` needs a query over time that also asks for its whole (`time.grain` and `time.whole`):
 the table then has one row for each group over the whole range, not one for each bucket, and the
@@ -2161,6 +2164,10 @@ const svg = renderSvg(
 // A server draws its picture only when given `width` and `height`; otherwise only its words.
 <Chart draw={(env) => barChart(rows, { measure: revenue, sort: "value" }, env)} height={200} />;
 ```
+A measure writes its values with as many decimals as they need, two at most; `places: 1` in its
+style writes every one to one ("67.0%", "4.5%"). The shares a chart works out are no measure's:
+`percentPlaces` in the `env`, or on `<Chart>`, sets theirs.
+
 A grid (`gridChart`) reads its rows, its columns and a value for each pair, and takes a word
 for each side:
 
@@ -2324,7 +2331,7 @@ When things do not fit:
 #### What the five share
 
 - **Values.** A number, decimal text as a driver sends a numeric (`"1240.50"`), or null. A missing value is never zero: it has no mark, and the chart names it.
-- **Shares.** Every share (a part's, a cell's, a row's, a node's) is worked out from the digits a reader reads: a value's decimal text when it came as one, else the shortest digits that read back as its number. They are added and divided exactly and rounded once, so $4.02 of $10.72 is 38%, as 9 of 24 is. A share above zero and under a hundredth of a percent is written "<0.01%", never 0% and never with a power of ten; one under the whole is never written as the whole, however small the rest: "99.6%" (9,960 of 10,000), and ">99.99%" within a hundredth of a percent of it (1 beside 1e-21 too); a part is written "100%" only when no other part is above zero. A funnel writes its shares by the same rule.
+- **Shares.** Every share (a part's, a cell's, a row's, a node's) is worked out from the digits a reader reads: a value's decimal text when it came as one, else the shortest digits that read back as its number. They are added and divided exactly and rounded once, so $4.02 of $10.72 is 37.5%, as 9 of 24 is. A share above zero and under a hundredth of a percent is written "<0.01%", never 0% and never with a power of ten; one under the whole is never written as the whole, however small the rest: "99.6%" (9,960 of 10,000), and ">99.99%" within a hundredth of a percent of it (1 beside 1e-21 too); a part is written "100%" only when no other part is above zero. A funnel writes its shares by the same rule.
 - **Totals.** A total with any value given as decimal text (the parts chart's, a stack row's, a flow node's) is added exactly, each value given as a number by the shortest digits that read back as it, so no digit a float would lose is lost, a host's number beside a driver's text too; it is written in the measure's places, as any value is: in dollars, "4.02", "6.70" and "0.000001" add up to "$10.72", and "12345678901234567.89" and the number 0.12 to "$12,345,678,901,234,568.01". A total of numbers alone is a number.
 - **Shares of what.** Shares are of the parts drawn. Where a part has no value or is below zero the chart says what they are of, wherever it writes one ("Share of those with a value", "Share of those above zero", "75% of those above zero"), a stack's summary too ("Largest part: Kept, 64% of those above zero"), and its summary names that part as not in the shares.
 - **What is not drawn.** The line under the plot names it, a group a reason, in the same words in every kind ("No value", "No value, not in the shares", "Below zero", "Zero", "Too small to draw", "No paths", and a stack's "Not shown"), and the summary names it in the same groups. The line is never cut: every group names one at least, and a count of the rest only follows a name. Where one name a group does not fit, a treemap and a flow give it a second line when the plot has room for it (a treemap only when the second line costs no part its cell); else it says one count that fits ("5 not drawn", the `notDrawn` word), every name still in the summary and the reader's table. A part the parts chart or the treemap draws no mark for, a link a flow does not draw, and a point a swarm has no value for, is a row of the reader's table after those drawn (`scene.hover.unseen`), with why; its value is written when the row is first read, so a treemap of thousands too small to draw writes none of them to draw its cells.
@@ -2441,7 +2448,7 @@ given to the chart by its own digits (so a total past what a float holds says wh
 say), and the measure is made from the value's column by `measureOf(column, format)`, which
 says whether the values add up (`additive`, from `addsUp(column)`), so a rate is never stacked,
 summed or cut into shares, and writes a decimal's digits as the tile writes its cell. Each takes the
-renderer's `{ answer, locale, messages, timeZone, slots }` and gives the kind's data, its
+renderer's `{ answer, locale, percentPlaces, messages, timeZone, slots }` and gives the kind's data, its
 `measure`, and `rowAt(stop, item)`, the answer's row behind a mark a host selects, with the
 arguments `<Chart onSelect>` gives, for `drill.open` and `drill.props`; a host never reads a
 stop's key.
@@ -2469,7 +2476,7 @@ draw. A chart of rows draws one value a category: given an answer of several (Ca
 Revenue by reason), `answerRows` draws the first and names the rest in `unused`
 (`[{ id: "m2", label: "Revenue" }]`), so a tile can say what it leaves out
 (`` `Also in this answer: ${parts.unused.map((one) => one.label).join(", ")}` ``), or draw
-another: `answerRows({ answer, locale, messages, timeZone, slots, value: "m2" })`. A `value`
+another: `answerRows({ answer, locale, percentPlaces, messages, timeZone, slots, value: "m2" })`. A `value`
 no value column has is refused, naming those there are. Thrown in a renderer, a refusal is shown in that tile's error state, and the other tiles
 go on. To keep a swarm's point in colour, find its row by the cells you know it by and give
 its key, or none when this answer has no row for it (a filter left it out), as `keyAt` then
@@ -2491,11 +2498,11 @@ import type { TileRendererProps } from "derive-dashboards/react";
 
 // A treemap tile, a kind of your own ("share-map"), drawn from its answer: a category and a value a row.
 export function ShareMapTile(props: TileRendererProps) {
-	const { answer, locale, messages, timeZone, slots } = props;
+	const { answer, locale, percentPlaces, messages, timeZone, slots } = props;
 	// Read once an answer: the rows, their measure from the column (whether it adds up), the way back.
 	const parts = useMemo(
-		() => answerRows({ answer, locale, messages, timeZone, slots }),
-		[answer, locale, messages, timeZone, slots],
+		() => answerRows({ answer, locale, percentPlaces, messages, timeZone, slots }),
+		[answer, locale, percentPlaces, messages, timeZone, slots],
 	);
 	return <ShareMapOf parts={parts} {...props} />;
 }
@@ -2576,10 +2583,10 @@ function Opening({ draw, rowAt, drill, fit, messages }: TileRendererProps & Draw
 
 // Plan and reason by count: a bar a plan, split by reason; a segment opens its row.
 export function StackTile(props: TileRendererProps) {
-	const { answer, locale, messages, timeZone, slots } = props;
+	const { answer, locale, percentPlaces, messages, timeZone, slots } = props;
 	const stack = useMemo(
-		() => answerStack({ answer, locale, messages, timeZone, slots }),
-		[answer, locale, messages, timeZone, slots],
+		() => answerStack({ answer, locale, percentPlaces, messages, timeZone, slots }),
+		[answer, locale, percentPlaces, messages, timeZone, slots],
 	);
 	const draw = useCallback(
 		(env: Env) => stackChart(stack.data, { measure: stack.measure }, env),
@@ -2592,16 +2599,16 @@ export function StackTile(props: TileRendererProps) {
 const TONES: Readonly<Record<string, FlowTone>> = { Kept: "good", Left: "bad" };
 
 export function FlowTile(props: TileRendererProps) {
-	const { answer, locale, messages, timeZone, slots } = props;
+	const { answer, locale, percentPlaces, messages, timeZone, slots } = props;
 	// Read and toned once an answer: a flow is read once a list, so a resize redoes only its layout.
 	const flow = useMemo(() => {
-		const read = answerFlow({ answer, locale, messages, timeZone, slots });
+		const read = answerFlow({ answer, locale, percentPlaces, messages, timeZone, slots });
 		const nodes = read.data.nodes.map((node) => {
 			const tone = TONES[node.label];
 			return tone === undefined ? node : { ...node, tone };
 		});
 		return { ...read, data: { ...read.data, nodes } };
-	}, [answer, locale, messages, timeZone, slots]);
+	}, [answer, locale, percentPlaces, messages, timeZone, slots]);
 	const draw = useCallback(
 		(env: Env) => flowChart(flow.data, { measure: flow.measure }, env),
 		[flow],
@@ -2611,10 +2618,10 @@ export function FlowTile(props: TileRendererProps) {
 
 // Account, plan, health and MRR: a dot an account in its plan's row, sized by MRR.
 export function SwarmTile(props: TileRendererProps) {
-	const { answer, locale, messages, timeZone, slots } = props;
+	const { answer, locale, percentPlaces, messages, timeZone, slots } = props;
 	const swarm = useMemo(
-		() => answerSwarm({ answer, locale, messages, timeZone, slots }),
-		[answer, locale, messages, timeZone, slots],
+		() => answerSwarm({ answer, locale, percentPlaces, messages, timeZone, slots }),
+		[answer, locale, percentPlaces, messages, timeZone, slots],
 	);
 	const draw = useCallback(
 		(env: Env) =>
@@ -3103,7 +3110,7 @@ before you divide one by the other, compare `answer.receipt` and `query`
 ([Cutback](../examples/cutback/comparison.tsx) does).
 
 Beside `data` and `options`: `widgetId`, `dashboardId`, `title`, `context` (the provider's),
-`locale`, `timeZone`, `messages`, `drill`, `link`, `slots`, `notes` and `fit`.
+`locale`, `percentPlaces`, `timeZone`, `messages`, `drill`, `link`, `slots`, `notes` and `fit`.
 
 ### Editing one where it is
 

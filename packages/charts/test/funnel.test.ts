@@ -112,7 +112,7 @@ describe("a funnel", () => {
 			undefined,
 			"50% of the first step",
 			"10% of the first step, 20% of the step before",
-			"8.0% of the first step, 80% of the step before",
+			"8% of the first step, 80% of the step before",
 		]);
 	});
 
@@ -179,7 +179,7 @@ describe("a funnel", () => {
 		const shares = of(draw(SIGNUPS), "share", "text").map((n) => [n.text, n.fill]);
 		expect(shares).toEqual([
 			["10% of all", TEXT.value.fill],
-			["8.0% of all", TEXT.tick.fill],
+			["8% of all", TEXT.tick.fill],
 		]);
 	});
 
@@ -219,7 +219,7 @@ describe("a funnel's summary", () => {
 		[
 			"names the overall share and the largest drop",
 			SIGNUPS,
-			"Funnel of People, 4 steps. Overall: Visited pricing to Paid, 8.0% continue. Largest drop: Started trial to Added a teammate, 20% continue.",
+			"Funnel of People, 4 steps. Overall: Visited pricing to Paid, 8% continue. Largest drop: Started trial to Added a teammate, 20% continue.",
 		],
 		["counts one step as one", [{ label: "Visited", value: 10 }], "Funnel of People, 1 step."],
 		[
@@ -248,7 +248,7 @@ describe("a funnel's summary", () => {
 			[
 				{ label: "A", value: 1000 },
 				{ label: "B", value: 500 },
-				{ label: "C", value: 250.2 },
+				{ label: "C", value: 250.02 },
 			],
 			"Funnel of People, 3 steps. Overall: A to C, 25% continue.",
 		],

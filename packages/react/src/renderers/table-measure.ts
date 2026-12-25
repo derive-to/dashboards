@@ -7,7 +7,6 @@ import {
 	type TileAnswer,
 } from "@derive-to/dashboards-core";
 import { isValue } from "../columns";
-import { formatFull } from "../headline";
 import { answerIds } from "./entries";
 import { difference, movedOf, readOf } from "./moved";
 import { daysBefore } from "./number-period";
@@ -35,6 +34,7 @@ import { valueText } from "./table-whole";
 
 type Asked = Pick<TileRendererProps, "answer" | "widget" | "messages"> & {
 	locale: string | undefined;
+	percentPlaces?: number | undefined;
 	/** The places of the rows drawn, when they are not all of them: only those are written out. */
 	drawn: readonly number[] | undefined;
 	/** The columns written in whole units (`wholeColumns`). */
@@ -71,7 +71,7 @@ function movedAt(
 	if (moved === undefined) return undefined;
 	const { went, ...rest } = moved;
 	const from = {
-		was: writerOf(asked, column, true)(was),
+		was: writerOf(asked, column)(was),
 		days: daysBefore(asked.over ?? asked.answer),
 	};
 	// The exact change is said only where the size is not it already.
@@ -115,17 +115,9 @@ function byPlace<T>(
 	);
 }
 
-/**
- * How a column's values are written: as a table writes any cell, but a rate whose change is
- * written beside it keeps the tenth of a point a headline's has (25.2%), since a change of
- * half a point beside "25%" reads as a number that did not move.
- */
-function writerOf(asked: Asked, column: ResultColumn, moved: boolean) {
-	const how = { whole: asked.whole, format: asked };
-	return moved && column.format === "percent"
-		? (cell: ResultCell) => formatFull(cell, column, asked)
-		: (cell: ResultCell) => valueText(cell, column, how);
-}
+/** How a column's values are written: as a table writes any cell. */
+const writerOf = (asked: Asked, column: ResultColumn) => (cell: ResultCell) =>
+	valueText(cell, column, { whole: asked.whole, format: asked });
 
 /** What `of` makes of a row that is no total: a total is drawn with no part of its own and no chart. */
 const unlessTotal =
@@ -189,7 +181,7 @@ function columnScale(
 function measure(asked: Asked, at: number, column: ResultColumn, draws: Draws): Measured {
 	const { rows } = asked.answer;
 	const places = asked.drawn ?? rows.map((_, place) => place);
-	const write = writerOf(asked, column, draws.before !== undefined);
+	const write = writerOf(asked, column);
 	const texts = new Map(places.map((place) => [place, write(rows[place]?.[at] ?? null)]));
 	const barred = draws.bar || draws.dot || draws.part !== undefined;
 	const centred = centredOf(rows, at, draws);

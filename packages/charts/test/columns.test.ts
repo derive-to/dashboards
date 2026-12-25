@@ -97,7 +97,10 @@ describe("what is stacked", () => {
 			{ arrange: "share" },
 			env,
 		);
-		expect(stopsOf(scene).map((s) => s.items.map((i) => i.value))).toEqual([[], ["33%", "67%"]]);
+		expect(stopsOf(scene).map((s) => s.items.map((i) => i.value))).toEqual([
+			[],
+			["33.33%", "66.67%"],
+		]);
 	});
 
 	it("ends a scale of shares at the whole: a level marked inside it is drawn, one past it is not", () => {

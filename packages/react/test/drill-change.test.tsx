@@ -75,15 +75,15 @@ describe("a Breakdown of the change", () => {
 			["Too expensive", 0.25, 0.2496, 0.0004],
 			[{ mark: "all" }, 0.246, 0.2508, -0.0048],
 		]);
-		// A rate and what it was keep the tenth of a point their change is written to, so a row
+		// A rate and what it was keep the decimals their change is written to, so a row
 		// adds up: "7.6%, was 12%, −4.1 pts" left the reader at 4.4.
 		expect(values()).toEqual([
 			"7.6% | 11.7% | −4.1 pts",
 			"28% | 24.8% | +3.2 pts",
 			// A move under a twentieth of a point is written to the figures that show it.
-			"25% | 25% | +0.04 pts",
+			"25% | 24.96% | +0.04 pts",
 		]);
-		expect(totals()).toEqual(["24.6% | 25.1% | −0.5 pts"]);
+		expect(totals()).toEqual(["24.6% | 25.08% | −0.48 pts"]);
 		// Each column says which period it is: the field, now, before, the change.
 		expect(screen.getAllByRole("columnheader").map((s) => s.textContent?.trim())).toEqual([
 			"Reason",
@@ -131,6 +131,29 @@ describe("a Breakdown of the change", () => {
 		// A float engine can answer a change of no number: it read "−NaN pts" and "+∞ pts".
 		const rate: ResultColumn = { ...change("float"), format: "percent", fraction: true };
 		expect(signedChange(size, rate, { locale: "en-US", messages: ENGLISH })).toBe("–");
+	});
+
+	it("writes a rate's change to the decimals the host asks of a percent", () => {
+		const rate: ResultColumn = { ...change("float"), format: "percent", fraction: true };
+		const said = (size: number, percentPlaces?: number) =>
+			signedChange(size, rate, { locale: "en-US", messages: ENGLISH, percentPlaces });
+		expect([said(0.02), said(0.02, 1), said(0.0004), said(0.0004, 1)]).toEqual([
+			"+2 pts",
+			"+2.0 pts",
+			"+0.04 pts",
+			"+0.04 pts",
+		]);
+	});
+
+	it.each([
+		[Number.NaN, 0.25, "+25 pts"],
+		[-1, 0.25, "+25 pts"],
+		[7, 0.25, "+25.000000 pts"],
+		[7, 4e-9, "+0.0000004 pts"],
+	])("takes %d decimals as the nearest count it can write", (percentPlaces, size, said) => {
+		const rate: ResultColumn = { ...change("float"), format: "percent", fraction: true };
+		const format = { locale: "en-US", messages: ENGLISH, percentPlaces };
+		expect(signedChange(size, rate, format)).toBe(said);
 	});
 
 	it("keeps the comparison and its total when the displayed groups are new", () => {

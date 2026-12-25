@@ -104,13 +104,12 @@ describe("a chart of a whole with parts folded into Other", () => {
 	});
 
 	// Found by the law above on CI (seed 289299820), which then let a picture grow by 1,024
-	// characters in all: six heads of 1,000 and a tail of 600 in a picture 764 wide, where Other's
-	// segment is 68 wide. "Other (60)" stands over it, as every label stands over its own, and
-	// none is tied. "Other (6000)" is 79 wide and does not, so it is tied to its segment by a
-	// leader, and with it every label on its line: seven leaders, 1,058 of the 1,071 characters
-	// the picture grew by.
+	// characters in all: six heads of 1,000 and a tail of 600 in a picture 868 wide. "Other (60)"
+	// stands over its segment, as every label stands over its own, and none is tied. "Other
+	// (6000)" is wider than the segment, so it is tied to it by a leader, and with it every label
+	// on its line: seven leaders, nearly all that the picture grew by.
 	it("grows a parts chart's picture by a leader for each segment and its counts' digits, no more, when the wider count ties its labels", () => {
-		const env = { width: 764, height: 240, measure: tableMeasure, locale: "en-US" };
+		const env = { width: 868, height: 240, measure: tableMeasure, locale: "en-US" };
 		const drawn = (count: number) =>
 			partsChart(
 				[...headsOf([1000, 1000, 1000, 1000, 1000, 1000]), ...tail(count)],

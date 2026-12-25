@@ -140,7 +140,7 @@ export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env)
 		return sizingOf(env, rowRule(all, options, against), { count: all.length, drawn });
 	}
 	// One percent writer for the chart, made when a share of a goal is first written.
-	const percent = (share: number) => percentText(env.locale)(share);
+	const percent = (share: number) => percentText(env)(share);
 	const says: Says = {
 		measure,
 		points: options.points ?? (options.goal === true ? measure.points : undefined),

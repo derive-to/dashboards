@@ -1,7 +1,7 @@
 import { alignedUnits, formatExact, nearestQuotient } from "@derive-to/dashboards-core";
 import { finiteOrNone } from "./clean";
 import { isCount, type Reading, readDigits } from "./digits";
-import { measure } from "./format";
+import { measure, type PercentStyle, percentStyle } from "./format";
 import { otherLast } from "./rows";
 import { addUp } from "./sum";
 import type { Reference, Series, Unseen, Value } from "./types";
@@ -148,15 +148,14 @@ export const addsUp = (series: readonly Series[]) =>
  * cannot see the picture does not take 25% for the amount. Shares of one whole add up. Every
  * chart that draws shares (areas and columns as shares, a stack of shares) names them by this.
  */
-export const shareMeasure = (label: string, locale?: string) =>
+export const shareMeasure = (label: string, as: PercentStyle = {}) =>
 	measure(`${label}, share of total`, {
-		percent: true,
+		...percentStyle(as),
 		additive: true,
-		...(locale === undefined ? {} : { locale }),
 	});
 
 /** The series as shares of each place's total, read as percents. */
-export function asShares(series: readonly Series[], places: number, locale?: string): Series[] {
+export function asShares(series: readonly Series[], places: number, as?: PercentStyle): Series[] {
 	const parts = shares(
 		series.map((s) => s.values),
 		places,
@@ -164,7 +163,7 @@ export function asShares(series: readonly Series[], places: number, locale?: str
 	return series.map((s, i) => {
 		// A share is a new number: the series' own texts and comparison period do not go with it.
 		const { previous: _previous, texts: _texts, ...rest } = s;
-		return { ...rest, values: parts[i] ?? [], measure: shareMeasure(s.measure.label, locale) };
+		return { ...rest, values: parts[i] ?? [], measure: shareMeasure(s.measure.label, as) };
 	});
 }
 

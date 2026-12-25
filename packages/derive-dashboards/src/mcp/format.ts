@@ -1,6 +1,6 @@
 // How tool answers read to a model: a short table it can quote, a sentence when there is
 // nothing to show, and every refusal as the code, the reason and what to do instead.
-import type { QueryAnswer, ResultColumn } from "@derive-to/dashboards-core";
+import { numberWriters, type QueryAnswer, type ResultColumn } from "@derive-to/dashboards-core";
 import { EngineError } from "@derive-to/dashboards-core/engine";
 import { HttpError } from "../http";
 
@@ -14,6 +14,9 @@ export type ToolResult = {
 /** The most rows a table shows the model; the rest are counted, and all are in the structured answer. */
 const SHOWN = 30;
 
+/** Writes a percent as every tile does, in English, as the rest of a tool's words are. */
+const writer = numberWriters()("en-US");
+
 /** At most one decimal, without a trailing ".0": 64.3, 12, 0.5. */
 const short = (value: number) => String(Math.round(value * 10) / 10);
 
@@ -24,10 +27,9 @@ const DURATION = [
 	["s", 1],
 ] as const;
 
-/** A percent or a duration as a person reads it (64.3%, 3.2 d); anything else as its digits. */
+/** A percent or a duration as a person reads it (64.29%, 3.2 d); anything else as its digits. */
 function formatted(value: number, column: ResultColumn | undefined): string | undefined {
-	if (column?.format === "percent")
-		return `${short(column.fraction === true ? value * 100 : value)}%`;
+	if (column?.format === "percent") return writer.text(value, column);
 	if (column?.format === "duration") {
 		const [unit, size] = DURATION.find(([, n]) => Math.abs(value) >= n) ?? DURATION[3];
 		return `${short(value / size)} ${unit}`;

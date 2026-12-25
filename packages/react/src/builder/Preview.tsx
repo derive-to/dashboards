@@ -43,7 +43,7 @@ export function Body({
 	tile: TileAnswer | undefined;
 	widget: Widget;
 }): ReactNode {
-	const { renderers, locale, messages } = useDashboards();
+	const { renderers, locale, percentPlaces, messages } = useDashboards();
 	// The dashboard's book, so a value wears here the colour it wears on the board's tiles.
 	const colours = useContext(SeriesSlotsContext);
 	const slots = useContext(SlotsContext);
@@ -63,7 +63,7 @@ export function Body({
 	return (
 		<Renderer
 			{...{ answer: tile, widget, messages, timeZone: timezone }}
-			{...given({ slots: colours, locale })}
+			{...given({ slots: colours, locale, percentPlaces })}
 		/>
 	);
 }
@@ -73,7 +73,7 @@ export function Body({
  * that is all it needs, else that query's rows.
  */
 function SlotTile(a: { slots: BuiltSlots; b: Builder; tile: TileAnswer; widget: Widget }) {
-	const { renderers, locale, messages } = useDashboards();
+	const { renderers, locale, percentPlaces, messages } = useDashboards();
 	const { slots, b, tile } = a;
 	const { query } = b.state;
 	const Renderer = rendererOf(renderers, a.widget.kind);
@@ -88,14 +88,14 @@ function SlotTile(a: { slots: BuiltSlots; b: Builder; tile: TileAnswer; widget: 
 			widget={widget}
 			messages={messages}
 			timeZone={tile.receipt.calendar.timezone}
-			{...(locale === undefined ? {} : { locale })}
+			{...given({ locale, percentPlaces })}
 		/>
 	);
 }
 
 /** The rows under the chart, as the table a tile draws, so the numbers can be read exactly. */
 function Data({ tile, widget }: { tile: TileAnswer; widget: Widget }) {
-	const { locale, messages } = useDashboards();
+	const { locale, percentPlaces, messages } = useDashboards();
 	// A total row stands for every group: it is no row of data of its own.
 	const data = tile.rows.filter((row) => !row.some((cell) => isTotal(cell)));
 	return (
@@ -110,7 +110,7 @@ function Data({ tile, widget }: { tile: TileAnswer; widget: Widget }) {
 					widget={widget}
 					messages={messages}
 					timeZone={tile.receipt.calendar.timezone}
-					{...(locale === undefined ? {} : { locale })}
+					{...given({ locale, percentPlaces })}
 				/>
 			</div>
 		</div>

@@ -29,7 +29,7 @@ import { wholeColumns } from "./table-whole";
  * table draws its first rows, and more with each press of its button.
  */
 function useRows(tile: Drawn, sort: Sort | undefined) {
-	const { answer, widget, locale, messages, over } = tile;
+	const { answer, widget, locale, percentPlaces, messages, over } = tile;
 	const { columns, rows } = answer;
 	const { limit, first, drawMore, drawFirst } = useRowLimit(answer, tile.fit);
 	const order = useMemo(
@@ -42,8 +42,9 @@ function useRows(tile: Drawn, sort: Sort | undefined) {
 	// Which columns of amounts are large throughout, and so written in whole units.
 	const whole = useMemo(() => wholeColumns({ answer, widget, locale }), [answer, widget, locale]);
 	const measured = useMemo(
-		() => measuredOf({ answer, widget, locale, messages, drawn: written, whole, over }),
-		[answer, widget, locale, messages, written, whole, over],
+		() =>
+			measuredOf({ answer, widget, locale, percentPlaces, messages, drawn: written, whole, over }),
+		[answer, widget, locale, percentPlaces, messages, written, whole, over],
 	);
 	// The rows a reader counts: Other and a total are not among them, drawn or not.
 	const plain = useMemo(() => rows.filter((cells) => !isSummary(cells)).length, [rows]);

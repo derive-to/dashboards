@@ -56,7 +56,7 @@ export function densityChart(
 		paints,
 		grouped: read.grouped,
 		missing: read.given - read.all.length,
-		percent: percentText(env.locale),
+		percent: percentText(env),
 		words,
 		env,
 	};

@@ -37,7 +37,7 @@ export function funnelChart(given: readonly FunnelStep[], options: FunnelOptions
 		const drawn = steps.some((step) => step.value !== null);
 		return sizingOf(env, rowRule(options), { count: steps.length, drawn });
 	}
-	const percent = percentText(env.locale);
+	const percent = percentText(env);
 	const flow = flowOf(steps, { measure, percent });
 	const layout = layoutOf(steps, options, env);
 	const { frame, kept, plot } = layout;

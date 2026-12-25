@@ -1,9 +1,8 @@
-import type { DurationUnit, StoredQuery } from "@derive-to/dashboards-core";
+import { type DurationUnit, PLACES_MOST, type StoredQuery } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
 import { ChoiceMenu } from "../filters/choice-menu";
 import { Input } from "../primitives";
-import { PLACES_MOST } from "./entries";
 import { FilterList, type Target } from "./Filters";
 import { Inline } from "./inline";
 import { sourceIn } from "./labels";

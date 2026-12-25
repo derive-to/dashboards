@@ -3,6 +3,7 @@ import {
 	COLUMN_MOST,
 	type ColumnSetting,
 	type DurationUnit,
+	PLACES_MOST,
 } from "@derive-to/dashboards-core";
 import { type ReactNode, useRef, useState } from "react";
 import { useDashboards } from "../context";
@@ -13,7 +14,6 @@ import { Input } from "../primitives";
 import type { ColumnEdit } from "./edit";
 
 const UNITS: readonly DurationUnit[] = ["day", "hour", "minute", "second"];
-const PLACES_MOST = 6;
 
 /** A thing a menu does: it closes the menu, then does it. */
 export function MenuStep(props: { label: string; off?: boolean; onPick: () => void }) {

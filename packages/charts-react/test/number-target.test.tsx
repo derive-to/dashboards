@@ -110,7 +110,7 @@ describe("a number tile with a target", () => {
 		expect(drawn.arc).toBeTruthy();
 		// One arc, no columns of weeks: the trend is not drawn.
 		expect(drawn.columns).toBe(1);
-		expect(drawn.line).toBe("72% of Goal 500");
+		expect(drawn.line).toBe("72.4% of Goal 500");
 	});
 
 	it("reads both figures from the whole range, never a week", () => {
@@ -119,7 +119,7 @@ describe("a number tile with a target", () => {
 
 	it("draws a ring with no time at all, where there is no trend to give way", () => {
 		const drawn = draw(once(SIGNUPS, GOAL, [362, 500]), TARGETED);
-		expect([drawn.ring, drawn.track, drawn.line]).toEqual([true, 1, "72% of Goal 500"]);
+		expect([drawn.ring, drawn.track, drawn.line]).toEqual([true, 1, "72.4% of Goal 500"]);
 	});
 
 	it("draws the arc in the chart's colour under a limit, and the bad colour past it", () => {

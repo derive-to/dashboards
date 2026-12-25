@@ -2,9 +2,9 @@ import type { DrillCrumb, DrillSummary, ResolvedRange } from "@derive-to/dashboa
 import { type ReactNode, useContext, useEffect, useId, useRef } from "react";
 import { bucketName } from "../bucket-name";
 import { useDashboards } from "../context";
-import { formatCell, formatInstant, formatInstantAt } from "../format";
+import { formatCell, formatInstant, formatInstantAt, shareText } from "../format";
 import { spansYears } from "../format-time";
-import { formatFull, formatHeadline } from "../headline";
+import { formatHeadline } from "../headline";
 import { ShareButton } from "../Share";
 import { Beside } from "./Beside";
 import { countOf, countText } from "./counts";
@@ -349,15 +349,15 @@ function rowsLine(summary: DrillSummary, format: Format): string | undefined {
 }
 
 /** The share as one sentence, for a screen reader: "58% of this chart's total of 3,654". */
-function shareText(summary: DrillSummary, parent: string | undefined, format: Format) {
+function shareSaid(summary: DrillSummary, parent: string | undefined, format: Format) {
 	const share = summary.share;
 	if (share === undefined) return null;
-	const percent = formatCell(share.value, { format: "percent", fraction: true }, format);
+	const percent = shareText(share.value, format);
 	const { messages } = format;
 	if (share.of === "tile") {
 		const total = share.total;
 		if (total !== undefined && messages.drillShareOfChart !== undefined)
-			return messages.drillShareOfChart(percent, formatFull(total, valueColumn(summary), format));
+			return messages.drillShareOfChart(percent, formatCell(total, valueColumn(summary), format));
 	}
 	const metric = summary.column?.label;
 	const tile = metric === undefined ? undefined : messages.drillMetricTotal?.(metric);
@@ -398,9 +398,9 @@ function wholeText(summary: DrillSummary, parent: string | undefined, format: Fo
 function Share(props: { summary: DrillSummary; parent: string | undefined }) {
 	const format = useDashboards();
 	const share = props.summary.share;
-	const said = shareText(props.summary, props.parent, format);
+	const said = shareSaid(props.summary, props.parent, format);
 	if (share === undefined || said === null) return null;
-	const percent = formatCell(share.value, { format: "percent", fraction: true }, format);
+	const percent = shareText(share.value, format);
 	return (
 		<p className="dd-drill-share">
 			<span aria-hidden="true">
@@ -450,7 +450,7 @@ export function Value({
 	onRefresh: () => void;
 }) {
 	const format = useDashboards();
-	const value = formatFull(summary.value, valueColumn(summary), format);
+	const value = formatCell(summary.value, valueColumn(summary), format);
 	// The panel's large number is a headline, as the tile's it was opened from: an amount of a
 	// thousand or more in whole units, and in full a pointer away.
 	const headline = formatHeadline(summary.value, valueColumn(summary), format);

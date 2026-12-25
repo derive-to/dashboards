@@ -110,7 +110,7 @@ function saidOf(data: Parted, at: Saying) {
 	const { layout, roomy } = at;
 	const keys = new Set(layout.cells.map((cell) => cell.key));
 	const shown = roomy ? data.rows.filter((row) => keys.has(keyOf(row))) : [];
-	const percent = percentText(at.env.locale);
+	const percent = percentText(at.env);
 	const other = layout.cells.find((cell) => cell.other);
 	const summary = describeTreemap(
 		{

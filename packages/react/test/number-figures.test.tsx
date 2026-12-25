@@ -149,11 +149,11 @@ const changes = () =>
 
 describe("a number tile", () => {
 	it("shows a calc large when its query has one and its widget names nothing, with no second figure", () => {
-		expect(figures({})).toEqual(["29.9%", undefined]);
+		expect(figures({})).toEqual(["29.86%", undefined]);
 	});
 
 	it("shows the entry its widget names large, and a second one under it beside its label", () => {
-		expect(figures({ value: "m1", secondary: "c1" })).toEqual(["5,838", "30% Save rate"]);
+		expect(figures({ value: "m1", secondary: "c1" })).toEqual(["5,838", "29.86% Save rate"]);
 		cleanup();
 		expect(figures({ value: "m2", secondary: "m1" })).toEqual(["$132,138", "5,838 Sessions"]);
 	});
@@ -165,13 +165,13 @@ describe("a number tile", () => {
 	});
 
 	it("keeps its measure large when its widget names the query's one calc as the second figure", () => {
-		expect(figures({ secondary: "c1" })).toEqual(["5,838", "30% Save rate"]);
+		expect(figures({ secondary: "c1" })).toEqual(["5,838", "29.86% Save rate"]);
 	});
 
 	it("reads an entry named as the widget's query names it, as well as by its place in the answer", () => {
 		expect(figures({ value: "n", secondary: "rate" }, answer, OWN_IDS)).toEqual([
 			"5,838",
-			"30% Save rate",
+			"29.86% Save rate",
 		]);
 		cleanup();
 		expect(figures({ value: "boost", secondary: "n" }, answer, OWN_IDS)).toEqual([
@@ -203,17 +203,17 @@ describe("a number tile", () => {
 	});
 
 	it("passes over a name that reaches a group: only a value is a figure", () => {
-		expect(figures({ value: "d1", secondary: "d1" }, grouped)).toEqual(["29.9%", undefined]);
+		expect(figures({ value: "d1", secondary: "d1" }, grouped)).toEqual(["29.86%", undefined]);
 	});
 
 	it("writes the period before under the number it is of, over the second figure", () => {
 		figures({ value: "m1", secondary: "c1" }, compared);
 		expect(drawn()).toEqual(["dd-number-value", "dd-number-before", "dd-number-secondary"]);
-		expect(document.querySelector(".dd-number-before")?.textContent).toBe("↑ up 17% from 5,000");
+		expect(document.querySelector(".dd-number-before")?.textContent).toBe("↑ up 16.76% from 5,000");
 	});
 
 	it("falls back to its own choice when the entry named to show large is not in the answer", () => {
-		expect(figures({ value: "gone", secondary: "m1" })).toEqual(["29.9%", "5,838 Sessions"]);
+		expect(figures({ value: "gone", secondary: "m1" })).toEqual(["29.86%", "5,838 Sessions"]);
 	});
 });
 

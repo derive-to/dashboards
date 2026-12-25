@@ -93,15 +93,15 @@ describe("an interval chart", () => {
 
 	it("writes after each interval its estimate, then the interval in grey", () => {
 		expect(texts(scene, "value")).toEqual([
-			"0.8% (−2.4% to 4.0%)",
+			"0.8% (−2.4% to 4%)",
 			"4.2% (1.1% to 7.3%)",
-			"1.5% (−1.0% to 4.0%)",
-			"−3.0% (−5.9% to −0.2%)",
-			"2.0% (−0.5% to 4.5%)",
+			"1.5% (−1% to 4%)",
+			"−3% (−5.9% to −0.2%)",
+			"2% (−0.5% to 4.5%)",
 		]);
 		expect(first(of(scene, "value", "text")).runs).toEqual([
 			{ text: "0.8%" },
-			{ text: " (−2.4% to 4.0%)", fill: MUTED, weight: 500 },
+			{ text: " (−2.4% to 4%)", fill: MUTED, weight: 500 },
 		]);
 	});
 
@@ -241,12 +241,12 @@ describe("an interval chart", () => {
 		[
 			"which rows are clear of the line and on which side, and how many are not settled",
 			lift,
-			"Interval chart of Lift, each estimate with its 95% interval, 5 rows. Judged by No change, at 0%. Clear above it, which is better: B (4.2%). Clear below it, which is worse: D (−3.0%). Not settled: 3 rows.",
+			"Interval chart of Lift, each estimate with its 95% interval, 5 rows. Judged by No change, at 0%. Clear above it, which is better: B (4.2%). Clear below it, which is worse: D (−3%). Not settled: 3 rows.",
 		],
 		[
 			"neither better nor worse of a measure that does not say",
 			share,
-			"Interval chart of Share, each estimate with its 95% interval, 5 rows. Judged by No change, at 0%. Clear above it: B (4.2%). Clear below it: D (−3.0%). Not settled: 3 rows.",
+			"Interval chart of Share, each estimate with its 95% interval, 5 rows. Judged by No change, at 0%. Clear above it: B (4.2%). Clear below it: D (−3%). Not settled: 3 rows.",
 		],
 	])("says %s", (_name, reads, summary) => {
 		expect(drawn({ measure: reads }).summary).toBe(summary);
@@ -326,7 +326,7 @@ describe("an interval chart", () => {
 		const partly = drawn({}, rows);
 		expect(of(partly, "band", "rect").map((band) => band.key)).toEqual(["Whole"]);
 		expect(dots(partly)).toEqual({ Whole: GOOD, "No low": MUTED, "No high": MUTED });
-		expect(texts(partly, "value")).toEqual(["4.0% (1.0% to 7.0%)", "3.0%", "5.0%"]);
+		expect(texts(partly, "value")).toEqual(["4% (1% to 7%)", "3%", "5%"]);
 		expect(stopsOf(partly).map((stop) => [stop.note, stop.items.map((item) => item.key)])).toEqual([
 			["clear of No change, better", ["value", "low", "high"]],
 			["no 95% interval", ["value"]],

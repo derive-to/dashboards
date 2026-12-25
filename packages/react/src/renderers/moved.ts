@@ -1,9 +1,12 @@
 import {
 	cellDigits,
 	currencyOf,
+	displayOf,
+	isRecord,
 	MINUS,
 	type ResultCell,
 	type ResultColumn,
+	wholePlaces,
 } from "@derive-to/dashboards-core";
 import { amountExact, pointsExact, pointsText, type Went, wentFor } from "../change-text";
 import { formatCell, numberSent } from "../format";
@@ -18,10 +21,11 @@ import { type Difference, exactDifference, exactDigits } from "./exact";
 
 /** What a change is written with: the widget (whether amounts are written in full), and the words and the locale. */
 type MovedFormat = {
-	widget: { display?: unknown };
+	widget: { kind?: string; display?: unknown };
 	messages: Messages;
 	locale?: string | undefined;
 	timeZone?: string | undefined;
+	percentPlaces?: number | undefined;
 };
 
 /**
@@ -118,11 +122,17 @@ export function difference(
 const rateSize = (delta: Difference, column: ResultColumn): number | undefined =>
 	column.format === "percent" ? numberOf(delta.written ?? delta.size) : undefined;
 
-/** The least share worth writing: under a twentieth of a percent it would read as no change. */
-const LEAST_SHARE = 0.0005;
-
 /** The share from which the amount says more: a hundredfold is 10,000%, which no one takes in. */
 const MOST_SHARE = 100;
+
+/** The places a change is written to: this tile's own (`display.changePlaces`), else the provider's for a percent. */
+function changePlaces({ widget, percentPlaces }: MovedFormat): number | undefined {
+	const own = widget.kind === "number" && isRecord(widget.display) ? widget.display : {};
+	return displayOf("number", own).changePlaces ?? percentPlaces;
+}
+
+/** The least share worth writing: half a unit of the last place it is written to, which is two unless asked. */
+const leastShare = (places = 2) => 0.5 / 10 ** (wholePlaces(places) + 2);
 
 /**
  * An amount's change as a share of where it was ("14%"), written as any percent is: none from
@@ -135,8 +145,10 @@ function shareText(size: ResultCell, was: ResultCell, props: MovedFormat): strin
 	if (moved === undefined || base === undefined || base <= 0) return undefined;
 	const share = moved / base;
 	// Too small to write, a hundredfold or more, or past what a number holds: the amount says it.
-	if (!(share >= LEAST_SHARE) || share >= MOST_SHARE) return undefined;
-	return formatCell(share, { format: "percent", fraction: true }, props);
+	const places = changePlaces(props);
+	if (!(share >= leastShare(places)) || share >= MOST_SHARE) return undefined;
+	const column = { format: "percent", fraction: true } as const;
+	return formatCell(share, places === undefined ? column : { ...column, places }, props);
 }
 
 /** What a move is written for: its column, the tile, and the headline it stands beside. */
@@ -157,7 +169,7 @@ function amountMoved(size: ResultCell, at: MovedAt): string {
 function movedText(delta: Difference, was: ResultCell, at: MovedAt) {
 	const { column, props } = at;
 	const rate = rateSize(delta, column);
-	if (rate !== undefined) return pointsText(rate, column, props);
+	if (rate !== undefined) return pointsText(rate, column, props, changePlaces(props));
 	return shareText(delta.size, was, props) ?? amountMoved(delta.size, at);
 }
 

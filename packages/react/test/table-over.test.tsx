@@ -188,7 +188,7 @@ describe("a dot against the total", () => {
 });
 
 describe("how a value moved against the period before", () => {
-	it("is written after the value, with the rate to a tenth: which way, how far, and the whole of it in words", () => {
+	it("is written after the value, with the rate: which way, how far, and the whole of it in words", () => {
 		table({ change: ["m3"] });
 		expect(textAt(0, 3)).toContain("28.8%");
 		expect(part(0, 3, ".dd-table-moved [aria-hidden]")?.textContent).toBe("↓ 1.2 pts");
@@ -201,8 +201,8 @@ describe("how a value moved against the period before", () => {
 	it("keeps the room of a row that did not move, and writes the total's as its rows'", () => {
 		table({ change: ["m3"] });
 		expect(part(1, 3, ".dd-table-moved")?.textContent).toBe("");
-		expect(textAt(2, 3)).toContain("22.7%");
-		expect(part(2, 3, ".dd-table-moved [aria-hidden]")?.textContent).toBe("↓ 0.7 pts");
+		expect(textAt(2, 3)).toContain("22.67%");
+		expect(part(2, 3, ".dd-table-moved [aria-hidden]")?.textContent).toBe("↓ 0.66 pts");
 	});
 
 	it("is not written for a table that compares with no period", () => {

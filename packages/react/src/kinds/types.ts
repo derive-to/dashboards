@@ -136,6 +136,8 @@ export type Frame = {
 	dashboardId?: string;
 	title: string;
 	locale?: string;
+	/** The provider's `percentPlaces`. */
+	percentPlaces?: number;
 	messages: Messages;
 	/** The zone the dashboard's days are cut in. */
 	timeZone?: string;
@@ -176,6 +178,8 @@ export type EditorProps<K extends AnyKind> = {
 	context: KindContext<K>;
 	messages: Messages;
 	locale?: string;
+	/** The provider's `percentPlaces`. */
+	percentPlaces?: number;
 };
 
 /** What a tile's own rows are asked for: all they depend on, as one key and in parts. */

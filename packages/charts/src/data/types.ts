@@ -139,6 +139,8 @@ export type Env = {
 	height: number;
 	measure: TextMeasurer;
 	locale?: string;
+	/** The decimals of a share the chart works out; without it a percent is written as any is. */
+	percentPlaces?: number;
 	words?: Words;
 	/**
 	 * Only the height the picture asks for is wanted (`Scene.natural`), to size a box that cannot

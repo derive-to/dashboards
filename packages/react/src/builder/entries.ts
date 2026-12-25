@@ -1,4 +1,9 @@
-import type { DurationUnit, EntryId, StoredQuery } from "@derive-to/dashboards-core";
+import {
+	type DurationUnit,
+	type EntryId,
+	type StoredQuery,
+	wholePlaces,
+} from "@derive-to/dashboards-core";
 import { type BuilderState, withQuery } from "./base";
 import type { Meta } from "./labels";
 import { statisticsOf } from "./options";
@@ -46,9 +51,6 @@ export function setStatistic(
 	return withQuery(meta, state, { ...query, measures });
 }
 
-/** The most decimal places a person can ask for. */
-export const PLACES_MOST = 6;
-
 /**
  * How a measure's values are written: the decimal places and, for a duration, the unit. Each
  * left out, or out of range, goes back to what the library chooses.
@@ -69,7 +71,7 @@ export function writeMeasure(
 		const places =
 			next.places === undefined || !Number.isFinite(next.places)
 				? undefined
-				: Math.min(PLACES_MOST, Math.max(0, Math.round(next.places)));
+				: wholePlaces(next.places);
 		return {
 			...plain,
 			...(places === undefined ? {} : { places }),

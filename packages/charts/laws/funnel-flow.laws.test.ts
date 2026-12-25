@@ -23,7 +23,7 @@ describe("the flow through a funnel", () => {
 
 	/** The flow the chart works out from some steps, as it is given them, read by a measure. */
 	const flowFrom = (list: readonly FunnelStep<Value>[], reads: Measure) =>
-		flowOf(cleaned(list, reads), { measure: reads, percent: percentText("en-US") });
+		flowOf(cleaned(list, reads), { measure: reads, percent: percentText({ locale: "en-US" }) });
 
 	it("gives each step's value back from its rate and the step before, and its share and the first", () => {
 		fc.assert(

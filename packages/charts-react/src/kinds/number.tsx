@@ -78,7 +78,7 @@ export function coursePlan(props: TileRendererProps): Plan | undefined {
 
 /** The course beside the number: a chart in the dashboards' course box, filling it. */
 function Course({ props, plan }: { props: TileRendererProps; plan: Plan }) {
-	const { messages, locale, widget, drill } = props;
+	const { messages, locale, percentPlaces, widget, drill } = props;
 	const words = useMemo(() => chartWords(messages), [messages]);
 	const select = useMemo(() => selectOf({ drill, messages }, plan), [drill, messages, plan]);
 	return (
@@ -89,6 +89,7 @@ function Course({ props, plan }: { props: TileRendererProps; plan: Plan }) {
 			caption={messages.chartTable({ title: widget.title, kind: plan.drew, points: plan.points })}
 			noValue={messages.noValue}
 			{...(locale === undefined ? {} : { locale })}
+			{...(percentPlaces === undefined ? {} : { percentPlaces })}
 			{...select}
 		/>
 	);
@@ -119,7 +120,7 @@ function Ring({
 	props: TileRendererProps;
 	ring: { target: NumberTarget; measure: Measure };
 }) {
-	const { messages, locale } = props;
+	const { messages, locale, percentPlaces } = props;
 	const { target, measure } = ring;
 	const label = target.target.column.label;
 	const words = useMemo(() => {
@@ -138,6 +139,7 @@ function Ring({
 			words={words}
 			noValue={messages.noValue}
 			{...(locale === undefined ? {} : { locale })}
+			{...(percentPlaces === undefined ? {} : { percentPlaces })}
 		/>
 	);
 }
@@ -147,7 +149,7 @@ function Ring({
  * the value it shows large, when it has one.
  */
 export function NumberTile(props: TileRendererProps) {
-	const { answer, slots, locale, messages, widget } = props;
+	const { answer, slots, locale, percentPlaces, messages, widget } = props;
 	const ring = useMemo(
 		() =>
 			ringOf({
@@ -155,8 +157,9 @@ export function NumberTile(props: TileRendererProps) {
 				messages,
 				widget,
 				...(locale === undefined ? {} : { locale }),
+				...(percentPlaces === undefined ? {} : { percentPlaces }),
 			}),
-		[answer, locale, messages, widget],
+		[answer, locale, percentPlaces, messages, widget],
 	);
 	// The plan is made again only when the answer or how it reads changes, so its `draw` is stable.
 	const plan = useMemo(
@@ -167,8 +170,9 @@ export function NumberTile(props: TileRendererProps) {
 				widget,
 				...(slots === undefined ? {} : { slots }),
 				...(locale === undefined ? {} : { locale }),
+				...(percentPlaces === undefined ? {} : { percentPlaces }),
 			}),
-		[answer, slots, locale, messages, widget],
+		[answer, slots, locale, percentPlaces, messages, widget],
 	);
 	if (ring !== undefined)
 		return <DashboardsNumber {...props} course={<Ring props={props} ring={ring} />} ring />;

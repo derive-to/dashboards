@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DISPLAY_HELP, DISPLAY_OPTIONS } from "../document/display";
+import { PLACES_MOST } from "../format/number";
 import { commandSchema } from "./commands";
 import { picksSchema } from "./picks";
 import { wireQuerySchema } from "./query";
@@ -37,6 +38,7 @@ const OPTION_TYPES: Record<string, JsonSchema> = {
 	text: { type: "string" },
 	zone: { type: "string" },
 	link: { type: "string", pattern: "^/(?![/\\\\])" },
+	places: { type: "integer", minimum: 0, maximum: PLACES_MOST },
 	texts: { type: "array", items: { type: "string" } },
 	comparisons: {
 		type: "object",

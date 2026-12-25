@@ -112,6 +112,7 @@ export const settingsProps = {
 	kinds: prop<Value<Settings, "kinds">>(Array),
 	renderers: prop<Value<Settings, "renderers">>(Object),
 	locale: { type: String },
+	percentPlaces: { type: Number },
 	messages: prop<Value<Settings, "messages">>(Object),
 	viewerKey: { type: String },
 	memory: prop<Value<Settings, "memory">>(Object),

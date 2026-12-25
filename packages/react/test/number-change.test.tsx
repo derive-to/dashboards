@@ -40,11 +40,19 @@ const answer = (column: ResultColumn, now: ResultCell, before: Before) =>
 		},
 	}) as unknown as TileAnswer;
 
-const said = (column: ResultColumn, now: ResultCell, before: Before) => {
+const said = (
+	column: ResultColumn,
+	now: ResultCell,
+	before: Before,
+	asked: { changePlaces?: number; percentPlaces?: number } = {},
+) => {
+	const { changePlaces, ...host } = asked;
+	const display = changePlaces === undefined ? {} : { display: { changePlaces } };
 	const { container } = render(
 		<NumberTile
 			answer={answer(column, now, before)}
-			widget={{ kind: "number", title: column.label, queries: {} }}
+			widget={{ kind: "number", title: column.label, queries: {}, ...display }}
+			{...host}
 			locale="en-US"
 			messages={ENGLISH}
 		/>,
@@ -54,9 +62,22 @@ const said = (column: ResultColumn, now: ResultCell, before: Before) => {
 };
 
 describe("the change against the period before", () => {
+	it("is written to the places asked for, on the tile or by the host", () => {
+		const amount = (asked: { changePlaces?: number; percentPlaces?: number }) =>
+			said(REVENUE, decimal("3651"), { was: decimal("3189") }, asked).text;
+		expect(amount({ percentPlaces: 1 })).toBe("↑ up 14.5% from 3,189");
+		expect(amount({ changePlaces: 2 })).toBe("↑ up 14.49% from 3,189");
+		expect(amount({ changePlaces: 0, percentPlaces: 1 })).toBe("↑ up 14% from 3,189");
+		// A rate moves in points, and a move under the places asked for is never none.
+		const rate = (now: number, was: number, changePlaces: number) =>
+			said(RATE, now, { was }, { changePlaces }).text;
+		expect(rate(0.5, 0.48, 2)).toBe("↑ up 2.00 pts from 48%");
+		expect(rate(0.503, 0.5, 0)).toBe("↑ up less than 1 pt from 50%");
+	});
+
 	it("says which way, by what share of where it was, and from what", () => {
 		const { text, moved } = said(REVENUE, decimal("3651"), { was: decimal("3189") });
-		expect(text).toBe("↑ up 14% from 3,189");
+		expect(text).toBe("↑ up 14.49% from 3,189");
 		expect(moved?.dataset["way"]).toBe("up");
 		// The change as an amount, exact, a pointer away.
 		expect(moved?.getAttribute("title")).toBe("+462");
@@ -84,15 +105,15 @@ describe("the change against the period before", () => {
 				messages={ENGLISH}
 			/>,
 		);
-		expect(container.querySelector(".dd-number-whole")?.textContent).toBe("24.6%");
+		expect(container.querySelector(".dd-number-whole")?.textContent).toBe("24.62%");
 		expect(container.querySelector(".dd-number-before")?.textContent).toBe(
-			"↓ down 0.5 pts from 25.1%",
+			"↓ down 0.5 pts from 25.12%",
 		);
 	});
 
 	it("writes what a large amount was in whole units, as its headline is", () => {
 		const { text } = said(REVENUE, decimal("1487340.03"), { was: decimal("1300000.55") });
-		expect(text).toBe("↑ up 14% from 1,300,001");
+		expect(text).toBe("↑ up 14.41% from 1,300,001");
 	});
 
 	it("says the amount where a share says nothing: from nothing, or too small a share to write", () => {
@@ -114,7 +135,7 @@ describe("the change against the period before", () => {
 	it("names the period before by its length, when it is the one just before", () => {
 		const before = { from: "2026-05-23T00:00:00Z", to: "2026-08-22T00:00:00Z" };
 		const { text } = said(REVENUE, decimal("3651"), { was: decimal("3189"), range: before });
-		expect(text).toBe("↑ up 14% from 3,189 in the 13 weeks before");
+		expect(text).toBe("↑ up 14.49% from 3,189 in the 13 weeks before");
 	});
 
 	it("names it too when the answer runs to now and the period before stops at the same point in its own days", () => {
@@ -234,7 +255,7 @@ describe("a change too small, or of values that are no numbers", () => {
 		["four hundredths down", 0.4196, 0.42, "↓ down 0.04 pts from 42%"],
 		["a thousandth of a point", 0.42001, 0.42, "↑ up less than 0.01 pts from 42%"],
 		["a ten-millionth of a point", 0.440000001, 0.44, "↑ up less than 0.01 pts from 44%"],
-		["a twentieth, the least written to a tenth", 0.4205, 0.42, "↑ up 0.1 pts from 42%"],
+		["a twentieth", 0.4205, 0.42, "↑ up 0.05 pts from 42%"],
 	])(
 		"writes a rate's move of %s to the figures a reader takes in, never as 0 pts and never as 1E−7 pts",
 		(_what, now, was, text) => {
@@ -248,7 +269,7 @@ describe("a change too small, or of values that are no numbers", () => {
 	});
 
 	it.each([
-		["past a tenth", 0.4427, 0.42, "↑ up 2.3 pts from 42%", "+2.27 pts"],
+		["past a tenth, to a hundredth", 0.4427, 0.42, "↑ up 2.27 pts from 42%", "+2.27 pts"],
 		[
 			"too small to write",
 			0.42001,
@@ -326,7 +347,7 @@ describe("a change too small, or of values that are no numbers", () => {
 
 	it("reads a number a driver sent as text as the headline does: its change is not lost", () => {
 		const line = said(REVENUE, "120", { was: "90" });
-		expect(line.text).toBe("↑ up 33% from 90");
+		expect(line.text).toBe("↑ up 33.33% from 90");
 		expect(line.moved?.getAttribute("title")).toBe("+30");
 	});
 
@@ -366,10 +387,10 @@ describe("a change too small, or of values that are no numbers", () => {
 	});
 
 	it("rounds a rate's move by its written digits, whatever the rate it moved from", () => {
-		// Half a tenth of a point is a tenth: as floats, 0.9005 less 0.9 falls just under it.
-		expect(said(RATE, 0.9005, { was: 0.9 }).text).toBe("↑ up 0.1 pts from 90%");
+		// Half a tenth of a point is written as that: as floats, 0.9005 less 0.9 falls just under it.
+		expect(said(RATE, 0.9005, { was: 0.9 }).text).toBe("↑ up 0.05 pts from 90%");
 		cleanup();
-		expect(said(RATE, 0.4205, { was: 0.42 }).text).toBe("↑ up 0.1 pts from 42%");
+		expect(said(RATE, 0.4205, { was: 0.42 }).text).toBe("↑ up 0.05 pts from 42%");
 	});
 
 	it("writes what the number was as the headline is written, so the two read on one scale", () => {
@@ -440,9 +461,9 @@ describe("the change line's words", () => {
 			/>,
 		);
 		const line = container.querySelector(".dd-number-before");
-		expect(line?.textContent).toBe("↑ up gegenüber 3,189: 14%");
+		expect(line?.textContent).toBe("↑ up gegenüber 3,189: 14.49%");
 		// The size is still the part set apart, wherever the sentence puts it.
-		expect(line?.querySelector(".dd-number-moved")?.textContent).toBe("14%");
+		expect(line?.querySelector(".dd-number-moved")?.textContent).toBe("14.49%");
 	});
 
 	it("set the size apart, not its figures inside what the number moved from", () => {
@@ -470,7 +491,7 @@ describe("the change line's words", () => {
 		// "1,981" over "from 1,732.31" read as two ways of writing: what it was is whole when the
 		// headline is, whatever its own size.
 		const { text, moved } = said(REVENUE, decimal("1980.84"), { was: decimal("932.31") });
-		expect(text).toBe("↑ up 112% from 932");
+		expect(text).toBe("↑ up 112.47% from 932");
 		expect(moved?.title).toBe("+1,048.53");
 	});
 

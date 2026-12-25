@@ -44,8 +44,8 @@ function inPalette(rows: readonly BarRow[], own: From["colors"]): BarRow[] {
 
 /** The parts of the answer's first value by its field, as one bar. None for an answer read otherwise. */
 function partsOf(props: TileRendererProps, drawn: Drawn, own: From["colors"]): Plan | undefined {
-	const { answer, slots, locale, messages, timeZone } = props;
-	const read = answerRows({ answer, slots, locale, messages, timeZone });
+	const { answer, slots, locale, percentPlaces, messages, timeZone } = props;
+	const read = answerRows({ answer, slots, locale, percentPlaces, messages, timeZone });
 	const names = displayOf("parts", props.widget.display).namesUnder === true ? "under" : "over";
 	const sort = answer.columns[0]?.type === "time" ? "given" : "value";
 	const entry = valueColumns(answer.columns)[0]?.id;

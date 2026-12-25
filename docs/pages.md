@@ -73,7 +73,7 @@ search index and a diff between two versions see. The script hides it once the c
 ```
 
 A number in a sentence. Its widget is a `number`. Filling writes its answer and its text, the
-number tile's headline as the tile writes it (`601`, `68.4%`, `$24,282`); the script adds a
+number tile's headline as the tile writes it (`601`, `68.39%`, `$24,282`); the script adds a
 tooltip with its dates and when it was fetched. Version 1 has one widget per value: a value read
 out of a chart (`of`, `entry`, `row`) is refused, not ignored.
 
@@ -82,6 +82,8 @@ out of a chart (`of`, `entry`, `row`) is refused, not ignored.
 - `<html lang>` decides how numbers and dates are written. It is a language tag (`en-US`, not
   `en_US`): `check` refuses one that is not. `data-theme="light"` or `"dark"` on `<html>` pins a
   theme; without it the page follows the reader's system.
+- A percent has two decimals at most ("67%", "4.5%"); a measure, calc or column with `places` has
+  those.
 - Set the look with the library's `--dd-*` variables on `:root`, as a host does.
 - Filling adds the page script before `</head>`:
   `<script src="https://cdn.jsdelivr.net/npm/derive-dashboards@X.Y.Z/dist/page/page.global.js" defer></script>`,

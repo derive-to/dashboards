@@ -41,7 +41,7 @@ export function progressChart(given: Progress, options: ProgressOptions, env: En
 	});
 	const { measure } = options;
 	const read = cleaned(given);
-	const wording = { measure, percent: percentText(env.locale) };
+	const wording = { measure, percent: percentText(env) };
 	const said = describeProgress(read, wording);
 	const filled = filledOf(read, measure);
 	const layout = filled === undefined ? undefined : layoutOf(filled.share, env);

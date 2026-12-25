@@ -5,6 +5,7 @@ import {
 	numberWriters,
 	type ResultCell,
 	type ResultColumn,
+	wholePlaces,
 } from "@derive-to/dashboards-core";
 import { isNumberValue } from "./columns";
 import { formatBucket, formatInstant } from "./format-time";
@@ -81,6 +82,18 @@ export function groupText(
 }
 
 /**
+ * A column with the provider's places for a percent (`percentPlaces`), where it is one that asks
+ * for none of its own.
+ */
+const placedColumn = (
+	column: Partial<Shape> | undefined,
+	format: CellFormat,
+): Partial<Shape> | undefined =>
+	format.percentPlaces === undefined || column?.format !== "percent" || column.places !== undefined
+		? column
+		: { ...column, places: format.percentPlaces };
+
+/**
  * A cell as text for a person, in their locale and words. A renderer can pass its own props as
  * `format`: they carry both.
  */
@@ -93,7 +106,7 @@ export function formatCell(
 	if (cell === null) return messages.noValue;
 	if (isMark(cell)) return isTotal(cell) ? messages.total : messages.other;
 	if (typeof cell === "boolean") return cell ? messages.drillYes : messages.drillNo;
-	if (typeof cell !== "string") return writerIn(locale).text(cell, column);
+	if (typeof cell !== "string") return writerIn(locale).text(cell, placedColumn(column, format));
 	return stringText(cell, column, format);
 }
 
@@ -103,7 +116,7 @@ function stringText(cell: string, column: Partial<Shape> | undefined, format: Ce
 	if (label !== undefined) return label;
 	const sent = numberSent(cell, column);
 	if (sent === undefined) return formatText(cell, column, format.locale, format.timeZone);
-	return writerIn(format.locale).text(sent, column);
+	return writerIn(format.locale).text(sent, placedColumn(column, format));
 }
 
 /** Decimal text as a driver may write it: a plus before it, a point with no digit before or after it. */
@@ -143,3 +156,19 @@ export function formatTick(value: number, column?: Partial<Shape>, locale?: stri
 }
 
 export { formatBucket, formatInstant, formatInstantAt } from "./format-time";
+
+/** A share of a whole, as a column says it. */
+const SHARE = { format: "percent", fraction: true } as const;
+
+/**
+ * A share of a whole as every percent is written, but never as all of it when it is not: one
+ * that would round to the whole is cut short instead ("99.99%" for 99.997%), at its own places
+ * or a hundredth, whichever is finer.
+ */
+export function shareText(share: number, format: CellFormat): string {
+	const written = formatCell(share, SHARE, format);
+	if (!(share < 1) || written !== formatCell(1, SHARE, format)) return written;
+	const places = Math.max(2, wholePlaces(format.percentPlaces ?? 2));
+	const cut = { style: "percent", maximumFractionDigits: places } as const;
+	return writerIn(format.locale).styled({ ...cut, roundingMode: "floor" }, share);
+}

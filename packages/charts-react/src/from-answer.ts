@@ -20,6 +20,7 @@ import {
 	type CellFormat,
 	type Drawn,
 	formatCell,
+	formatPoints,
 	formatTick,
 	isValue,
 	levelReading,
@@ -298,31 +299,18 @@ export function barRowsOf(
 	return { data, pointOf: new Map(keyed.map(({ key, i }) => [key, i])) };
 }
 
-/** The least size in points written to a tenth, and the least written at all, as the dashboards write a rate's change. */
-const LEAST = { tenth: 0.05, hundredth: 0.005 };
-
 /**
- * How a chart writes a share's difference in points, in the dashboards' words for it
- * (`changePoints`, "4 pts"): to a tenth, a smaller one to a hundredth, and one smaller still as
- * less than a hundredth, as the number tile writes a rate's change. A size is as the column holds
- * its values: a fraction of one is a hundred points. None for a column that is no share.
+ * How a chart writes a share's difference in points ("4 pts"), as the number tile writes a
+ * rate's change. A size is as the column holds its values: a fraction of one is a hundred
+ * points. None for a column that is no share.
  */
-export function pointsIn(
+export const pointsIn = (
 	column: ResultColumn,
-	at: { locale?: string | undefined; messages: Pick<Messages, "changePoints" | "changeUnder"> },
-): ((size: number) => string) | undefined {
-	if (column.format !== "percent") return undefined;
-	const write = (digits: number, points: number) =>
-		at.messages.changePoints(
-			new Intl.NumberFormat(at.locale, { maximumFractionDigits: digits }).format(points),
-		);
-	return (size) => {
-		const points = Math.abs(size) * (column.fraction === true ? 100 : 1);
-		if (points >= LEAST.tenth) return write(1, points);
-		if (points >= LEAST.hundredth) return write(2, points);
-		return points === 0 ? write(1, 0) : at.messages.changeUnder(write(2, 0.01));
-	};
-}
+	at: CellFormat & { messages: Messages },
+): ((size: number) => string) | undefined =>
+	column.format === "percent"
+		? (size) => formatPoints(size, column, at, at.percentPlaces)
+		: undefined;
 
 /** Rows without the cell at a place; rows that do not reach it as they are. */
 const cut = (rows: ResultRows, place: number): ResultRows =>

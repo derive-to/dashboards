@@ -26,10 +26,10 @@ const asked = (places: number): Intl.NumberFormatOptions => ({
 });
 
 /** The most places a person can ask for, and Intl writes. */
-const PLACES_MOST = 6;
+export const PLACES_MOST = 6;
 
 /** Places a person asked for, as a whole count Intl takes: 0 to 6. */
-const placesOf = (places: number): number =>
+export const wholePlaces = (places: number): number =>
 	Number.isFinite(places) ? Math.min(PLACES_MOST, Math.max(0, Math.round(places))) : 0;
 
 /** A number to write: a float, or an exact amount's decimal text. */
@@ -209,7 +209,7 @@ function placed(
 	/** Whether it rounds to zero at its places though it is not zero, where a float cannot tell. */
 	tiny?: boolean,
 ): Intl.NumberFormatOptions {
-	const at = placesOf(places);
+	const at = wholePlaces(places);
 	if (slight(size, at, shape)) return slightDigits(at);
 	if (tiny ?? (size !== 0 && size < 0.5 * 10 ** -at)) return { ...fine(size), ...signOf(shape) };
 	return { ...asked(at), ...signOf(shape) };
@@ -264,7 +264,9 @@ function underHalf(text: string, places: number): boolean | undefined {
 
 /** `underHalf` for a percent: an exact fraction of one holds two more places than it shows. */
 const tinyPercent = (cell: NumberValue, places: number, fraction: boolean) =>
-	typeof cell === "number" ? undefined : underHalf(cell.v, placesOf(places) + (fraction ? 2 : 0));
+	typeof cell === "number"
+		? undefined
+		: underHalf(cell.v, wholePlaces(places) + (fraction ? 2 : 0));
 
 function exactText(text: string, formats: Formats, shape: NumberShape): string {
 	const currency = currencyOf(shape.unit);
@@ -272,7 +274,7 @@ function exactText(text: string, formats: Formats, shape: NumberShape): string {
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, which Intl formats exactly
 		const exact = text as `${number}`;
 		const size = Math.abs(weigh({ v: text }));
-		const tiny = underHalf(text, placesOf(shape.places));
+		const tiny = underHalf(text, wholePlaces(shape.places));
 		const style = { ...placed(size, shape.places, shape, tiny), ...moneyOf(currency) };
 		const written = writeStyled(formats, style, exact);
 		// An amount past what Intl holds is written as infinite: its own digits are the truth.

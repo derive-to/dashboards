@@ -110,7 +110,7 @@ export function useOwnRows(a: {
 	// How the rows shown are ordered: what is asked for now is not, until its rows are here.
 	const sorted = kept.current?.sort;
 	useOwnFile(rows, format.messages, widgetId);
-	const { locale, messages, timeZone } = format;
+	const { locale, percentPlaces, messages, timeZone } = format;
 	const ready = useMemo(
 		() =>
 			rows === undefined
@@ -120,10 +120,11 @@ export function useOwnRows(a: {
 						format: {
 							messages,
 							...(locale === undefined ? {} : { locale }),
+							...(percentPlaces === undefined ? {} : { percentPlaces }),
 							...(timeZone === undefined ? {} : { timeZone }),
 						},
 					}),
-		[rows, widgetId, messages, locale, timeZone],
+		[rows, widgetId, messages, locale, percentPlaces, timeZone],
 	);
 	return useMemo(() => {
 		if (data.state === "failed") return data;

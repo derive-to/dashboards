@@ -27,12 +27,12 @@ const besides = (drawn: Drawn, taken: readonly { id: string }[]): Drawn => ({
 
 /** The spread of the answer's first value over its records, by group. None for an answer read otherwise. */
 function spreadOf(props: TileRendererProps, drawn: Drawn): Plan | undefined {
-	const { answer, slots, locale, messages, timeZone } = props;
+	const { answer, slots, locale, percentPlaces, messages, timeZone } = props;
 	const [value, ...rest] = valueColumns(answer.columns);
 	if (value === undefined) return undefined;
 	// Only the first value is spread: the others are taken out before the records are read.
 	const own = rest.reduce((cut, column) => withoutColumn(cut, column.id), answer);
-	const read = answerSwarm({ answer: own, slots, locale, messages, timeZone });
+	const read = answerSwarm({ answer: own, slots, locale, percentPlaces, messages, timeZone });
 	const { points, measure } = read;
 	return {
 		drawn,

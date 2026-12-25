@@ -1,6 +1,7 @@
 import {
 	type DisplayOptionName,
 	entryAliases,
+	PLACES_MOST,
 	type StoredQuery,
 	toWire,
 	type WireQuery,
@@ -354,12 +355,44 @@ function FitMenu({ b, offer, display }: OptionProps) {
 
 const ENGLISH_FITS = { off: "None", line: "Straight", smooth: "Smooth" };
 
+/** A count of decimal places, or empty for the kit's own choice. */
+function PlacesField({ b, offer, display }: OptionProps) {
+	const words = useWords(offer.name);
+	const { messages } = useDashboards();
+	const field = useId();
+	const value = display[offer.name];
+	return (
+		<div className="dd-option">
+			<label className="dd-option-name" htmlFor={field}>
+				{words.label}
+			</label>
+			<Input
+				id={field}
+				type="number"
+				className="dd-control dd-places"
+				min={0}
+				max={PLACES_MOST}
+				placeholder={messages.optionAutomatic}
+				value={typeof value === "number" ? value : ""}
+				onChange={(event) => {
+					const text = event.target.value;
+					const places = Number(text);
+					if (text === "") b.setDisplay(offer.name, undefined);
+					else if (Number.isInteger(places) && places >= 0 && places <= PLACES_MOST)
+						b.setDisplay(offer.name, places);
+				}}
+			/>
+		</div>
+	);
+}
+
 const CONTROLS: Record<Offer["shape"], (props: OptionProps) => ReactNode> = {
 	entry: EntrySelect,
 	entries: EntryChecks,
 	boolean: Toggle,
 	text: TextField,
 	fit: FitMenu,
+	places: PlacesField,
 };
 
 /**

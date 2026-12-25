@@ -13,6 +13,8 @@ export type TileRendererProps = {
 	answer: TileAnswer;
 	widget: Widget;
 	locale?: string;
+	/** The provider's `percentPlaces`, which `formatCell` reads off these props. */
+	percentPlaces?: number;
 	messages: Messages;
 	drill?: TileDrill;
 	/** The provider's link component, for a renderer that links rows into the app. */

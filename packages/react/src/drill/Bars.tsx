@@ -14,9 +14,8 @@ import { useState } from "react";
 import { signedChange } from "../change-text";
 import { useDashboards } from "../context";
 import { ENGLISH } from "../english";
-import { formatCell, plotValue } from "../format";
+import { formatCell, plotValue, shareText } from "../format";
 import { formatPeriod } from "../format-time";
-import { formatFull } from "../headline";
 import { orderOf } from "../renderers/table-sort";
 import { rowEntry } from "./state";
 import { Columns } from "./Trend";
@@ -119,11 +118,11 @@ type Reading = {
  */
 function written(row: readonly ResultCell[], r: Reading): Pick<Bar, "text" | "cells"> {
 	const column = r.columns[r.at];
-	const now = formatFull(row[r.at] ?? null, column, r.format);
+	const now = formatCell(row[r.at] ?? null, column, r.format);
 	if (!r.compared) return { text: now };
 	if ((row[r.before] ?? null) === null)
 		return { text: now, cells: { now, before: "–", change: "–" } };
-	const before = formatFull(row[r.before] ?? null, column, r.format);
+	const before = formatCell(row[r.before] ?? null, column, r.format);
 	const change = signedChange(row[r.change] ?? null, column, r.format);
 	return {
 		text: r.format.messages.drillChange(now, before, change),
@@ -154,20 +153,6 @@ function wholeOf(
 	if (summary === undefined || view.by !== "breakdown" || view.change === true) return undefined;
 	const whole = plotValue(summary.value);
 	return partsAddUp(view, entry, summary) && whole !== null && whole > 0 ? whole : undefined;
-}
-
-/**
- * A row's share in whole percents, so a column of them keeps one edge down its right: a part
- * too small to round to one is "<1%", and one that is not the whole never reads as 100%.
- */
-function shareText(share: number, format: Format): string {
-	const percent = (value: number) =>
-		new Intl.NumberFormat(format.locale, { style: "percent", maximumFractionDigits: 0 }).format(
-			value,
-		);
-	if (share > 0 && share < 0.005) return `<${percent(0.01)}`;
-	if (share < 1 && share >= 0.995) return `>${percent(0.99)}`;
-	return percent(share);
 }
 
 /**
@@ -324,8 +309,8 @@ function totalRow(view: DrillGroupedView, entry: string | undefined, format: For
 	const { columns } = view.answer;
 	const at = lineAt(view, entry);
 	return {
-		now: formatFull(total[at] ?? null, columns[at], format),
-		before: formatFull(total[before] ?? null, columns[at], format),
+		now: formatCell(total[at] ?? null, columns[at], format),
+		before: formatCell(total[before] ?? null, columns[at], format),
 		change: signedChange(total[change] ?? null, columns[at], format),
 	};
 }

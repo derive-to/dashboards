@@ -83,7 +83,7 @@ export function flowChart(given: FlowData, options: FlowOptions, env: Env): Scen
 	});
 	const { measure } = options;
 	const { data, graph } = once(READ, checked, [], () => readOf(given));
-	const percent = percentText(env.locale);
+	const percent = percentText(env);
 	const rule = { header: options, measure, percent, words: wordsOf(env) };
 	// A measure that does not add up (an average, a rate) has no path to draw: what goes one way
 	// and what goes another make no whole, so nothing is summed and no share is written.

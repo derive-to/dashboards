@@ -77,7 +77,7 @@ export function areaChart(given: TimeTable<ValueIn>, options: AreaOptions, env: 
 	// Other is the last band, on top of the stack.
 	const ordered = stackOrder(inUnit.table.series);
 	const share = options.arrange === "share";
-	const series = share ? asShares(ordered, places, env.locale) : ordered;
+	const series = share ? asShares(ordered, places, env) : ordered;
 	const paints = paintsOf(series);
 	// Stacked once: the axis reaches the stack's ends, and the bands are drawn along it.
 	const stack = stackOf(

@@ -95,7 +95,7 @@ describe("a table's column of amounts", () => {
 
 	it("leaves a percent as it is, and writes a column of large plain numbers whole too", () => {
 		draw();
-		expect(column(3).map(([text]) => text)).toEqual(["83%", "53%", "75%", "69%"]);
+		expect(column(3).map(([text]) => text)).toEqual(["83.4%", "53.2%", "75%", "69.1%"]);
 		expect(column(4)).toEqual([
 			["16,685", "16,685.25"],
 			["2,401", "2,400.5"],

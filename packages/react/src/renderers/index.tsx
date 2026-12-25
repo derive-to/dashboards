@@ -1,8 +1,9 @@
 import type { LibraryWidgetKind, ResultCell, ResultColumn } from "@derive-to/dashboards-core";
 import { type CSSProperties, type ReactNode, useId } from "react";
 import { formatCell, formatTick, plotValue } from "../format";
-import { formatFull, headlineWriterOf } from "../headline";
+import { headlineWriterOf } from "../headline";
 import { levelReading } from "../level-reading";
+import type { CellFormat } from "../messages";
 import { figuresOf, rowOf } from "./figures";
 import { ListTile } from "./list";
 import { Before } from "./number-before";
@@ -58,7 +59,7 @@ function headlineOf(props: TileRendererProps, index: number) {
 	const cell = row?.[index] ?? null;
 	const column = answer.columns[index];
 	const shown = headlineWriterOf(props.widget)(cell, column, props);
-	const full = formatFull(cell, column, props);
+	const full = formatCell(cell, column, props);
 	return { row, full, shown, marks: headlineMarks(props, row, column, shown) };
 }
 
@@ -127,7 +128,7 @@ export function headlineColumn(
 export function numberTarget(props: TileRendererProps): Target | undefined {
 	const answer = figuresAnswer(props.answer);
 	const { index, target } = figuresOf({ ...props, answer });
-	return targetIn(answer, rowOf(answer), { index, target });
+	return targetIn(answer, rowOf(answer), { index, target }, props);
 }
 
 /** The number at `index` and its target at `target`, read in a row of an answer's figures. */
@@ -135,6 +136,7 @@ function targetIn(
 	answer: TileRendererProps["answer"],
 	row: readonly ResultCell[] | undefined,
 	at: { index: number; target: number },
+	format: CellFormat,
 ): Target | undefined {
 	const value = answer.columns[at.index];
 	const named = answer.columns[at.target];
@@ -144,6 +146,7 @@ function targetIn(
 	return readTarget(
 		{ column: value, cell: row?.[at.index] ?? null },
 		{ column: goal, cell: row?.[at.target] ?? null },
+		format,
 	);
 }
 
@@ -172,7 +175,7 @@ function Figures(props: TileRendererProps & { course: ReactNode }) {
 	const { answer, course } = props;
 	const { index, second, target, change } = figuresOf(props);
 	const { row, full, shown, marks } = headlineOf(props, index);
-	const reached = targetIn(answer, row, { index, target });
+	const reached = targetIn(answer, row, { index, target }, props);
 	// Past its least size a headline is written compact (`.dd-number-compact`), never cut.
 	const at = plotValue(row?.[index] ?? null);
 	const compact = at === null ? shown : formatTick(at, answer.columns[index], props.locale);

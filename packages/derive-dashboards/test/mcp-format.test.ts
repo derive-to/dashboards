@@ -27,7 +27,7 @@ describe("an agent's table", () => {
 				{ role: "measure", id: "m3", label: "Deals", type: "int" },
 			],
 		);
-		expect(text.split("\n")[2]).toBe("| 64.3% | 42.9% | 3.5 d | 11 |");
+		expect(text.split("\n")[2]).toBe("| 64.29% | 42.86% | 3.5 d | 11 |");
 	});
 });
 

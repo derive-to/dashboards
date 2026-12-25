@@ -38,6 +38,7 @@ import type {
 	TextareaProps,
 } from "./primitives";
 import { BUILTIN_RENDERERS, type TileRenderer } from "./renderers/index";
+import { given } from "./renderers/props";
 import type { TileAction } from "./tile-actions";
 import type { TileError } from "./tile-boundary";
 
@@ -64,6 +65,8 @@ type Value = {
 	link?: LinkComponent;
 	renderers: Record<string, TileRenderer>;
 	locale?: string;
+	/** The decimals of a percent that asks for none (the provider's `percentPlaces`). */
+	percentPlaces?: number;
 	messages: Messages;
 	/** Whether a tile offers its answer as a CSV file. */
 	csv: boolean;
@@ -125,6 +128,12 @@ export type DashboardsProviderProps = {
 	 */
 	renderers?: Record<string, TileRenderer>;
 	locale?: string;
+	/**
+	 * How many decimal places (0 to 6) a percent is written to where its measure, calc or column asks for
+	 * none: the shares a chart works out, a change. One keeps a column's percents alike (67.0%
+	 * beside 4.5%). Left out, two at most, as a plain number: 67%, 4.5%, 14.49%.
+	 */
+	percentPlaces?: number;
 	/** Words to show instead of the English defaults; any subset. */
 	messages?: Partial<Messages>;
 	/**
@@ -333,22 +342,22 @@ function withDefaultMessages(messages: Partial<Messages> | undefined) {
 	};
 }
 
-/** The answers lately drawn, for one named viewer: the host's (`given`), or one another scope empties. */
+/** The answers lately drawn, for one named viewer: the host's (`held`), or one another scope empties. */
 function useMemory(
-	given: AnswerMemory | undefined,
+	held: AnswerMemory | undefined,
 	viewerKey: string | undefined,
 	scope: string,
 ): AnswerMemory | undefined {
 	const named = viewerKey !== undefined && viewerKey !== "";
 	// biome-ignore lint/correctness/useExhaustiveDependencies: another viewer, client or way of answering (`local`) is another scope.
 	const own = useMemo(() => (named ? createAnswerMemory() : undefined), [named, scope]);
-	return given ?? own;
+	return held ?? own;
 }
 
 export function DashboardsProvider(props: DashboardsProviderProps) {
 	const { client, renderers, kinds, locale, messages, viewerKey, authorName, link, components } =
 		props;
-	const { onError } = props;
+	const { onError, percentPlaces } = props;
 	const motion = useMotionSettings(props.motion);
 	const csv = props.csv !== false;
 	const notes = props.notes === true;
@@ -374,6 +383,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 	const context = useMemo(() => props.context, [contextKey]);
 	const value = useMemo(
 		() => ({
+			...given({ locale, percentPlaces, link }),
 			client: bound,
 			contextKey,
 			context,
@@ -382,13 +392,11 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			memory,
 			deferTiles,
 			renderers: { ...BUILTIN_RENDERERS, ...renderers, ...views },
-			...(locale === undefined ? {} : { locale }),
 			messages: withDefaultMessages(messages),
 			csv,
 			notes,
 			...(local === undefined ? {} : { local }),
 			...(authorName === undefined ? {} : { authorName }),
-			...(link === undefined ? {} : { link }),
 			components: { FilterBar, ...components },
 			...(served?.tiles === undefined ? {} : { served: served.tiles }),
 			...(served?.dashboards === undefined ? {} : { servedDashboards: served.dashboards }),
@@ -405,6 +413,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			context,
 			viewerKey,
 			locale,
+			percentPlaces,
 			messages,
 			csv,
 			notes,
