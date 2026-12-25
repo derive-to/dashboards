@@ -367,8 +367,8 @@ describe("saving edits", () => {
 		});
 		await waitFor(() => {
 			expect(made.applied).toMatchObject([title("open", "Later")]);
+			expect(result.current.draft?.generation).toBe(2);
 		});
-		expect(result.current.draft?.generation).toBe(2);
 	});
 
 	it("redoes what Undo took back of what was just published", async () => {
