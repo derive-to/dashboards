@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { setImmediate } from "node:timers/promises";
+import { setImmediate, setTimeout } from "node:timers/promises";
 import { BASE_ERROR_CODES, type Doc, defineModel } from "@derive-to/dashboards-core";
 import { describe, expect, it, vi } from "vitest";
 import { deriveDashboards, postgresConnection } from "../src/index";
@@ -75,6 +75,7 @@ describe("tiles by reference", () => {
 
 describe("what a host keeps for a request", () => {
 	const signedIn = new AsyncLocalStorage<string>();
+	const readBy: (string | undefined)[] = [];
 	const ids = Array.from({ length: 12 }, (_, i) => `tile${String(i)}`);
 	const { options } = fixtureOptions({
 		...doc,
@@ -109,37 +110,60 @@ describe("what a host keeps for a request", () => {
 		connections: {
 			main: postgresConnection({
 				run: async (text, params) => {
-					if (signedIn.getStore() === undefined) throw new Error("Nobody is signed in.");
+					readBy.push(signedIn.getStore());
 					return (await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows;
 				},
 			}),
 		},
 	});
 
-	it.each(["/dashboards/open", "/dashboards/tiles"])(
-		"is there for every tile of %s, whoever reads the answer",
-		async (path) => {
-			const asked = ids.map((widgetId) => ({ widgetId }));
-			const response = await signedIn.run("admin", () =>
-				handler(
-					new Request(`http://app.test/api/dashboards${path}`, {
-						method: "POST",
-						headers: { "x-viewer": "admin" },
-						body: JSON.stringify({ dashboardId: "default:tasks", tiles: asked }),
-					}),
-				),
-			);
-			// The first line waits to be read, as behind a host's own middleware.
-			await setImmediate();
-			const lines = (await response.text())
+	const tiles = ids.map((widgetId) => ({ widgetId }));
+	const asks: [string, object][] = [
+		["/dashboards/open", { tiles }],
+		["/dashboards/open", { tab: { first: 6, after: 6 } }],
+		["/dashboards/tiles", { tiles }],
+		["/dashboards/tiles", { tiles: tiles.slice(0, 6), after: tiles.slice(6) }],
+	];
+	/** Asks as an admin. Its first line waits to be read, as behind a host's own middleware. */
+	const answered = async (path: string, body: object) => {
+		readBy.length = 0;
+		const response = await signedIn.run("admin", () =>
+			handler(
+				new Request(`http://app.test/api/dashboards${path}`, {
+					method: "POST",
+					headers: { "x-viewer": "admin" },
+					body: JSON.stringify({ dashboardId: "default:tasks", ...body }),
+				}),
+			),
+		);
+		await setImmediate();
+		return response;
+	};
+
+	it.each(asks)(
+		"is there for every tile of %s %j, whoever reads the answer",
+		async (path, body) => {
+			const response = await answered(path, body);
+			const text = await signedIn.run("another", () => response.text());
+			const lines = text
 				.trim()
 				.split("\n")
 				.map((line) => JSON.parse(line) as { i?: number; ok?: boolean })
 				.filter((line) => line.i !== undefined);
-			expect(lines).toHaveLength(ids.length);
-			expect(lines.filter((line) => line.ok !== true)).toEqual([]);
+			expect(lines.filter((line) => line.ok === true)).toHaveLength(ids.length);
+			expect(readBy).toEqual(ids.map(() => "admin"));
 		},
 	);
+
+	it("is let go with a client that leaves before it reads", async () => {
+		const { body } = await answered("/dashboards/tiles", { tiles });
+		const reader = body?.getReader();
+		await reader?.read();
+		await reader?.cancel();
+		const { length } = readBy;
+		await setTimeout(50);
+		expect(readBy).toHaveLength(length);
+	});
 });
 
 describe("a tile that fails in the database", () => {
