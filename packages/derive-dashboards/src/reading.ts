@@ -41,10 +41,16 @@ export type ReadAt = {
 	request: Request;
 	source: string;
 	maxRows: number;
+	/** When to stop, where the read does not start its own time (`deadlineOf`). */
+	deadline?: number;
 	sharedReads?: SharedReads;
 	/** The request's read batch, for a tile stream or a batch of queries. */
 	batch?: ReadBatch;
 };
+
+/** When a read that starts now must stop: `query.deadlineMs` from now. */
+export const deadlineOf = (options: DashOptions): number =>
+	Date.now() + (options.query?.deadlineMs ?? 15_000);
 
 /** The name of the connection a source reads from. */
 const connectionName = (at: Pick<ReadAt, "options" | "source">) =>
@@ -135,7 +141,7 @@ export async function withEngine<T>(
 	fn: (engine: Engine) => Promise<T>,
 ): Promise<Reading<T>> {
 	const source = connectionOf(at);
-	const deadline = Date.now() + (at.options.query?.deadlineMs ?? 15_000);
+	const deadline = at.deadline ?? deadlineOf(at.options);
 	// What the host's code reads with: when to stop, and the request and its context.
 	const run = {
 		signal: at.batch?.signal ?? at.request.signal,

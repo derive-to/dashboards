@@ -10,7 +10,7 @@ import {
 } from "@derive-to/dashboards-core";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { contextKeyFor, type DashboardsClient, type Opening } from "../src/client";
+import { contextKeyFor, type DashboardsClient, DashboardsError, type Opening } from "../src/client";
 import { boardReads } from "../src/opening";
 import { doc, fakeClient, receipt } from "./fake";
 
@@ -172,6 +172,34 @@ describe("a board given an opening", () => {
 			}),
 			{ numRuns: 200, seed: 20261227 },
 		);
+	});
+
+	it.each([400, 404])("reads part by part from a server that opens none (%i)", async (status) => {
+		const asked: string[][] = [];
+		const refused: Opening = {
+			lines: async function* () {
+				const error = { code: "NOT_FOUND", message: "No such path." } as const;
+				yield* await Promise.reject<OpenLine[]>(new DashboardsError(status, error));
+			},
+			stop: () => {},
+		};
+		const opened: string[] = [];
+		const client = {
+			...clientOf(asked),
+			open: ({ dashboardId }: { dashboardId: string }) => {
+				opened.push(dashboardId);
+				return refused;
+			},
+		};
+		const reads = boardReads(client);
+		const opensWith = { tab: { first: 6, after: 44 }, beside: ["/meta"] };
+		expect(await reads.dashboard("board", opensWith)).toEqual(boardOf("board", 1));
+		expect(await reads.meta()).toEqual(await client.meta());
+		const tiles = idsOf([1, 2]);
+		expect(await answersOf(reads.tiles({ ...VIEW, tiles }), tiles)).toHaveLength(2);
+		// It is not tried again: the next read of the dashboard asks for that alone.
+		await reads.dashboard("board", opensWith);
+		expect({ opened, asked }).toEqual({ opened: ["board"], asked: [["w1", "w2"]] });
 	});
 
 	it("asks for nothing the opening answers, and only for what it does not", async () => {

@@ -42,9 +42,12 @@ its target block. Your name is `perf`. Harness recipes are in [bench.md](referen
    Compare to the comparables' published sizes (check them now: bundlephobia or the tarball).
 8. **Dashboard.** A 12-tile dashboard at realistic sizes: cold first paint, and the cost of one
    resize step (layout + render), median and p95. 60 fps is 16.7 ms per step.
-9. **Prove each fix you propose.** Apply it to a copy of `dist` in `.audit/perf/patched/` (never
+9. **Opening.** Read the snapshots of `openingSuite` in the diff: a question that grew, or a new way
+   to open or read a dashboard that the suite does not cover, costs. Work around the data must not
+   grow with the tiles, and equal chart reads run once.
+10. **Prove each fix you propose.** Apply it to a copy of `dist` in `.audit/perf/patched/` (never
    to tracked files) and rerun the same case, so the report shows before and after.
-10. **Score** with the perf rubric in the bar and write `.audit/perf.md`: the area table, the
+11. **Score** with the perf rubric in the bar and write `.audit/perf.md`: the area table, the
     blockers with measured cost, a measurements table, and what is fast and credited.
 
 ## Done
