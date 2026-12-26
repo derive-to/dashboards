@@ -1,5 +1,11 @@
 # derive-dashboards
 
+## 0.53.1
+
+### Patch Changes
+
+- 117a00b: A drill opened in a page's own panel (`panelIn`) keeps its header above its first line. The header slid over it and lost its side padding.
+
 ## 0.53.0
 
 ### Minor Changes
