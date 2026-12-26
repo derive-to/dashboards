@@ -11,6 +11,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { sha256 } from "./cache";
 import { HttpError } from "./http";
+import { startOver } from "./once";
 
 // A request's scope: the host's context for one endpoint call, read from its header (or given
 // to a server call), checked by the host's schema, resolved once against the signed-in viewer
@@ -31,6 +32,27 @@ export const NO_SCOPE: Scope = Object.freeze({ context: undefined, key: "absent"
 
 const byRequest = new WeakMap<Request, Scope>();
 const byViewer = new WeakMap<object, { request: Request; scope: Scope }>();
+
+/**
+ * Whatever this viewer's call has been told so far is asked again from here: the host's grants
+ * and what the host loaded for them (`perRequest`). Every check a write passes begins with it.
+ */
+export function askAgain(viewer: object): void {
+	startOver(viewer);
+	const call = byViewer.get(viewer);
+	if (call !== undefined) startOver(call.request);
+}
+
+/**
+ * A request handled again is another call, told nothing of the last one's. What the host loaded
+ * for a request before handing it over (to sign the viewer in) is this call's own, and is kept.
+ */
+export function startCall(request: Request): void {
+	if (byRequest.has(request)) startOver(request);
+}
+
+/** Whether a viewer is a call's own, made for it: what its answers may be kept by. */
+export const isCalling = (viewer: object): boolean => byViewer.has(viewer);
 
 /** The scope a request's call runs under. */
 export const scopeOf = (request: Request | undefined): Scope =>

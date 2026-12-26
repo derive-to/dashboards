@@ -1,0 +1,24 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`opening a dashboard: Acme > asks of every source together what it asks of one tile of each 1`] = `
+{
+  "charts": 2,
+  "questions": 3,
+  "requests": 1,
+}
+`;
+
+exports[`opening a dashboard: Acme > asks of thirty tiles what it asks of one, and reads each chart once 1`] = `
+{
+  "again": {
+    "charts": 30,
+    "questions": 1,
+    "requests": 1,
+  },
+  "opened": {
+    "charts": 30,
+    "questions": 3,
+    "requests": 1,
+  },
+}
+`;

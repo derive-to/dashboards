@@ -5,6 +5,7 @@ import {
 	type Row,
 	type Tenant,
 } from "@derive-to/dashboards-core";
+import { onceEach } from "./once";
 import { inStep } from "./store/mirror";
 import { dashboardRow } from "./store/rows";
 
@@ -14,7 +15,7 @@ import { dashboardRow } from "./store/rows";
  * transaction, so nothing here decides a write. Every read of a dashboard passes here first, so
  * this is where what was saved on the host's copy is taken in.
  */
-const read = new WeakMap<Request, Map<string, Promise<Row | null>>>();
+const read = onceEach<Promise<Row | null>>();
 
 type Store = { adapter: DashAdapter; mirror: Mirror | undefined };
 
@@ -38,10 +39,5 @@ export function requestDashboardRow(
 	tenant: Tenant,
 	by: { id: string } | { key: string },
 ): Promise<Row | null> {
-	const rows = read.get(request) ?? new Map<string, Promise<Row | null>>();
-	read.set(request, rows);
-	const key = canonical({ tenant, by });
-	const found = rows.get(key) ?? currentRow(store, tenant, by);
-	rows.set(key, found);
-	return found;
+	return read(request, canonical({ tenant, by }), () => currentRow(store, tenant, by));
 }

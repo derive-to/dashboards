@@ -493,13 +493,106 @@ const result = evaluate({
 
 ## Loading a dashboard
 
-The dashboard starts its focused tile, linked drill tile, or optional
-`leadWidget` first. It then starts visible tiles before the rest, using
-reading order to break ties. The same priority applies when tile data refreshes.
-Each stream requests up to 50 query-backed widgets. A large tab starts its next stream
-when the previous one ends. The dashboard checks the current viewport again before each
-stream. A widget that draws without a query uses no stream slot. See
-[Refresh tile data](react.md#refresh-tile-data) for a host button example.
+A dashboard opens in one request (`/dashboards/open`): its document, its tiles, the filter bar's
+fields and its notes, each on its own line as soon as it is ready. The tiles on screen come first,
+the rest after them. A new filter or a refresh asks for the tiles alone, also in one request. When
+a person jumps down the page to tiles the server has not reached, that request ends and a new one
+starts with those. One request reads at most 50 tiles; a larger tab asks for the rest next. A
+widget that draws without a query is not in it.
+
+Each tile is allowed or refused by itself. One person may see five tiles of eight: they get those
+five and a refusal for each of the other three, the same as if they asked for each alone. What a
+request needs more than once, it asks once: the signed-in viewer, your context, the document, each
+answer of `access.can`, and each chart's data when two tiles show the same chart.
+
+### When your access rules are in your database
+
+`access.can` runs once for each different question in a request, and a dashboard has many: each
+source and field it reads, when you set `everyRead`. Load your rules once with `perRequest`, and
+answer every question from them:
+
+```ts
+import { deriveDashboards, perRequest } from "derive-dashboards";
+
+const grantsOf = perRequest((_request, viewerId: string) => db.loadGrants(viewerId));
+
+export const dashboards = deriveDashboards({
+	access: {
+		can: async (viewer, verb, resource, at) =>
+			(await grantsOf(at?.request, viewer.id)).allows(verb, resource),
+	},
+	// model, viewer, connections, …
+});
+```
+
+`perRequest` works in `viewer`, `context.resolve`, `hosted` and `connections` too. Put everything
+the answer depends on in its arguments, the viewer's id first. Before a change is saved your rules
+are loaded again, so a person who lost access a moment ago cannot save.
+
+### Keep it that way
+
+Add one test. It makes dashboards of 1, 10 and 30 tiles on your own server, opens them, and fails
+when more tiles ask your database more questions, when a chart's data is read twice, or when a tile
+gets no answer. It keeps the counts in a snapshot, so a change that adds a question shows it.
+
+```ts
+import { openingSuite, statementLog } from "derive-dashboards/testing"; // needs vitest
+
+openingSuite("our dashboards", async () => {
+	const log = statementLog();
+	const app = await startApp({
+		connection: postgresConnection({ run: log.charts(runArrays) }),
+		// Every other query your server sends: the store's and your own rules'.
+		run: log.asks(runObjects),
+	});
+	return {
+		url: "https://app.test/api/dashboards",
+		handler: app.fetch, // your own route, so what it does around the library counts
+		headers: { cookie: await signIn("ada") },
+		queries: [
+			{
+				kind: "aggregate",
+				source: "order",
+				measures: [{ id: "n", measure: "order.count" }],
+				dimensions: [{ id: "s", member: "order.status" }],
+			},
+		],
+		log,
+	};
+});
+```
+
+Give one query for each source, by a dimension that has rows. The person must be able to make a
+dashboard; if nobody can, give `save`. If your page opens dashboards in its own way, give `open`.
+`examples/widgets/opening.test.ts` and `examples/acme/test/opening.test.ts` are complete ones.
+
+### Start before your page's code has loaded
+
+Ask in the page's head and give the response to the provider. The dashboard uses what it holds and
+asks for anything that does not fit (another person's context, a different tab or filter).
+
+```html
+<script>
+	window.dashboard = fetch("/api/dashboards/dashboards/open", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({
+			dashboardId: "default:overview",
+			tab: { first: 6, after: 44 },
+			beside: ["/meta"],
+		}),
+	});
+</script>
+```
+
+```tsx
+<DashboardsProvider client={client} opening={window.dashboard}>
+```
+
+Send the page's filters as `picks` and its tab as `tab.id`. With a `context`, send the header
+`x-dashboards-context: encodeContext(context)` (from `derive-dashboards/core`).
+
+### Settings
 
 To change animation speed, set `motion="fast"`, `"normal"`, or `"off"` on
 `DashboardsProvider`. Both React and Vue accept custom drill timings.
@@ -510,6 +603,10 @@ See [motion settings and examples](react.md#set-drill-motion).
 | Widget jobs in one request | `query.concurrency` (default 6) |
 | Reads on a custom source | `customSource({ answer, concurrency: 4 })` |
 | Transactions on a PostgreSQL connection | `nodePostgres(pool, { concurrency: 4 })` or `postgresConnection({ run, transaction, concurrency: 4 })` |
+
+When your app already holds a transaction for the request, such as one that sets who is reading for
+row security, give `postgresConnection({ run, inTransaction: true })` per request: the library then
+begins none of its own, and one failed tile does not spoil the others.
 
 A widget can issue several reads. Reuse the connection object so all requests
 share its limit. Without a transaction, `postgresConnection` limits statements.

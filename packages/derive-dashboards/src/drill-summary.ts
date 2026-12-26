@@ -58,7 +58,7 @@ const off = (code: DrillReason): DrillCan => ({
 async function itemsCan(o: Opened, line: LineSemantics): Promise<DrillCan> {
 	if (!line.items.ok) return line.items;
 	const { source } = o.x.query;
-	const reason = await recordsRefusal(o.scope, { request: o.x.request, source, asked: o.x.asked });
+	const reason = await recordsRefusal(o.scope, { request: o.x.request, source });
 	if (reason !== undefined) return off(reason);
 	const listedBy = line.semantics === "distinct" ? line.value : undefined;
 	return listedBy === undefined || (await mayRead(o, listedBy)) ? ON : off("RECORDS_DENIED");

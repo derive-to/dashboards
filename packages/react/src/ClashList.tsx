@@ -23,9 +23,9 @@ function plainText(value: unknown, messages: Messages): string {
 
 /** A value of a dashboard in a few words, or none for one only its editor can show. */
 function useValueText() {
-	const { client, contextKey, messages } = useDashboards();
+	const { reads, contextKey, messages } = useDashboards();
 	const rangeText = useRangeText();
-	const { data } = useSWR(metaKey(contextKey), () => client.meta());
+	const { data } = useSWR(metaKey(contextKey), () => reads.meta());
 	return (value: unknown): string | undefined => {
 		if (!isObject(value)) return plainText(value, messages);
 		if (isRange(value)) return rangeText(value);

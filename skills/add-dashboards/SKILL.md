@@ -119,7 +119,11 @@ Follow the neighbour map row by row:
 
 - **Server**: one module calling `deriveDashboards({ model, viewer, access, connections,
   database, dashboards, secret })`. `viewer(request)` calls the app's own session and membership
-  helpers; never re-implement cookie parsing or token checks.
+  helpers; never re-implement cookie parsing or token checks. Where they, or `access.can`, read the
+  database, wrap that load in `perRequest`: a dashboard asks many questions in one request.
+- **Test**: `openingSuite` from `derive-dashboards/testing`, in the app's own tests, on the app's own
+  route (docs/quick-start.md, Keep it that way). It fails when more tiles ask more questions. If the
+  app does not use vitest, say so in the PR.
 - **Secret**: read `DASHBOARDS_SECRET` as the app reads its secrets; fail at startup in
   production without it.
 - **Route**: `dashboards.handler` at `/api/dashboards/*`, beside the app's other API routes,

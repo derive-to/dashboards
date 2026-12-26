@@ -3,6 +3,7 @@ import { dashboardEndpoints } from "./dashboards";
 import { draftEndpoints } from "./drafts";
 import { drillEndpoints } from "./drill";
 import { metaEndpoints } from "./meta";
+import { openEndpoint } from "./open";
 import { queryEndpoints } from "./query";
 import { readEndpoints } from "./read";
 import { reviewEndpoints } from "./review";
@@ -14,7 +15,15 @@ import { versionEndpoints } from "./versions";
  */
 export function coreEndpoints(rt: Runtime) {
 	const meta = metaEndpoints(rt);
-	const dashboards = { ...readEndpoints(rt), ...dashboardEndpoints(rt) };
+	const read = readEndpoints(rt);
+	const run = dashboardEndpoints(rt);
+	const plugins = (rt.options.plugins ?? []).flatMap((p) => Object.values(p.endpoints ?? {}));
+	const open = openEndpoint(rt, {
+		dashboard: read.getDashboard,
+		tiles: run.tiles,
+		beside: [...Object.values(meta), ...plugins].filter((e) => e.beside !== undefined),
+	});
+	const dashboards = { ...read, ...run, open };
 	const drafts = { ...draftEndpoints(rt), ...reviewEndpoints(rt) };
 	const query = { ...queryEndpoints(rt), ...drillEndpoints(rt) };
 	const history = versionEndpoints(rt);

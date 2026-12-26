@@ -29,8 +29,8 @@ export function useExploreAction(
 	onExplore: OnExplore | undefined,
 	now: { doc: Doc | undefined; view: Pick<ViewState, "picks"> },
 ): ExploreAction | undefined {
-	const { client, contextKey } = useDashboards();
-	const meta = useSWR(onExplore === undefined ? null : metaKey(contextKey), () => client.meta());
+	const { reads, contextKey } = useDashboards();
+	const meta = useSWR(onExplore === undefined ? null : metaKey(contextKey), () => reads.meta());
 	const latest = useRef({ onExplore, now });
 	latest.current = { onExplore, now };
 	const data: MetaResponse | undefined = meta.data;

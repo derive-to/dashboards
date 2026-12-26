@@ -11,6 +11,7 @@ import { codeDocument } from "./dashboard-documents";
 import { builtInId, parseDashboardId } from "./dashboard-id";
 import type { Runtime } from "./execute";
 import { HttpError } from "./http";
+import { answersOf, onceWhole } from "./once";
 import { requestDashboardRow } from "./request-rows";
 import { forHost, scopeOf } from "./scope";
 import { allInStep } from "./store/mirror";
@@ -120,7 +121,20 @@ async function hostedDashboard(
 	return { version: found.version, document: documentOf(found.document, `dashboard "${id}"`) };
 }
 
-async function find(
+/** A call reads a dashboard's document once: what it runs is what its reader was given. */
+const documents = onceWhole<string, Promise<Loaded>>();
+
+const find = (
+	rt: Runtime,
+	request: Request,
+	principal: Principal,
+	ref: { id: string; widgets?: readonly string[] | undefined },
+): Promise<Loaded> =>
+	documents(answersOf(request), { of: ref.id, part: ref.widgets !== undefined }, () =>
+		read(rt, request, principal, ref),
+	);
+
+async function read(
 	rt: Runtime,
 	request: Request,
 	principal: Principal,

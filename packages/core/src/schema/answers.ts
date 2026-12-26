@@ -80,6 +80,7 @@ const dashboard = z.looseObject({
 	can: z.looseObject({ edit: z.boolean(), manage: z.boolean() }),
 	unpublished: z.literal(true).exactOptional(),
 	hasDraft: z.literal(true).exactOptional(),
+	tilesAfter: z.literal(true).exactOptional(),
 }) satisfies z.ZodType<DashboardResponse>;
 
 const list = z.looseObject({

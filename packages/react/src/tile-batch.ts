@@ -1,4 +1,5 @@
 import {
+	AFTER_TOGETHER,
 	MAX_TILES_PER_REQUEST,
 	type TileLine,
 	type TileResult,
@@ -51,30 +52,55 @@ function firstRead(names: readonly string[], came: ReadonlyMap<string, TileResul
 	return first;
 }
 
+/** Tiles to ask for: the ones to read `first`, and the `rest`. */
+export type Wanted<T> = { first: readonly T[]; rest: readonly T[] };
+
+type Asking = { tile: Slot; entry: Entry; take: ReturnType<typeof collector> | undefined };
+
+/** The requests of one widget's tile: its lead query's, then its others'. */
+function asking(entry: Entry, asked: Asked | undefined): Asking[] {
+	const [widgetId] = entry;
+	const { others, lead } = asked ?? ALONE;
+	const take = asked === undefined ? undefined : collector(asked);
+	return [lead, ...others].map((query) => ({
+		tile: query === "main" ? { widgetId } : { widgetId, query },
+		entry,
+		take,
+	}));
+}
+
+/** As many of `each` as `room` requests hold, every widget whole. */
+function fitting(each: readonly Asking[][], room: number): Asking[] {
+	const taken: Asking[] = [];
+	for (const slots of each) {
+		if (taken.length + slots.length > room) break;
+		taken.push(...slots);
+	}
+	return taken;
+}
+
 /** Budget query references, keeping every widget in one stream. The protocol identifies
  * a named answer by request index only, so bind each index to its own slot before reading. */
-export function tileBatch(ordered: readonly Entry[], companions: Companions | undefined) {
-	const entries: Entry[] = [];
-	const slots: { tile: Slot; entry: Entry; take: ReturnType<typeof collector> | undefined }[] = [];
-	for (const entry of ordered) {
-		const [widgetId] = entry;
-		const asked = companions?.get(widgetId);
-		const { others: names, lead } = asked ?? ALONE;
-		if (slots.length + names.length + 1 > MAX_TILES_PER_REQUEST) break;
-		entries.push(entry);
-		const take = asked === undefined ? undefined : collector(asked);
-		slots.push({
-			tile: { widgetId, ...(lead === "main" ? {} : { query: lead }) },
-			entry,
-			take,
-		});
-		for (const query of names) slots.push({ tile: { widgetId, query }, entry, take });
-	}
+export function tileBatch({ first, rest }: Wanted<Entry>, companions: Companions | undefined) {
+	const slotsOf = (entries: readonly Entry[]) =>
+		entries.map((entry) => asking(entry, companions?.get(entry[0])));
+	const now = fitting(slotsOf(first), MAX_TILES_PER_REQUEST);
+	// The rest follows the whole first part, or waits for a stream that can begin with it.
+	const whole = new Set(now.map(({ entry }) => entry)).size === first.length;
+	const after = whole ? fitting(slotsOf(rest), MAX_TILES_PER_REQUEST - now.length) : [];
+	const slots = [...now, ...after];
 	const seen = new Set<number>();
+	const tilesOf = (part: readonly Asking[]) => part.map(({ tile }) => tile);
 	return {
-		entries,
-		tiles: slots.map(({ tile }) => tile),
+		entries: [...new Set(slots.map(({ entry }) => entry))],
+		asks: { tiles: tilesOf(now), ...(after.length === 0 ? {} : { after: tilesOf(after) }) },
 		complete: () => seen.size === slots.length,
+		/** The keys of the tiles the server reads now or next: its first part, then a few at a time. */
+		soon: () => {
+			const queued = after.filter((_slot, i) => !seen.has(now.length + i));
+			const next = [...now, ...queued.slice(0, AFTER_TOGETHER)];
+			return new Set(next.map(({ entry: [, key] }) => key));
+		},
 		accept(line: Line) {
 			const slot = slots[line.i];
 			if (slot === undefined || seen.has(line.i)) return;

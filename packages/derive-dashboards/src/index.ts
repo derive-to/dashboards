@@ -346,6 +346,7 @@ export {
 	type NoteStore,
 	type NoteWrite,
 } from "./notes/store";
+export { perRequest } from "./per-request";
 export {
 	type PostgresConnectionOptions,
 	postgresConnection,

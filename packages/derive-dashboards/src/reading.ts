@@ -18,6 +18,7 @@ import {
 	sqlReader,
 } from "@derive-to/dashboards-core/engine";
 import { boundedSource, isCustomSource } from "./custom-source";
+import { answersOf, onceEach } from "./once";
 import { boundedProvider, isQueryProvider } from "./query-provider";
 import { batches, type ReadBatch } from "./read-batch";
 import { forHost, scopeOf } from "./scope";
@@ -40,14 +41,23 @@ export type ReadAt = {
 	request: Request;
 	source: string;
 	maxRows: number;
+	/** When to stop, where the read does not start its own time (`deadlineOf`). */
+	deadline?: number;
 	sharedReads?: SharedReads;
 	/** The request's read batch, for a tile stream or a batch of queries. */
 	batch?: ReadBatch;
 };
 
+/** When a read that starts now must stop: `query.deadlineMs` from now. */
+export const deadlineOf = (options: DashOptions): number =>
+	Date.now() + (options.query?.deadlineMs ?? 15_000);
+
 /** The name of the connection a source reads from. */
 const connectionName = (at: Pick<ReadAt, "options" | "source">) =>
 	at.options.model.sources[at.source]?.in ?? "";
+
+/** Each connection a host gives for a request, given once: its reads share it, and take turns on it. */
+const given = onceEach<unknown>();
 
 /** The connection a source reads from; per request where the host gives a function. */
 function connectionOf(at: ReadAt): Connection {
@@ -55,7 +65,9 @@ function connectionOf(at: ReadAt): Connection {
 	const entry = at.options.connections[connection];
 	const handle: unknown =
 		typeof entry === "function"
-			? entry(at.request, { context: forHost(scopeOf(at.request).context) })
+			? given(answersOf(at.request), connection, () =>
+					entry(at.request, { context: forHost(scopeOf(at.request).context) }),
+				)
 			: entry;
 	if (!isSource(handle))
 		throw new Error(
@@ -129,7 +141,7 @@ export async function withEngine<T>(
 	fn: (engine: Engine) => Promise<T>,
 ): Promise<Reading<T>> {
 	const source = connectionOf(at);
-	const deadline = Date.now() + (at.options.query?.deadlineMs ?? 15_000);
+	const deadline = at.deadline ?? deadlineOf(at.options);
 	// What the host's code reads with: when to stop, and the request and its context.
 	const run = {
 		signal: at.batch?.signal ?? at.request.signal,

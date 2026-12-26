@@ -33,7 +33,10 @@ Check, and say what you found:
    `derive-dashboards/node`. Set
    `secret` (`DASHBOARDS_SECRET`) in production. Editing needs the store's tables:
    `npx derive-dashboards generate --orm drizzle --out db/dashboards.ts` (or `--orm sql`), or
-   `npx derive-dashboards create-tables` for an app with no schema tool.
+   `npx derive-dashboards create-tables` for an app with no schema tool. Where `viewer` or
+   `access.can` reads the database, load it once per request with `perRequest`, and add
+   `openingSuite` from `derive-dashboards/testing` to the app's tests: it fails when more tiles ask
+   more questions (`docs/quick-start.md`, Loading a dashboard).
 4. A dashboard in code: a document of widgets, each with a stored query over the model, on a
    12-column grid, plus `controls` for filters (`docs/filters.md`). Open it as `default:<key>`.
 5. UI: import `derive-dashboards/react/theme.css`; `createDashboardsClient<typeof dashboards>()`
@@ -102,6 +105,8 @@ answer's row for drill; `answerRows` draws one value of several and names the re
 Server rendering: pass a dashboard and its first tab's tile answers read on the server
 (`dashboards.api.getDashboard`, `dashboards.api.tile`) to `<DashboardsProvider dashboards={{ id:
 read }} tiles={{ id: answers }}>` and its tiles are drawn in the HTML, then hydrate with no refetch.
+In an app drawn in the browser, `fetch` `/dashboards/open` in the page's head and pass the response as
+`<DashboardsProvider opening={response}>`: the data is on its way before the code has loaded.
 
 ## Agents
 

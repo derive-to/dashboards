@@ -46,11 +46,11 @@ export function EmptyTab({
 	range: DateRange;
 	onAdd: () => void;
 }) {
-	const { client, contextKey, renderers, messages } = useDashboards();
+	const { reads, contextKey, renderers, messages } = useDashboards();
 
 	const { data, error, isLoading } = useSWR<MetaResponse, Error>(
 		enabled ? metaKey(contextKey) : null,
-		() => client.meta(),
+		() => reads.meta(),
 	);
 	const [selected, setSelected] = useState(() => {
 		const last = board.edit.lastStep;

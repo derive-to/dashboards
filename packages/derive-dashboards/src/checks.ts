@@ -21,7 +21,6 @@ import {
 	type WireQuery,
 } from "@derive-to/dashboards-core";
 import {
-	type Asked,
 	askedOf,
 	asksFor,
 	authorizeFree,
@@ -38,6 +37,7 @@ import type { Runtime } from "./execute";
 import { allows, asksOnEveryRead } from "./grant";
 import { HttpError } from "./http";
 import { dashboardResource } from "./owner";
+import { askAgain } from "./scope";
 
 /**
  * The checks an edit passes: every query, filter and lock readable by the editor (the host's
@@ -66,18 +66,14 @@ function wireOf(query: Parameters<typeof toWire>[0]) {
  * (`checkReads`): no member the sensitive rule keeps from them, and where the host asks on every
  * read, what a `ref` in it reads through its join too. The host is asked about each once.
  */
-async function checkBuilt(rt: Runtime, viewer: Viewer, wire: WireQuery, asked: Asked) {
-	await authorizeFree(rt.options, viewer, wire, asked);
-	await checkReads(rt, viewer, wire, asked);
+async function checkBuilt(rt: Runtime, viewer: Viewer, wire: WireQuery) {
+	await authorizeFree(rt.options, viewer, wire);
+	await checkReads(rt, viewer, wire);
 }
 
 /** One stored query an editor brings (`checkBuilt`); one that names a missing formula part is refused. */
-const checkQuery = (
-	rt: Runtime,
-	viewer: Viewer,
-	query: Parameters<typeof toWire>[0],
-	asked: Asked,
-) => checkBuilt(rt, viewer, wireOf(query), asked);
+const checkQuery = (rt: Runtime, viewer: Viewer, query: Parameters<typeof toWire>[0]) =>
+	checkBuilt(rt, viewer, wireOf(query));
 
 /**
  * What a person answers for under their access as it is now: nothing in `query` reads a member
@@ -85,11 +81,10 @@ const checkQuery = (
  * `everyRead`), they have `view` on each source and member it reads. A name the model does not
  * have reads nothing, and is left to the check that says so.
  */
-async function checkReads(rt: Runtime, viewer: Viewer, query: WireQuery, asked?: Asked) {
+async function checkReads(rt: Runtime, viewer: Viewer, query: WireQuery) {
 	const reads = readsOf(rt.options, query);
 	refuseSensitive(rt.options, viewer, reads.members);
-	if (asksOnEveryRead(rt.options.access))
-		await authorizeReads(rt.options, viewer, { ...reads, asked });
+	if (asksOnEveryRead(rt.options.access)) await authorizeReads(rt.options, viewer, reads);
 }
 
 /** A filter on one source, as a query that reads only what the filter reads. */
@@ -106,8 +101,8 @@ const scopeEntries = (doc: Doc): StoredLockEntry[] =>
  * A filter an editor brings as one every tile of its source is narrowed by: one of their own,
  * checked as a query that reads what it reads (`checkBuilt`).
  */
-const checkFilter = (rt: Runtime, viewer: Viewer, entry: StoredLockEntry, asked: Asked) =>
-	checkBuilt(rt, viewer, filterRead(entry), asked);
+const checkFilter = (rt: Runtime, viewer: Viewer, entry: StoredLockEntry) =>
+	checkBuilt(rt, viewer, filterRead(entry));
 
 /**
  * The lock entries an editor brings: each a filter they could test rows with, so none reads a
@@ -116,14 +111,9 @@ const checkFilter = (rt: Runtime, viewer: Viewer, entry: StoredLockEntry, asked:
  * person who only reads a locked dashboard is not asked: its lock is its author's, the same for
  * everyone, and they cannot change it.
  */
-async function checkLocks(
-	rt: Runtime,
-	viewer: Viewer,
-	entries: readonly StoredLockEntry[],
-	asked: Asked,
-) {
+async function checkLocks(rt: Runtime, viewer: Viewer, entries: readonly StoredLockEntry[]) {
 	// oxlint-disable-next-line no-await-in-loop -- one check per entry, in order
-	for (const entry of entries) await checkReads(rt, viewer, filterRead(entry), asked);
+	for (const entry of entries) await checkReads(rt, viewer, filterRead(entry));
 }
 
 /** The filters a scope edit brings: one for each source it sets, none for one it takes out. */
@@ -151,17 +141,16 @@ export async function checkCommands(
 				? Object.values(c.widget.queries)
 				: [],
 	);
-	const asked: Asked = new Map();
+	askAgain(viewer);
 	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
-	for (const query of queries) await checkQuery(rt, viewer, query, asked);
+	for (const query of queries) await checkQuery(rt, viewer, query);
 	const filters = commands.flatMap((c) => scopeFilters(c));
 	// oxlint-disable-next-line no-await-in-loop -- one check per source's filter, in order
-	for (const entry of filters) await checkFilter(rt, viewer, entry, asked);
+	for (const entry of filters) await checkFilter(rt, viewer, entry);
 	await checkLocks(
 		rt,
 		viewer,
 		commands.flatMap((c) => (c.type === "lock.set" ? [c.entry] : [])),
-		asked,
 	);
 	await checkFilters(
 		rt,
@@ -171,7 +160,6 @@ export async function checkCommands(
 				? [{ control: c.control, path: ["commands", at, "control"] }]
 				: [],
 		),
-		asked,
 	);
 	if (commands.some((c) => c.type === "lock.set" || c.type === "lock.remove")) {
 		const can = await allows(rt.options.access, viewer, "manage", dashboard);
@@ -196,10 +184,10 @@ const filterFields = (placed: readonly Placed[]) =>
 async function readableOffers(
 	rt: Runtime,
 	viewer: Viewer,
-	at: { placed: readonly Placed[]; asked: Asked },
+	placed: readonly Placed[],
 ): Promise<Offer> {
 	const { options } = rt;
-	const controls = at.placed.map(({ control }) => control);
+	const controls = placed.map(({ control }) => control);
 	// Never a member the sensitive rule keeps from this editor: a refusal that said such a name
 	// is a measure, or offered it for a typo, would say that it exists and what kind it is.
 	const offers = withoutSensitive(options, viewer, controlFieldOffers(controls, options.model));
@@ -208,7 +196,6 @@ async function readableOffers(
 		options,
 		viewer,
 		sources.map((id) => ({ kind: "source", id })),
-		at.asked,
 	);
 	const open = new Set(sources.filter((_name, i) => seen[i] === true));
 	const ids = offers.filter((id) => open.has(parseMemberId(id)?.source ?? ""));
@@ -216,7 +203,6 @@ async function readableOffers(
 		options,
 		viewer,
 		ids.map((id) => ({ kind: "member", id })),
-		at.asked,
 	);
 	const readable = new Set(ids.filter((_id, i) => answers[i] === true));
 	return (id) => readable.has(id);
@@ -269,11 +255,10 @@ async function refusedField(
 	rt: Runtime,
 	viewer: Viewer,
 	fields: readonly string[],
-	asked: Asked,
 ): Promise<RefusedField | undefined> {
 	const read = fields.map((field) => ({ field, asks: fieldAsks(rt, field) }));
 	const all = read.flatMap(({ asks }) => asks);
-	const answers = await mayViewEach(rt.options, viewer, all, asked);
+	const answers = await mayViewEach(rt.options, viewer, all);
 	const refused = new Set(all.filter((_ask, i) => answers[i] !== true));
 	return read.flatMap(({ field, asks }) => {
 		const needs = asks.find((ask) => refused.has(ask));
@@ -300,17 +285,17 @@ function filterRefusal({ field, needs }: RefusedField) {
  * refused for the same field. A wrong field refuses the edit as EDIT_REFUSED, each issue
  * CONTROL_FIELD at its place, as a code dashboard is refused at start.
  */
-async function checkFilters(rt: Runtime, viewer: Viewer, placed: readonly Placed[], asked: Asked) {
+async function checkFilters(rt: Runtime, viewer: Viewer, placed: readonly Placed[]) {
 	const fields = knownFields(rt, filterFields(placed));
-	const refused = await refusedField(rt, viewer, fields, asked);
+	const refused = await refusedField(rt, viewer, fields);
 	if (refused !== undefined) throw filterRefusal(refused);
 	// oxlint-disable-next-line no-await-in-loop -- one check per field, in the order named
-	for (const field of fields) await checkReads(rt, viewer, fieldRead(field), asked);
+	for (const field of fields) await checkReads(rt, viewer, fieldRead(field));
 	// Nothing wrong is the usual case, and is known without asking the host anything more.
 	if (placedIssues(rt, placed).length === 0) return;
 	// Something is: it is said with the name a typo most likely meant, which is offered only
 	// when this editor may read it, and so only now asked of the host.
-	const issues = placedIssues(rt, placed, await readableOffers(rt, viewer, { placed, asked }));
+	const issues = placedIssues(rt, placed, await readableOffers(rt, viewer, placed));
 	const [first] = issues;
 	if (first !== undefined) throw new HttpError(400, "EDIT_REFUSED", first.message, { issues });
 }
@@ -349,19 +334,18 @@ export async function checkDocument(
 ) {
 	const { restored: doc, current } = docs;
 	const queries = Object.values(doc.widgets).flatMap((w) => Object.values(w.queries));
-	const asked: Asked = new Map();
+	askAgain(viewer);
 	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
-	for (const query of queries) await checkQuery(rt, viewer, query, asked);
+	for (const query of queries) await checkQuery(rt, viewer, query);
 	// oxlint-disable-next-line no-await-in-loop -- one check per source's filter, in order
-	for (const entry of scopeEntries(doc)) await checkFilter(rt, viewer, entry, asked);
+	for (const entry of scopeEntries(doc)) await checkFilter(rt, viewer, entry);
 	// A lock that comes back with the document is theirs to answer for, as if they had set it.
 	if (current === undefined || lockChanged(current, doc))
-		await checkLocks(rt, viewer, doc.scope.lock ?? [], asked);
+		await checkLocks(rt, viewer, doc.scope.lock ?? []);
 	await checkFilters(
 		rt,
 		viewer,
 		doc.controls.map((control, at) => ({ control, path: ["controls", at] })),
-		asked,
 	);
 	if (current !== undefined && lockChanged(current, doc)) {
 		const can = await allows(rt.options.access, viewer, "manage", dashboard);
@@ -436,10 +420,10 @@ export async function checkCommitted(
 	viewer: Viewer,
 	docs: { from: Doc | undefined; to: Doc },
 ) {
-	const asked: Asked = new Map();
+	askAgain(viewer);
 	const reads = changedReads(rt, docs.from, docs.to);
 	// oxlint-disable-next-line no-await-in-loop -- one check per read, in order
-	for (const read of reads) await checkReads(rt, viewer, read, asked);
+	for (const read of reads) await checkReads(rt, viewer, read);
 }
 
 /**
@@ -453,7 +437,7 @@ export async function checkDraftLock(
 	viewer: Viewer,
 	docs: { from: Doc | undefined; to: Doc },
 ) {
-	await checkLocks(rt, viewer, changedLock(docs.from, docs.to), new Map());
+	await checkLocks(rt, viewer, changedLock(docs.from, docs.to));
 }
 
 /**

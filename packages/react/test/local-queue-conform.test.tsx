@@ -152,7 +152,7 @@ const flush = async () => {
 	}
 };
 
-function startRun(checking: boolean) {
+function startRun(checking: boolean, inTwoParts: boolean) {
 	const requests: Request[] = [];
 	type Pass = {
 		d: number;
@@ -172,7 +172,7 @@ function startRun(checking: boolean) {
 		tiles: (body: TilesRequest, signal?: AbortSignal) => {
 			const r: Request = {
 				keys: { ...key },
-				tiles: body.tiles.map((t) => t.widgetId as Tile),
+				tiles: [...body.tiles, ...(body.after ?? [])].map((t) => t.widgetId as Tile),
 				answered: new Set<Tile>(),
 				open: true,
 				push: () => {
@@ -247,6 +247,7 @@ function startRun(checking: boolean) {
 			keys: new Map(TILES.map((t) => [t, `${t}-${String(key[t])}`])),
 			body: { dashboardId: "d", picks },
 			priority: () => ({}),
+			inTwoParts,
 			local: { dashboardId: "d", doc, widgets: [...TILES], picks, source: undefined },
 		});
 	};
@@ -399,8 +400,12 @@ async function drain(run: Run, board: State["board"]) {
 }
 
 /** Runs `plan` on a fresh queue, the first step a pick, and records each step. */
-async function recordRun(checking: boolean, first: readonly Tile[], plan: readonly Step[]) {
-	const run = startRun(checking);
+async function recordRun(
+	{ checking, inTwoParts }: { checking: boolean; inTwoParts: boolean },
+	first: readonly Tile[],
+	plan: readonly Step[],
+) {
+	const run = startRun(checking, inTwoParts);
 	let board: State["board"] = "ok";
 	for (const step of [{ k: "update" as const, c: first, keep: [] }, ...plan]) {
 		// oxlint-disable-next-line no-await-in-loop -- each step sees the one before
@@ -424,6 +429,9 @@ function conform(trace: readonly Observation[]) {
 	return JSON.parse(last) as { status: string; line?: number; message?: string };
 }
 
+/** How a run is set: answers only checked or drawn, and a server that reads one part or two. */
+const sides = fc.record({ checking: fc.boolean(), inTwoParts: fc.boolean() });
+
 describe("the tile queue with local answers against specs/LocalQueue.tla", () => {
 	beforeEach(() => {
 		vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "setTimeout"] });
@@ -434,8 +442,8 @@ describe("the tile queue with local answers against specs/LocalQueue.tla", () =>
 
 	it("makes only steps the spec allows, and keeps its promises", async () => {
 		await fc.assert(
-			fc.asyncProperty(fc.boolean(), tiles, steps, async (checking, first, plan) => {
-				const run = await recordRun(checking, first, plan);
+			fc.asyncProperty(sides, tiles, steps, async (side, first, plan) => {
+				const run = await recordRun(side, first, plan);
 				// On a mismatch, the result names the line the spec does not allow.
 				expect(conform(run.trace)).toMatchObject({ status: "conforms" });
 				// Every tile settles once the viewer stops, and each mismatch is told as what it is.
@@ -451,7 +459,7 @@ describe("the tile queue with local answers against specs/LocalQueue.tla", () =>
 				// pass ends, drawing and checking; a version conflict on a line while checking.
 				examples: [
 					[
-						false,
+						{ checking: false, inTwoParts: false },
 						["a"],
 						[
 							{ k: "reject", n: 0 },
@@ -459,7 +467,7 @@ describe("the tile queue with local answers against specs/LocalQueue.tla", () =>
 						],
 					],
 					[
-						true,
+						{ checking: true, inTwoParts: true },
 						[],
 						[
 							{ k: "pass", n: 0, a: ["a", "b"], fails: false },
@@ -468,7 +476,7 @@ describe("the tile queue with local answers against specs/LocalQueue.tla", () =>
 						],
 					],
 					[
-						false,
+						{ checking: false, inTwoParts: false },
 						["a"],
 						[
 							{ k: "busy", n: 0 },
@@ -476,7 +484,7 @@ describe("the tile queue with local answers against specs/LocalQueue.tla", () =>
 						],
 					],
 					[
-						false,
+						{ checking: false, inTwoParts: false },
 						[],
 						[
 							{ k: "update", c: ["a", "b"], keep: ["a", "b"] },
@@ -486,7 +494,7 @@ describe("the tile queue with local answers against specs/LocalQueue.tla", () =>
 					],
 					// Checking, the first pass ends first: only then are its tiles asked for.
 					[
-						true,
+						{ checking: true, inTwoParts: true },
 						[],
 						[
 							{ k: "pass", n: 0, a: [], fails: false },
@@ -496,7 +504,7 @@ describe("the tile queue with local answers against specs/LocalQueue.tla", () =>
 						],
 					],
 					[
-						true,
+						{ checking: true, inTwoParts: true },
 						[],
 						[
 							{ k: "pass", n: 0, a: ["a", "b"], fails: false },

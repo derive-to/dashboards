@@ -3,6 +3,7 @@ import type { Command, Resource, Viewer } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { checkCommands } from "../src/checks";
 import type { Runtime } from "../src/execute";
+import { enterScope } from "../src/scope";
 import { fixtureOptions } from "./fixture";
 
 // An edit that adds filters asks the host whether the editor may read each field and the source
@@ -10,7 +11,6 @@ import { fixtureOptions } from "./fixture";
 // database, and a dashboard names many fields, more since one filter can name a field on each
 // source: asked one after another, a save waited for every answer in turn.
 
-const VIEWER: Viewer = { id: "u1", tenant: { org: "a" }, roles: ["admin"] };
 const BOARD: Resource = { kind: "dashboard", id: "default:tasks" };
 
 /** The host's answer for a field, by its id. */
@@ -33,6 +33,19 @@ const runtime = (can: Can, over: unknown = model) => {
 	// SAFETY: `checkCommands` reads `options.model` and `options.access` alone for a filter.
 	return { options: { model: over, access } } as unknown as Runtime;
 };
+
+/** One call of the editor's that saves these edits: what its answers are remembered in. */
+async function save(rt: Runtime, commands: readonly Command[]) {
+	const viewer: Viewer = { id: "u1", tenant: { org: "a" }, roles: ["admin"] };
+	const request = new Request("http://test/dashboards/draft/apply");
+	const principal = { channel: "user", viewer } as const;
+	await enterScope(rt.options, {
+		request,
+		principal,
+		origin: { kind: "dashboard", id: "default:tasks" },
+	});
+	await checkCommands(rt, viewer, BOARD, commands);
+}
 
 const filter = (id: string, member: string): Command => ({
 	commandId: `add-${id}`,
@@ -74,7 +87,7 @@ describe("the fields an edit's filters name", () => {
 			asked.open -= 1;
 			return true;
 		};
-		await checkCommands(runtime(can), VIEWER, BOARD, THREE);
+		await save(runtime(can), THREE);
 		// The three fields and the source they are on.
 		expect(asked.most).toBe(4);
 	});
@@ -85,7 +98,7 @@ describe("the fields an edit's filters name", () => {
 			fields.push(field);
 			return Promise.resolve(true);
 		};
-		await checkCommands(runtime(can), VIEWER, BOARD, [...THREE, filter("d", "task.status")]);
+		await save(runtime(can), [...THREE, filter("d", "task.status")]);
 		expect(fields.toSorted()).toEqual(["task", "task.createdAt", "task.owner", "task.status"]);
 	});
 
@@ -100,7 +113,7 @@ describe("the fields an edit's filters name", () => {
 			await sleep(wait.get(field));
 			return ["task.owner", "task"].includes(field);
 		};
-		await expect(checkCommands(runtime(can), VIEWER, BOARD, THREE)).rejects.toMatchObject({
+		await expect(save(runtime(can), THREE)).rejects.toMatchObject({
 			status: 403,
 			code: "FORBIDDEN",
 			message: 'A filter on "task.status" needs view on it.',
@@ -117,7 +130,7 @@ describe("the fields an edit's filters name", () => {
 			return true;
 		};
 		const many = WIDE.map((field, at) => filter(`f${String(at)}`, field));
-		await checkCommands(runtime(can, wide), VIEWER, BOARD, many);
+		await save(runtime(can, wide), many);
 		expect(asked.most).toBe(16);
 	});
 });
@@ -131,7 +144,7 @@ describe("an edit with a mistyped filter field", () => {
 		};
 		// "task.statu" may have meant task.status, which the first filter names already.
 		const batch = [filter("right", "task.status"), filter("typo", "task.statu")];
-		await expect(checkCommands(runtime(can), VIEWER, BOARD, batch)).rejects.toMatchObject({
+		await expect(save(runtime(can), batch)).rejects.toMatchObject({
 			message: '"task.statu" is not a field of the model. Did you mean "task.status"?',
 		});
 		expect(fields.filter((field) => field === "task.status")).toHaveLength(1);
@@ -146,12 +159,12 @@ describe("an edit with a mistyped filter field", () => {
 			return Promise.resolve(true);
 		};
 		// One wrong name among sixty fields: it was answered by asking about all sixty.
-		await expect(
-			checkCommands(runtime(can, wide), VIEWER, BOARD, [filter("typo", "task.field07x")]),
-		).rejects.toMatchObject({
-			code: "EDIT_REFUSED",
-			message: '"task.field07x" is not a field of the model. Did you mean "task.field07"?',
-		});
+		await expect(save(runtime(can, wide), [filter("typo", "task.field07x")])).rejects.toMatchObject(
+			{
+				code: "EDIT_REFUSED",
+				message: '"task.field07x" is not a field of the model. Did you mean "task.field07"?',
+			},
+		);
 		// The source, and the five names nearest the typo.
 		expect(fields.length).toBeLessThanOrEqual(6);
 		expect(fields).toContain("task.field07");

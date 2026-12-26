@@ -1,11 +1,14 @@
 import {
+	type AskEndpoint,
 	BASE_ERROR_CODES,
 	CONTEXT_HEADER,
 	CONTRACT_VERSION,
 	type ContextOrigin,
+	canonical,
 	type DashEndpoint,
 	type DashHook,
 	type DashOptions,
+	type EndpointContext,
 	type HeadersLike,
 	type HookContext,
 	type Principal,
@@ -19,7 +22,7 @@ import { errorResponse, HttpError, json, ndjson } from "./http";
 import { dashboardResource } from "./owner";
 import { checkTenant, principalOf } from "./principal";
 import { refusalBoundary, told } from "./refusal";
-import { enterScope } from "./scope";
+import { enterScope, startCall } from "./scope";
 
 /** Who may call it at all: anyone for a public endpoint, else a signed-in viewer of a tenant. */
 function signedIn(options: DashOptions, endpoint: DashEndpoint, principal: Principal | null) {
@@ -104,27 +107,71 @@ async function answer(
 	call: { request: Request; viewer?: Viewer | null | undefined; context?: unknown },
 ) {
 	const { request } = call;
+	startCall(request);
 	const principal = await principalOf(rt.options, request, call.viewer);
 	signedIn(rt.options, endpoint, principal);
 	const raw = await readBody(request);
 	const body = endpoint.parse(raw);
+	const origin = originOf(endpoint, { raw, body });
 	const scope = await enterScope(rt.options, {
 		request,
 		principal,
-		origin: originOf(endpoint, { raw, body }),
+		origin,
 		given: "context" in call ? { context: call.context } : undefined,
 	});
-	await authorize(rt.options, endpoint, { body: raw, principal, request });
-	const ctx = { body, principal, request, context: scope.context };
-	await runHooks(hooks.before, endpoint.path, { ...ctx, path: endpoint.path });
-	const output = await endpoint.handler(ctx);
-	const answered =
-		endpoint.respond === "ndjson"
-			? { ...ctx, path: endpoint.path }
-			: { ...ctx, path: endpoint.path, result: output };
-	await runHooks(hooks.after, endpoint.path, answered);
-	return output;
+	return within(rt, hooks, { request, principal, context: scope.context, origin }).run(endpoint, {
+		raw,
+		body,
+	});
 }
+
+/** A call once its viewer and context are known: what every endpoint answered inside it shares. */
+type Entered = {
+	request: Request;
+	principal: Principal | null;
+	context: unknown;
+	origin: ContextOrigin;
+};
+
+/**
+ * Answers endpoints inside one call: the one it is for, and each that one asks (`AskEndpoint`),
+ * every one with its own access and hooks.
+ */
+function within(rt: Runtime, hooks: Hooks, call: Entered) {
+	const { request, principal, context } = call;
+	const ask: AskEndpoint = async (endpoint, raw) => {
+		const body = endpoint.parse(raw);
+		// The host resolves its context for what a call reads for: another subject is another call.
+		if (
+			rt.options.context?.resolve !== undefined &&
+			canonical(originOf(endpoint, { raw, body })) !== canonical(call.origin)
+		)
+			throw new HttpError(
+				400,
+				"BODY_INVALID",
+				`${endpoint.path} is read under a context of its own here. Ask for it by itself.`,
+			);
+		return await run(endpoint, { raw, body });
+	};
+	const run = async <Body, Output>(
+		endpoint: DashEndpoint<string, Body, Output>,
+		{ raw, body }: { raw: unknown; body: Body },
+	): Promise<Output> => {
+		await authorize(rt.options, endpoint, { body: raw, principal, request });
+		const ctx = { body, principal, request, context };
+		await runHooks(hooks.before, endpoint.path, { ...ctx, path: endpoint.path });
+		const output = await endpoint.handler({ ...ctx, ask });
+		await runHooks(hooks.after, endpoint.path, afterOf(endpoint, ctx, output));
+		return output;
+	};
+	return { run };
+}
+
+/** What an `after` hook is given: the answer too, where it is one value and not a stream. */
+const afterOf = (endpoint: DashEndpoint, ctx: EndpointContext<unknown>, result: unknown) =>
+	endpoint.respond === "ndjson"
+		? { ...ctx, path: endpoint.path }
+		: { ...ctx, path: endpoint.path, result };
 
 /** `answer` behind the one boundary every refusal passes, over HTTP and as `api.<name>` alike. */
 const run = refusalBoundary(answer);

@@ -18,6 +18,16 @@ export type EndpointContext<Body> = {
 };
 
 /**
+ * Answers another endpoint inside this call, for this caller: its own body check, access, hooks
+ * and refusal, under the viewer and context the call already has. So an endpoint made of others
+ * (`/dashboards/open`) allows and refuses exactly what each would by itself.
+ */
+export type AskEndpoint = <Body, Output>(
+	endpoint: DashEndpoint<string, Body, Output>,
+	body: unknown,
+) => Promise<Output>;
+
+/**
  * `parse` and `handler` are method signatures on purpose: TypeScript compares methods
  * bivariantly, so an endpoint with a specific body still fits where any endpoint is
  * expected (a plugin's endpoint map) and keeps its exact types for inference.
@@ -43,7 +53,12 @@ export type DashEndpoint<
 	 * in the body, or (the default) nothing in particular.
 	 */
 	origin?(body: Body): ContextOrigin;
-	handler(ctx: EndpointContext<Body>): Awaitable<Output>;
+	/**
+	 * The body that asks this endpoint about one dashboard. An endpoint that has it may be read
+	 * with a dashboard as it opens (`OpenRequest.beside`).
+	 */
+	beside?(dashboardId: string): unknown;
+	handler(ctx: EndpointContext<Body> & { ask: AskEndpoint }): Awaitable<Output>;
 };
 
 /**

@@ -73,6 +73,7 @@ export {
 	TITLE_MOST,
 } from "./layout";
 export { normalDoc } from "./normal";
+export { queriesRead, tilesToOpen } from "./opening";
 export { editRecord, type RecordEdit, recordEdits } from "./record-edit";
 export { lockChanged, type Outcome, reduce, reduceAll } from "./reduce";
 export { commandWidget, type Recorded, type Replayed, replay } from "./replay";

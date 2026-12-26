@@ -1,8 +1,16 @@
-import type { Doc, DrillState } from "@derive-to/dashboards-core";
+import {
+	type Doc,
+	type DrillState,
+	MAX_TILES_PER_REQUEST,
+	type ViewState,
+} from "@derive-to/dashboards-core";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { type Shown, showing, usePanels, useShortcuts } from "./board";
+import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
+import { FilterBar } from "./FilterBar";
 import type { JustPublished } from "./Notice";
+import type { OpenWith } from "./opening";
 import { useReview } from "./review";
 import { type DashboardShell, shellDoc } from "./shell";
 import { useDashboard, useOpenOnce } from "./useDashboard";
@@ -53,11 +61,47 @@ function useDraftPreview(editing: boolean) {
 	return { on: on && editing, set };
 }
 
+/** The tiles read with a dashboard before its layout is known: about a screen of them, */
+const OPEN_FIRST = 6;
+/** and the two screens below it, on a board that leaves the rest for a scroll. */
+const OPEN_NEAR = 12;
+
+/** Whether the board reads the model as it opens: for the kit's own filter bar, or for Explore. */
+const readsMeta = (props: DashboardProps, Bar: unknown) =>
+	props.onExplore !== undefined ||
+	(Bar === FilterBar && props.header !== false && props.filterBar !== false);
+
+/** The tab a board opens on, with its first tiles, under the picks it opens with. */
+function tabOpened(view: ViewState | undefined, defer: boolean): OpenWith {
+	const after = defer ? OPEN_NEAR : MAX_TILES_PER_REQUEST - OPEN_FIRST;
+	const tab = { first: OPEN_FIRST, after };
+	return {
+		picks: view?.picks ?? {},
+		tab: view?.tab === undefined ? tab : { id: view.tab, ...tab },
+	};
+}
+
+/**
+ * What the board asks for in the request that opens its dashboard: the tiles it opens with and
+ * what it reads beside them. Nothing for one read already, which is only read again.
+ */
+function useOpensWith(props: DashboardProps): OpenWith | undefined {
+	const { client, components, deferTiles, local, notes, servedDashboards } = useDashboards();
+	if (servedDashboards?.[props.id] !== undefined) return undefined;
+	const beside: string[] = [];
+	if (readsMeta(props, components.FilterBar)) beside.push("/meta");
+	if (notes && client.listNotes !== undefined) beside.push("/notes/list");
+	// Tiles answered from slices are not read, and the tab of a tile to show is not known yet.
+	const tiles = local === undefined && props.inView === undefined;
+	return { beside, ...(tiles ? tabOpened(props.view, deferTiles) : {}) };
+}
+
 /** Everything the dashboard shows at once, gathered from its hooks. */
 export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement | null>) {
 	const { id, editable = true } = props;
 	const [notice, setNotice] = useState<JustPublished>();
-	const loaded = useDashboard(id, props, editable, (closed) => {
+	const opensWith = useOpensWith(props);
+	const loaded = useDashboard(id, props, { editable, opensWith }, (closed) => {
 		if (closed.published !== undefined)
 			setNotice({ version: closed.published.version, changes: closed.changes });
 	});
@@ -85,6 +129,7 @@ export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement |
 		// A newer version on the server than the one shown: read it, and its tiles follow.
 		onStale: loaded.refresh,
 		hold: !loaded.current && edit.draft === undefined,
+		inTwoParts: loaded.inTwoParts,
 		root,
 		linkedWidget: linkedWidget(id, view.drill),
 		leadWidget: props.leadWidget,

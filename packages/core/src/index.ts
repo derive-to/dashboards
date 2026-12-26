@@ -240,9 +240,10 @@ export { writtenQuery } from "./query/written";
 export * from "./result/index";
 export * from "./store/index";
 export * from "./time/index";
+export { together } from "./together";
 // Every wire type, and everything the entry function infers.
 export type * from "./types/api";
-export { CONTRACT_VERSION, MAX_TILES_PER_REQUEST } from "./types/api";
+export { AFTER_TOGETHER, CONTRACT_VERSION, MAX_TILES_PER_REQUEST } from "./types/api";
 export {
 	type CodeDashboard,
 	defineDashboard,
@@ -271,6 +272,7 @@ export {
 	widgetKindIssues,
 } from "./types/options-check";
 export {
+	type AskEndpoint,
 	createDashEndpoint,
 	type DashEndpoint,
 	type DashHook,
