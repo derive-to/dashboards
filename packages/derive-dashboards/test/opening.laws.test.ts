@@ -1,10 +1,12 @@
 import { setTimeout } from "node:timers/promises";
 import {
+	CONTEXT_HEADER,
 	canonical,
 	createDashEndpoint,
 	type Doc,
 	defineContext,
 	defineModel,
+	encodeContext,
 	type Resource,
 	type Verb,
 	type Viewer,
@@ -190,7 +192,10 @@ function serverOf({ everyRead, concurrency, resolves }: World) {
 			asked(request, "resolved");
 			return { ...document, meta: { title: "Mixed, as read" } };
 		},
-		plugins: [notes({ store: memoryNotes() }), { id: "team", endpoints: { team } }],
+		plugins: [
+			notes({ store: memoryNotes() }),
+			{ id: "team", version: "1.0.0", endpoints: { team } },
+		],
 		query: { concurrency },
 	});
 	return async (path: string, id: string, body: unknown) => {
@@ -213,8 +218,10 @@ function serverOf({ everyRead, concurrency, resolves }: World) {
  * What two answers to one question never share: a drill's seals, made afresh for each answer, and
  * when it was read. Each is told only as being there.
  */
-const EACH_ITS_OWN = new Set(["execution", "answer", "computedAt", "dataThrough", "durationMs"]);
-const unsealed = (key: string, value: unknown) => (EACH_ITS_OWN.has(key) ? "its own" : value);
+const EACH_ITS_OWN = new Set(["computedAt", "dataThrough", "durationMs"]);
+const SEALS = new Set(["execution", "answer"]);
+const unsealed = (key: string, value: unknown): unknown =>
+	EACH_ITS_OWN.has(key) || (SEALS.has(key) && typeof value === "string") ? "its own" : value;
 
 const D = { dashboardId: "mixed" };
 const field = (value: unknown, name: string): unknown =>
@@ -273,6 +280,15 @@ const WORLDS: readonly World[] = [
 	{ everyRead: false, concurrency: 6, resolves: true },
 ];
 
+/** The lines of a response, one at a time, as they come. */
+async function* linesAsTheyCome(response: Response): AsyncGenerator<unknown> {
+	for await (const chunk of response.body?.pipeThrough(new TextDecoderStream()) ?? [])
+		yield* chunk
+			.trim()
+			.split("\n")
+			.map((line): unknown => JSON.parse(line));
+}
+
 describe("a dashboard opened in one request", () => {
 	it.each(WORLDS)(
 		"gives each part what its own request gives, for every mix of permissions, asking each question once: $everyRead $concurrency $resolves",
@@ -298,5 +314,66 @@ describe("a dashboard opened in one request", () => {
 			"viewer",
 			canonical(["view", { kind: "dashboard", id: "secret" }]),
 		]);
+	});
+
+	it("gives the document, and what is beside it, while its tiles are held up", async () => {
+		const gate = Promise.withResolvers<null>();
+		const { handler } = deriveDashboards({
+			model,
+			viewer: () => ({ id: "ann", tenant: { org: "a" }, roles: [] }),
+			access: { can: () => true },
+			connections: { main: postgresConnection({ run: () => Promise.resolve([[1]]) }) },
+			hosted: { get: () => ({ title: "Mixed", version: 3, document: doc }) },
+			plugins: [
+				{
+					id: "slow",
+					version: "1.0.0",
+					hooks: {
+						before: [
+							{
+								matcher: (path) => path === "/dashboards/tiles",
+								handler: async () => {
+									await gate.promise;
+								},
+							},
+						],
+					},
+				},
+			],
+		});
+		const response = await handler(
+			new Request("http://app.test/api/dashboards/dashboards/open", {
+				method: "POST",
+				body: JSON.stringify({ ...D, tiles: [{ widgetId: "tasks" }], beside: ["/meta"] }),
+			}),
+		);
+		const lines = linesAsTheyCome(response);
+		const next = async () => (await lines.next()).value;
+		expect(await next()).toHaveProperty("opened.dashboard.version", 3);
+		expect(await next()).toMatchObject({ beside: "/meta", ok: true });
+		gate.resolve(null);
+		expect(await next()).toMatchObject({ i: 0, ok: true });
+		expect(await next()).toEqual({ done: true });
+	});
+
+	it("says the context it was read under, given to a server call or in its header", async () => {
+		const { api } = deriveDashboards({
+			model,
+			viewer: () => ({ id: "ann", tenant: { org: "a" }, roles: [] }),
+			access: { can: () => true },
+			context: defineContext({ schema: z.object({ team: z.string() }).optional() }),
+			connections: { main: postgresConnection({ run: () => Promise.resolve([[1]]) }) },
+			hosted: { get: () => ({ title: "Mixed", version: 3, document: doc }) },
+		});
+		const headers = { [CONTEXT_HEADER]: encodeContext({ team: "south" }) };
+		const openedWith = async (more: { context?: unknown }) => {
+			const lines = await api.open({ body: D, headers, ...more });
+			return (await lines[Symbol.asyncIterator]().next()).value;
+		};
+		const under = (context: string | null) => ({ opened: { context } });
+		expect(await openedWith({})).toMatchObject(under(encodeContext({ team: "south" })));
+		const north = { context: { team: "north" } };
+		expect(await openedWith(north)).toMatchObject(under(encodeContext(north.context)));
+		expect(await openedWith({ context: undefined })).toMatchObject(under(null));
 	});
 });

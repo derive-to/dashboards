@@ -151,7 +151,8 @@ function within(rt: Runtime, hooks: Hooks, call: Entered) {
 				"BODY_INVALID",
 				`${endpoint.path} is read under a context of its own here. Ask for it by itself.`,
 			);
-		return await run(endpoint, { raw, body });
+		const output = await run(endpoint, { raw, body });
+		return output;
 	};
 	const run = async <Body, Output>(
 		endpoint: DashEndpoint<string, Body, Output>,

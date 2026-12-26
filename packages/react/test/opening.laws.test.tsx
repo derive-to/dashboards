@@ -57,8 +57,8 @@ function clientOf(asked: string[][]): DashboardsClient {
 	return {
 		...fakeClient([]),
 		contextKey: contextKeyFor(CONTEXT),
-		getDashboard: async (id) => await Promise.resolve(boardOf(id, 1)),
-		listNotes: async () => await Promise.resolve({ notes: [] }),
+		getDashboard: (id) => Promise.resolve(boardOf(id, 1)),
+		listNotes: () => Promise.resolve({ notes: [] }),
 		tiles: async function* (request) {
 			const tiles = [...request.tiles, ...(request.after ?? [])];
 			asked.push(tiles.map((tile) => tile.widgetId));
@@ -220,5 +220,45 @@ describe("a board given an opening", () => {
 			}),
 			{ numRuns: 200, seed: 20261228 },
 		);
+	});
+
+	/** An opening of two tiles that says when it is ended, and never ends by itself. */
+	const heldOpen = (given: Partial<Given>) => {
+		const whole = { ...VIEW, ours: true, metaRefused: false, cut: 3, order: [0], widgets: [1, 2] };
+		const { lines } = openingOf({ ...whole, ...given });
+		const ended = Promise.withResolvers<string>();
+		return {
+			ended: ended.promise,
+			opening: {
+				lines: async function* () {
+					try {
+						yield* lines();
+					} catch {
+						// Where the other cuts off, this one says nothing more until it is ended.
+						await ended.promise;
+					}
+				},
+				stop: () => {
+					ended.resolve("ended");
+				},
+			},
+		};
+	};
+
+	it("ends an opening once nobody will read the rest of it", async () => {
+		const ofAnother = heldOpen({ ours: false });
+		await boardReads(clientOf([]), ofAnother.opening).dashboard("board");
+		expect(await ofAnother.ended).toBe("ended");
+
+		// It opened two tiles, and this tab shows one of them, or neither.
+		for (const wanted of [[1], [5]]) {
+			const tab = heldOpen({});
+			const reads = boardReads(clientOf([]), tab.opening);
+			const tiles = idsOf(wanted);
+			// oxlint-disable-next-line no-await-in-loop -- one tab after the other
+			expect(await answersOf(reads.tiles({ ...VIEW, tiles }), tiles)).toHaveLength(1);
+			// oxlint-disable-next-line no-await-in-loop -- as above
+			expect(await tab.ended).toBe("ended");
+		}
 	});
 });

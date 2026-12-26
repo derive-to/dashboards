@@ -7,13 +7,11 @@ import {
 	statementLog,
 } from "derive-dashboards/testing";
 import { billingApp } from "./billing/app.ts";
-import { goalApp } from "./goal/app.ts";
 import { storeOf } from "./host.ts";
-import { newsApp } from "./news/app.ts";
 import { wardApp } from "./ward/app.ts";
 
-// Each sample's server, held to the rule every host is: a dashboard of thirty tiles asks what one
-// tile asks, and each chart's data is read once.
+// The samples whose data splits by a field, held to the rule every host is: a dashboard of thirty
+// tiles asks what one tile asks, and each chart's data is read once.
 
 /** The same database, heard: the library reads charts' rows as arrays, and all else as objects. */
 function heard(db: PGlite, log: StatementLog): PGlite {
@@ -34,17 +32,15 @@ function heard(db: PGlite, log: StatementLog): PGlite {
 
 type Query = OpeningHost["queries"][number];
 
-const count = (measure: string, by?: string): Query => ({
+const count = (measure: string, by: string): Query => ({
 	kind: "aggregate",
 	source: measure.split(".")[0] ?? "",
 	measures: [{ id: "n", measure }],
-	...(by === undefined ? {} : { dimensions: [{ id: "by", member: by }] }),
+	dimensions: [{ id: "by", member: by }],
 });
 
 const APPS = {
 	ward: { app: wardApp, query: count("bed.free", "bed.ward") },
-	goal: { app: goalApp, query: count("sale.thisSeason") },
-	news: { app: newsApp, query: count("visit.count") },
 	billing: { app: billingApp, query: count("invoice.billed", "invoice.plan") },
 };
 

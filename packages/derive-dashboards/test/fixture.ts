@@ -146,6 +146,7 @@ export type Body = {
 	issues?: unknown;
 	receipt?: { cache: string; answeredBy: string };
 	drill?: unknown;
+	dashboardId?: string;
 };
 
 export async function call(

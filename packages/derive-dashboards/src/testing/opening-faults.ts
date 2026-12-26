@@ -67,6 +67,10 @@ export function openingFaults(small: OpeningCost, large: OpeningCost): string[] 
 	const [few, many] = [countsOf(small), countsOf(large)];
 	const sizes = `${String(large.tiles)} tiles, and for ${String(small.tiles)}`;
 	const faults: string[] = [];
+	if (few.questions === 0)
+		faults.push(
+			"Nothing but the charts' data was heard. Put `log.asks` around every other `run`: the store's, and those your own rules read by.",
+		);
 	for (const cost of [small, large]) {
 		faults.push(...cost.unanswered);
 		if (askedBy("chart", cost).length === 0)

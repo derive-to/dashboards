@@ -1,6 +1,15 @@
+import { setTimeout } from "node:timers/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 import { postgresConnection, type RunSql } from "../src/index";
+
+/** Answers all but `SELECT slow` at once, and says what it was sent. */
+const slowly =
+	(slow: Promise<unknown[][]>, sent: string[]): RunSql =>
+	(text) => {
+		sent.push(text.split(" ").slice(0, 2).join(" "));
+		return text === "SELECT slow" ? slow : Promise.resolve([["0"]]);
+	};
 
 const statement = { text: "SELECT 1", params: [] };
 const options = (deadline: number, signal = new AbortController().signal) => ({
@@ -146,6 +155,27 @@ describe("inside a transaction the host holds", () => {
 		expect((await db.query(own, [], { rowMode: "array" })).rows).toEqual([["ann", "7s"]]);
 		await expect(db.query("RELEASE SAVEPOINT dd_read")).rejects.toThrow(/does not exist/u);
 		await db.close();
+	});
+
+	it("gives the client to the next read only once a statement given up on has ended", async () => {
+		const sent: string[] = [];
+		const slow = Promise.withResolvers<unknown[][]>();
+		const source = postgresConnection({ run: slowly(slow.promise, sent), inTransaction: true });
+		const left = new AbortController();
+		const read = (text: string, signal?: AbortSignal) =>
+			source.session(options(Date.now() + 5000, signal), (s) => s.run({ text, params: [] }));
+		const given = read("SELECT slow", left.signal);
+		const next = read("SELECT next");
+		await expect.poll(() => sent.at(-1)).toBe("SELECT slow");
+		left.abort(new Error("gone"));
+		// Its person has left, and the client still runs it: nothing else is sent on it.
+		await setTimeout(20);
+		expect(sent.at(-1)).toBe("SELECT slow");
+		slow.reject(new Error("canceling statement"));
+		await expect(given).rejects.toThrow("gone");
+		await expect(next).resolves.toMatchObject({ value: { rows: [["0"]] } });
+		const after = sent.slice(sent.indexOf("SELECT slow") + 1);
+		expect(after.slice(0, 3)).toEqual(["ROLLBACK TO", "RELEASE SAVEPOINT", "SAVEPOINT dd_read"]);
 	});
 
 	it("is refused with a `transaction` beside it, naming the option", () => {

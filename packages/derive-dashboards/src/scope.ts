@@ -6,6 +6,7 @@ import {
 	contextKeyOf,
 	type DashOptions,
 	decodeContext,
+	encodeContext,
 	type Json,
 	type Principal,
 } from "@derive-to/dashboards-core";
@@ -31,6 +32,8 @@ export type Scope = {
 export const NO_SCOPE: Scope = Object.freeze({ context: undefined, key: "absent" });
 
 const byRequest = new WeakMap<Request, Scope>();
+/** The picks each call carries, as they came: before the host's schema and `resolve`. */
+const sent = new WeakMap<Request, Json>();
 const byViewer = new WeakMap<object, { request: Request; scope: Scope }>();
 
 /**
@@ -57,6 +60,12 @@ export const isCalling = (viewer: object): boolean => byViewer.has(viewer);
 /** The scope a request's call runs under. */
 export const scopeOf = (request: Request | undefined): Scope =>
 	(request === undefined ? undefined : byRequest.get(request)) ?? NO_SCOPE;
+
+/** The context a call carries, as its header writes it, wherever it was given; null without one. */
+export const sentContext = (request: Request): string | null => {
+	const picks = sent.get(request);
+	return picks === undefined ? null : encodeContext(picks);
+};
 
 /** The key of the context a principal's call runs under: "absent" off a signed-in call. */
 export const scopeKeyOf = (principal: Principal): string =>
@@ -141,6 +150,7 @@ export async function enterScope(
 	},
 ): Promise<Scope> {
 	const picks = picksOf(call.request, call.given);
+	if (picks !== undefined) sent.set(call.request, picks);
 	const host = options.context;
 	if (host === undefined) {
 		if (picks !== undefined)

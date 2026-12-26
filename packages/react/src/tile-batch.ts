@@ -1,5 +1,6 @@
 import {
 	AFTER_TOGETHER,
+	fitting,
 	MAX_TILES_PER_REQUEST,
 	type TileLine,
 	type TileResult,
@@ -69,16 +70,6 @@ function asking(entry: Entry, asked: Asked | undefined): Asking[] {
 	}));
 }
 
-/** As many of `each` as `room` requests hold, every widget whole. */
-function fitting(each: readonly Asking[][], room: number): Asking[] {
-	const taken: Asking[] = [];
-	for (const slots of each) {
-		if (taken.length + slots.length > room) break;
-		taken.push(...slots);
-	}
-	return taken;
-}
-
 /** Budget query references, keeping every widget in one stream. The protocol identifies
  * a named answer by request index only, so bind each index to its own slot before reading. */
 export function tileBatch({ first, rest }: Wanted<Entry>, companions: Companions | undefined) {
@@ -95,10 +86,13 @@ export function tileBatch({ first, rest }: Wanted<Entry>, companions: Companions
 		entries: [...new Set(slots.map(({ entry }) => entry))],
 		asks: { tiles: tilesOf(now), ...(after.length === 0 ? {} : { after: tilesOf(after) }) },
 		complete: () => seen.size === slots.length,
-		/** The keys of the tiles the server reads now or next: its first part, then a few at a time. */
+		/**
+		 * The keys of the tiles the server reads now or next: its first part, then the two groups
+		 * that fill its places (`query.concurrency`, 6 unless the host says).
+		 */
 		soon: () => {
 			const queued = after.filter((_slot, i) => !seen.has(now.length + i));
-			const next = [...now, ...queued.slice(0, AFTER_TOGETHER)];
+			const next = [...now, ...queued.slice(0, 2 * AFTER_TOGETHER)];
 			return new Set(next.map(({ entry: [, key] }) => key));
 		},
 		accept(line: Line) {

@@ -42,8 +42,8 @@ import { askAgain } from "./scope";
 /**
  * The checks an edit passes: every query, filter and lock readable by the editor (the host's
  * `can` on what a query or a filter reads, and the sensitive rule on all three), and a lock
- * changed only with `manage`. One check asks the host about each source and member once
- * (`Asked`), however many of its queries and filters read it.
+ * changed only with `manage`. One check asks the host about each source and member once,
+ * however many of its queries and filters read it (`grant.ts`).
  */
 
 type User = Principal & { viewer: Viewer };

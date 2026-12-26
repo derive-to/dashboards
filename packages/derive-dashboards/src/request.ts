@@ -8,6 +8,7 @@ import type {
 } from "@derive-to/dashboards-core";
 import { ZONE_HEADER } from "@derive-to/dashboards-core";
 import { HttpError } from "./http";
+import { answersOf, onceEach } from "./once";
 import { forHost, scopeOf } from "./scope";
 
 /** The signed-in viewer a request runs as; anything else is a 401. */
@@ -41,17 +42,19 @@ const switchedZone = (options: DashOptions, request?: Request) =>
 		? knownZone(request?.headers.get(ZONE_HEADER) ?? undefined)
 		: undefined;
 
-/** The week start the host gave, read for this request (with its context) when it gave how to read it; Monday else. */
-const weekStartOf = (
+const weekStarts = onceEach<WeekStart>();
+
+/** The week start the host gave, read once for this request (with its context) when it gave how to read it; Monday else. */
+function weekStartOf(
 	given: WeekStart | ((at: { request?: Request; context: never }) => WeekStart) | undefined,
 	request?: Request,
-): WeekStart =>
-	(typeof given === "function"
-		? given({
-				...(request === undefined ? {} : { request }),
-				context: forHost(scopeOf(request).context),
-			})
-		: given) ?? 1;
+): WeekStart {
+	if (typeof given !== "function") return given ?? 1;
+	const context = forHost(scopeOf(request).context);
+	return request === undefined
+		? given({ context })
+		: weekStarts(answersOf(request), "week", () => given({ request, context }));
+}
 
 /**
  * The request's calendar. The standard view is one zone for everyone who opens a dashboard: its

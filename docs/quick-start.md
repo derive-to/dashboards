@@ -527,13 +527,15 @@ export const dashboards = deriveDashboards({
 
 `perRequest` works in `viewer`, `context.resolve`, `hosted` and `connections` too. Put everything
 the answer depends on in its arguments, the viewer's id first. Before a change is saved your rules
-are loaded again, so a person who lost access a moment ago cannot save.
+are loaded again and checked against what it reads, so nobody saves a chart of data they have just
+lost. Each `dashboards.api` call on your server is a request of its own.
 
 ### Keep it that way
 
-Add one test. It makes dashboards of 1, 10 and 30 tiles on your own server, opens them, and fails
-when more tiles ask your database more questions, when a chart's data is read twice, or when a tile
-gets no answer. It keeps the counts in a snapshot, so a change that adds a question shows it.
+Add one test. It makes dashboards of 1, 10 and 30 tiles on your own server, opens, refreshes and
+filters them, and fails when more tiles ask your database more questions, when a chart's data is
+read twice, or when a tile gets no answer. It keeps the counts in a snapshot, so a change that adds
+a question shows it.
 
 ```ts
 import { openingSuite, statementLog } from "derive-dashboards/testing"; // needs vitest
@@ -561,6 +563,9 @@ openingSuite("our dashboards", async () => {
 	};
 });
 ```
+
+If your app uses `nodePostgres(pool)`, give the test's app `postgresConnection` and `postgresStore`
+over the same pool, as above, so each `run` can be heard.
 
 Give one query for each source, by a dimension that has rows. The person must be able to make a
 dashboard; if nobody can, give `save`. If your page opens dashboards in its own way, give `open`.

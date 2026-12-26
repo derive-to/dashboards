@@ -15,7 +15,7 @@ const frame = (doc: Doc) =>
 type At = { request: Request; viewer: Viewer; widgets?: readonly string[] | undefined };
 
 /** Each document a call resolves for its reader, once: tiles run on what the page draws. */
-const documents = onceWhole<Doc, Promise<Doc>>();
+const documents = onceWhole<Promise<Doc>>();
 
 /**
  * The document as this viewer reads it (`resolveDocument`): the same dashboard, its values filled

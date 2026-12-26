@@ -1,4 +1,9 @@
-import { defineModel, type StoredQuery, type TileLine } from "@derive-to/dashboards-core";
+import {
+	type DashboardResponse,
+	defineModel,
+	type StoredQuery,
+	type TileLine,
+} from "@derive-to/dashboards-core";
 import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
@@ -153,14 +158,14 @@ const WRONG: Record<string, { rules: Rules; says: RegExp }> = {
 		rules: {
 			can: once,
 			open: async (dashboardId, send) => {
-				const got: { document: { widgets: object } } = await (
-					await send("/dashboards/get", { dashboardId })
-				).json();
+				const response = await send("/dashboards/get", { dashboardId });
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the library's own answer
+				const got = (await response.json()) as DashboardResponse;
 				const answers = Object.keys(got.document.widgets).map(async (widgetId, i) => {
-					const response = await send("/dashboards/tiles", { dashboardId, tiles: [{ widgetId }] });
-					const [line] = (await response.text()).split("\n");
-					const tile: TileLine = JSON.parse(line ?? "");
-					return { ...tile, i } as TileLine;
+					const answer = await send("/dashboards/tiles", { dashboardId, tiles: [{ widgetId }] });
+					const [line = ""] = (await answer.text()).split("\n");
+					// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the library's own answer
+					return { ...(JSON.parse(line) as TileLine), i } as TileLine;
 				});
 				return Promise.all(answers);
 			},

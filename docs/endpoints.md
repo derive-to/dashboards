@@ -254,7 +254,9 @@ and path refuse to start. Its `hooks.before` run after access is checked and bef
 handler; `hooks.after` run after it, in plugin order, for every path their matcher accepts.
 An `after` hook also gets the answer as `ctx.result` (not for streamed answers), so a host can
 act on what happened: log which version an agent published, tell a channel. `ctx.path` is
-the endpoint's path.
+the endpoint's path. An opening runs its own hooks and those of each part it answers
+(`/dashboards/get`, `/dashboards/tiles`, `/meta`), each with that part's path; `ctx.request` is
+the one request the page sent.
 
 ```ts
 const audit: DashPlugin = {

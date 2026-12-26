@@ -39,7 +39,7 @@ describe("several streams read together", () => {
 				await s.waitFor(reading);
 				const of = (at: number) => came.filter((c) => c.at === at).map((c) => c.line);
 				expect(lists.map((_lines, at) => of(at))).toEqual(lists);
-				expect(ended.toSorted()).toEqual([...lists.keys()]);
+				expect(ended.toSorted((a, b) => a - b)).toEqual([...lists.keys()]);
 			}),
 			{ numRuns: 300, seed: 20261226 },
 		);

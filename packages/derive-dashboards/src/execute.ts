@@ -29,10 +29,9 @@ import { type Cache, manifest } from "./cache";
 import { type cursorKey, macHex, type macKey } from "./cursor-seal";
 import type { CheckedDashboard } from "./dashboard-documents";
 import { adapterFor } from "./dashboards";
-import { HttpError } from "./http";
 import { labelColumns } from "./labels";
 import { listing } from "./listing";
-import { answersOf, onceEach, onceWhole } from "./once";
+import { answersOf, onceRead, onceWhole } from "./once";
 import type { ReadBatch } from "./read-batch";
 import { deadlineOf, type Engine, type Reading, withEngine } from "./reading";
 import { forHost, scopeOf } from "./scope";
@@ -192,30 +191,26 @@ export const reading = <T>(
 	);
 
 /** Something kept for as long as a call's answers are, for each object given. */
-const kept = onceWhole<object, object>();
-const reads = onceEach<Promise<Reading<Ran>>>();
+const kept = onceWhole<object>();
+const reads = onceRead<Reading<Ran>>();
 
 /**
  * The rows of a bound query, read once in a call: two tiles that ask the same of the database,
  * for the same person and under the same locks, are given one read's rows. It comes after `bind`,
- * which each of them passes by itself, so what one is refused no other's read gives it. Each keeps
- * its own time: one that came after the read began, and has time left when it runs out, reads
- * for itself until its own deadline.
+ * which each of them passes by itself, so what one is refused no other's read gives it. Only an
+ * answer is shared: a tile fails by a read of its own, and each keeps its own deadline.
  */
 function readOnce(x: Execution, bound: Bound): Promise<Reading<Ran>> {
-	const { model, principal, now, ...asked } = bound.input;
+	const { model, principal, now: _now, ...asked } = bound.input;
 	const forPerson = kept(answersOf(x.request), { of: principal, part: false }, () => ({}));
 	const fromModel = kept(forPerson, { of: model, part: false }, () => ({}));
 	const { maxRows } = bound;
 	const deadline = deadlineOf(x.rt.options);
 	const read = () => reading(x, { maxRows, deadline }, (engine) => engine.query(bound.input));
-	return reads(fromModel, canonical({ ...asked, now: now.getTime() }), read).catch(
-		(error: unknown) => {
-			const ranOut = error instanceof HttpError && error.code === "QUERY_TIMEOUT";
-			if (ranOut && Date.now() < deadline) return read();
-			throw error;
-		},
-	);
+	return reads(fromModel, canonical({ ...asked, now: x.now.getTime() }), {
+		read,
+		mayTry: () => Date.now() < deadline,
+	});
 }
 
 /** Runs the engine and shapes its answer as the plan's `Result`, with a receipt of what was read. */

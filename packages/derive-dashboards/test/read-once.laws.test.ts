@@ -3,12 +3,13 @@ import {
 	canonical,
 	type Doc,
 	defineModel,
-	type RunSql,
+	type StoredFilter,
 	type StoredQuery,
+	type TileLine,
 } from "@derive-to/dashboards-core";
-import { array, assert, asyncProperty, nat, subarray } from "fast-check";
+import { array, assert, asyncProperty, integer, nat, subarray } from "fast-check";
 import { describe, expect, it } from "vitest";
-import { deriveDashboards, postgresConnection } from "../src/index";
+import { deriveDashboards, postgresConnection, type RunSql } from "../src/index";
 
 /**
  * The law of a shared read: tiles that ask the same are answered from one read, and each is told
@@ -38,7 +39,12 @@ const by = (member: string, more: Partial<StoredQuery> = {}): StoredQuery => ({
 	dimensions: [{ id: "d", member }],
 	...more,
 });
-const status = (value: string) => ({ member: "task.status", op: "in", values: [value] }) as const;
+const status = (value: string): StoredFilter => ({
+	id: "only",
+	member: "task.status",
+	op: "in",
+	values: [value],
+});
 const POOL: readonly StoredQuery[] = [
 	by("task.status"),
 	by("task.team"),
@@ -67,10 +73,17 @@ const documentOf = (queries: readonly StoredQuery[]): Doc => ({
 	scope: { bySource: {} },
 });
 
-type Setting = { refused?: readonly string[]; deadlineMs?: number; run: RunSql };
+type Setting = {
+	refused?: readonly string[];
+	deadlineMs?: number;
+	/** How many tiles read at once. */
+	concurrency?: number;
+	run: RunSql;
+};
 
 /** Asks a server for tiles in one request; the answer of each, in the tiles' order. */
-function asking(queries: readonly StoredQuery[], { refused = [], deadlineMs, run }: Setting) {
+function asking(queries: readonly StoredQuery[], setting: Setting) {
+	const { refused = [], concurrency = 2, deadlineMs, run } = setting;
 	const { handler } = deriveDashboards({
 		model,
 		secret: "a secret of thirty-two bytes or more",
@@ -83,7 +96,7 @@ function asking(queries: readonly StoredQuery[], { refused = [], deadlineMs, run
 		},
 		connections: { main: postgresConnection({ run }) },
 		hosted: { get: () => ({ title: "Shared", version: 1, document: documentOf(queries) }) },
-		query: { concurrency: 2, ...(deadlineMs === undefined ? {} : { deadlineMs }) },
+		query: { concurrency, ...(deadlineMs === undefined ? {} : { deadlineMs }) },
 	});
 	return async (tiles: readonly number[]) => {
 		const response = await handler(
@@ -98,13 +111,16 @@ function asking(queries: readonly StoredQuery[], { refused = [], deadlineMs, run
 		const lines = (await response.text())
 			.trim()
 			.split("\n")
-			.map((line) => JSON.parse(line, its))
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the library's own answer
+			.map((line) => JSON.parse(line, unsealed) as TileLine)
 			.filter((line) => "i" in line);
 		return lines.toSorted((a, b) => a.i - b.i).map(({ i: _i, ...said }) => said);
 	};
 }
-const EACH_ITS_OWN = new Set(["execution", "answer", "computedAt", "dataThrough", "durationMs"]);
-const its = (key: string, value: unknown) => (EACH_ITS_OWN.has(key) ? "its own" : value);
+/** When an answer was read, and its drill, which is sealed afresh for each. */
+const EACH_ITS_OWN = new Set(["drill", "computedAt", "dataThrough", "durationMs"]);
+const unsealed = (key: string, value: unknown): unknown =>
+	EACH_ITS_OWN.has(key) ? "its own" : value;
 
 /** A database whose one row says what it was asked. */
 function echo() {
@@ -117,6 +133,21 @@ function echo() {
 	};
 	return { asked, run };
 }
+
+/** A database whose first `failing` reads fail, as a dropped connection does; the next one answers. */
+function flaky(failing: number) {
+	const asked: string[] = [];
+	const run: RunSql = async (sql) => {
+		asked.push(sql);
+		const fails = asked.length <= failing;
+		await setTimeout(0);
+		if (fails) throw new Error("The connection dropped.");
+		return [["open", 1]];
+	};
+	return { asked, run };
+}
+
+const isAnswered = (line: object) => "ok" in line && line.ok === true;
 
 describe("a read that several tiles share", () => {
 	it("runs once for each different query, and tells each tile what it is told alone", async () => {
@@ -133,12 +164,29 @@ describe("a read that several tiles share", () => {
 					const each = asking(queries, { refused, run: alone.run });
 					expect(shared).toEqual((await Promise.all(all.map((i) => each([i])))).flat());
 
-					const allowed = picked.filter((at) => !READS[at]?.some((f) => refused.includes(f)));
+					const allowed = picked.filter(
+						(at) => READS[at]?.every((field) => !refused.includes(field)) === true,
+					);
 					expect(together.asked).toHaveLength(new Set(allowed).size);
 					expect(new Set(together.asked)).toEqual(new Set(alone.asked));
 				},
 			),
 			{ numRuns: 60, seed: 20261226 },
+		);
+	});
+
+	it("shares an answer, and never a failure", async () => {
+		await assert(
+			asyncProperty(integer({ min: 1, max: 7 }), nat({ max: 5 }), async (tiles, failing) => {
+				const { asked, run } = flaky(failing);
+				const queries = Array.from({ length: tiles }, () => by("task.status"));
+				const said = await asking(queries, { run, concurrency: 6 })(queries.map((_, i) => i));
+				// Each failure is one tile's, and all the others are given the one read that answered.
+				const answered = said.filter((line) => isAnswered(line));
+				expect(answered).toHaveLength(Math.max(tiles - failing, 0));
+				expect(asked).toHaveLength(Math.min(failing + 1, tiles));
+			}),
+			{ numRuns: 60, seed: 20261227 },
 		);
 	});
 

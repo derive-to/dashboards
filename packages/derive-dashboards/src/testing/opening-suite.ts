@@ -3,6 +3,7 @@ import type {
 	CoreContract,
 	Doc,
 	OpenLine,
+	Picks,
 	StoredQuery,
 	TileLine,
 	TileRequest,
@@ -13,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { countsOf, type OpeningCost, openingFaults } from "./opening-faults";
 import type { StatementLog } from "./statement-log";
 
-/** Sends one request to the server under test, signed in, and counts it. */
+/** Sends one request to the server under test, signed in, and counts it: a GET with no body. */
 type Send = (path: string, body?: unknown) => Promise<Response>;
 
 /** A running server for `openingSuite`: the app's own route, with rows in its database. */
@@ -26,7 +27,7 @@ export type OpeningHost = {
 	headers?: Readonly<Record<string, string>>;
 	/**
 	 * A chart's query for each source worth opening: a measure by a dimension, with rows to show.
-	 * With no dimension every tile shows the same chart, and the snapshot says `charts: 1`.
+	 * Where that is text, the suite also picks one of its values in the filter bar.
 	 */
 	queries: readonly [StoredQuery, ...StoredQuery[]];
 	/** Hears every statement the server sends its database (`statementLog`). */
@@ -60,26 +61,44 @@ const boardOf = (queries: readonly StoredQuery[]): Doc => ({
 			{ kind: "table", title: `Tile ${String(i)}`, queries: { main: query } },
 		]),
 	),
-	controls: [],
+	controls: [FILTERS],
 	scope: { bySource: {} },
 });
 
-/**
- * `count` queries of one source, no two the same: each asks for one row more. A query with no
- * dimension has one row whatever it asks for, so its tiles all show the same chart.
- */
-export const distinct = (query: StoredQuery, count: number): StoredQuery[] =>
-	Array.from({ length: count }, (_, i) =>
-		(query.dimensions ?? []).length === 0 ? query : { ...query, limit: i + 1 },
-	);
+/** `count` queries of one source, no two the same: each asks for one row more. */
+export function distinct(query: StoredQuery, count: number): StoredQuery[] {
+	if ((query.dimensions ?? []).length === 0)
+		throw new Error(
+			`Give the suite a query of "${query.source}" with a dimension: without one its tiles all show one chart, which says nothing of many.`,
+		);
+	return Array.from({ length: count }, (_, i) => ({ ...query, limit: i + 1 }));
+}
+
+/** The dashboard's own filter: any field, as the filter bar adds one. */
+const FILTERS = { id: "where", label: "Filters", kind: "filters" } as const;
+
+/** A filter as a person picks one: the first value the first tile shows, on its own source. */
+function picked(query: StoredQuery, lines: readonly TileLine[]): Picks {
+	const line = lines.find((each) => "i" in each && each.i === 0);
+	const member = query.dimensions?.[0]?.member;
+	if (line === undefined || !("ok" in line) || !line.ok || member === undefined) return {};
+	const at = line.result.columns.findIndex((column) => column.role === "dimension");
+	const cell = line.result.rows[0]?.[at];
+	return cell?.t === "string"
+		? { [FILTERS.id]: { bySource: { [query.source]: { member, op: "in", values: [cell.v] } } } }
+		: {};
+}
 
 async function linesOf(response: Response): Promise<OpenLine[]> {
 	const text = await response.text();
 	if (!response.ok) throw new Error(`${String(response.status)}: ${text.slice(0, 500)}`);
-	return text
-		.split("\n")
-		.filter((line) => line !== "")
-		.map((line): OpenLine => JSON.parse(line));
+	return (
+		text
+			.split("\n")
+			.filter((line) => line !== "")
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the library's own answer
+			.map((line) => JSON.parse(line) as OpenLine)
+	);
 }
 
 /** The endpoints a dashboard is made and published through. */
@@ -92,7 +111,8 @@ async function publish(send: Send, document: Doc): Promise<string> {
 		body: CoreContract[P]["body"],
 	): Promise<CoreContract[P]["answer"]> => {
 		const response = await send(path, body);
-		if (response.ok) return response.json();
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the library's own answer
+		if (response.ok) return (await response.json()) as CoreContract[P]["answer"];
 		throw new Error(
 			`The suite could not save its dashboard (${path}): ${await response.text()} Give \`save\` where nobody may make one through the API.`,
 		);
@@ -110,10 +130,13 @@ async function publish(send: Send, document: Doc): Promise<string> {
 	);
 	const first: Command[] =
 		made.doc.tabs.length > 0 ? [] : [{ commandId: "tab", type: "tab.add", id: tab, title: "Main" }];
+	const controls = document.controls.map(
+		(control): Command => ({ commandId: `add-${control.id}`, type: "control.add", control }),
+	);
 	const { draft } = await post("/dashboards/draft/apply", {
 		dashboardId,
 		expectedRevision: made.revision,
-		commands: [...first, ...adds],
+		commands: [...first, ...controls, ...adds],
 	});
 	await post("/dashboards/draft/publish", {
 		dashboardId,
@@ -136,19 +159,25 @@ const unansweredOf = (line: TileLine): string[] => {
 /** Saves dashboards on `host`, opens them, and says what each opening cost. */
 export function openingCosts(host: OpeningHost) {
 	const statements: OpeningCost["statements"][number][] = [];
-	const send: Send = async (path, body) => {
+	const sendOne: Send = async (path, body) => {
 		const { origin } = new URL(host.url);
 		const response = await host.handler(
 			new Request(`${host.url}${path}`, {
-				method: "POST",
 				headers: { "content-type": "application/json", origin, ...host.headers },
-				body: JSON.stringify(body ?? {}),
+				...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
 			}),
 		);
 		// A stream still reads: its statements are all heard once it ends.
 		const whole = new Response(await response.text(), response);
 		statements.push(host.log.take());
 		return whole;
+	};
+	// One at a time, so each request is told apart by what was heard while it ran.
+	let last: Promise<unknown> = Promise.resolve();
+	const send: Send = (path, body) => {
+		const answered = last.then(() => sendOne(path, body));
+		last = answered.catch(() => null);
+		return answered;
 	};
 	const save = host.save ?? ((document: Doc) => publish(send, document));
 	const tab = { first: FIRST, after: MAX_TILES_PER_REQUEST - FIRST };
@@ -171,19 +200,26 @@ export function openingCosts(host: OpeningHost) {
 				...lines.flatMap((line) => unansweredOf(line)),
 			],
 			statements: [...statements],
+			lines,
 		};
 	};
 	return async (queries: readonly StoredQuery[]) => {
 		const dashboardId = await save(boardOf(queries));
 		const tiles = queries.map((_query, i): TileRequest => ({ widgetId: `w${String(i)}` }));
-		return {
-			opened: await costOf(tiles.length, () => open(dashboardId, send)),
-			/** Its tiles alone, as a filter or a refresh asks for them. */
-			again: await costOf(tiles.length, async () => {
+		/** Its tiles alone under some picks, as the page asks for them. */
+		const again = (picks: Picks) =>
+			costOf(tiles.length, async () => {
 				const parts = { tiles: tiles.slice(0, FIRST), after: tiles.slice(FIRST) };
-				const lines = await linesOf(await send("/dashboards/tiles", { dashboardId, ...parts }));
-				return lines.filter((line) => "i" in line);
-			}),
+				const body = { dashboardId, picks, ...parts };
+				return (await linesOf(await send("/dashboards/tiles", body))).filter((line) => "i" in line);
+			});
+		const opened = await costOf(tiles.length, () => open(dashboardId, send));
+		const [first] = queries;
+		return {
+			opened,
+			/** What a refresh, or another tab, asks. */
+			refreshed: await again({}),
+			filtered: await again(first === undefined ? {} : picked(first, opened.lines)),
 		};
 	};
 }
@@ -208,14 +244,19 @@ export function openingSuite(name: string, start: () => Promise<OpeningHost>): v
 		}, 60_000);
 		afterAll(() => host.close?.());
 
-		it("asks of thirty tiles what it asks of one, and reads each chart once", async () => {
+		it("asks of thirty tiles what it asks of one: opened, refreshed and filtered", async () => {
 			const one = await measure(distinct(host.queries[0], 1));
 			const ten = await measure(distinct(host.queries[0], 10));
 			const many = await measure(distinct(host.queries[0], MANY));
 			expect(openingFaults(one.opened, ten.opened)).toEqual([]);
 			expect(openingFaults(one.opened, many.opened)).toEqual([]);
-			expect(openingFaults(one.again, many.again)).toEqual([]);
-			expect({ opened: countsOf(many.opened), again: countsOf(many.again) }).toMatchSnapshot();
+			expect(openingFaults(one.refreshed, many.refreshed)).toEqual([]);
+			expect(openingFaults(one.filtered, many.filtered)).toEqual([]);
+			expect({
+				opened: countsOf(many.opened),
+				refreshed: countsOf(many.refreshed),
+				filtered: countsOf(many.filtered),
+			}).toMatchSnapshot();
 		});
 
 		it("reads a chart that every tile shows once", async () => {

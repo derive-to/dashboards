@@ -8,9 +8,9 @@ exports[`opening a dashboard: Acme > asks of every source together what it asks 
 }
 `;
 
-exports[`opening a dashboard: Acme > asks of thirty tiles what it asks of one, and reads each chart once 1`] = `
+exports[`opening a dashboard: Acme > asks of thirty tiles what it asks of one: opened, refreshed and filtered 1`] = `
 {
-  "again": {
+  "filtered": {
     "charts": 30,
     "questions": 1,
     "requests": 1,
@@ -18,6 +18,11 @@ exports[`opening a dashboard: Acme > asks of thirty tiles what it asks of one, a
   "opened": {
     "charts": 30,
     "questions": 3,
+    "requests": 1,
+  },
+  "refreshed": {
+    "charts": 30,
+    "questions": 1,
     "requests": 1,
   },
 }

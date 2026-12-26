@@ -206,7 +206,9 @@ async function* streamed<T extends object>(
 	const body =
 		stopped === undefined
 			? response.body
-			: response.body.pipeThrough(new TransformStream(), { signal: stopped });
+			: response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>(), {
+					signal: stopped,
+				});
 	for await (const line of lines(body)) {
 		const next = read(line);
 		done = "done" in next;
@@ -235,7 +237,13 @@ function openingOf(reader: Reader, asked: (signal: AbortSignal) => Promise<Respo
 	const stopping = new AbortController();
 	const { signal } = stopping;
 	return {
-		lines: kept(streamed(() => asked(signal), reader.opening, signal)),
+		lines: kept(
+			streamed(
+				() => asked(signal),
+				(json) => reader.opening(json),
+				signal,
+			),
+		),
 		stop: () => {
 			stopping.abort();
 		},

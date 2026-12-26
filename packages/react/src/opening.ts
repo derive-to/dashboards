@@ -42,6 +42,19 @@ export type BoardReads = {
 const contextOf = ({ context }: Opened) =>
 	context === null ? contextKeyOf() : contextKeyFor(decodeContext(context));
 
+/** Ends an opening whose tiles nobody reads any more, once what it answers beside them is in. */
+async function endAfterBeside(opening: Opening, { beside }: Opened) {
+	const due = new Set(beside);
+	const lines = due.size === 0 ? [] : opening.lines();
+	try {
+		for await (const line of lines)
+			if ("beside" in line && due.delete(line.beside) && due.size === 0) break;
+	} catch {
+		// It ended by itself.
+	}
+	opening.stop();
+}
+
 /** An opening whose parts are there to take, each once. */
 function partsOf(opening: Opening, contextKey: string) {
 	const taken = new Set<string>();
@@ -51,7 +64,12 @@ function partsOf(opening: Opening, contextKey: string) {
 		for await (const line of opening.lines()) {
 			if (!("opened" in line)) return;
 			const { opened } = line;
-			if (taken.has(part) || contextOf(opened) !== contextKey || !has(opened)) return;
+			if (contextOf(opened) !== contextKey) {
+				// Another context's: nobody will read any of it.
+				opening.stop();
+				return;
+			}
+			if (taken.has(part) || !has(opened)) return;
 			taken.add(part);
 			shown = opened;
 			return opened;
@@ -59,6 +77,12 @@ function partsOf(opening: Opening, contextKey: string) {
 	};
 	return {
 		opening,
+		/** Whether every part of it was taken, so nothing more is read from it. */
+		spent: () =>
+			shown !== undefined &&
+			["dashboard", ...(shown.tiles.length > 0 ? ["tiles"] : []), ...shown.beside].every((part) =>
+				taken.has(part),
+			),
 		dashboard: async (id: string) =>
 			(await take("dashboard", ({ dashboard }) => dashboard.id === id))?.dashboard,
 		/** The answer of an endpoint read beside the dashboard; none where it was refused. */
@@ -78,7 +102,7 @@ function partsOf(opening: Opening, contextKey: string) {
 			);
 			if (opened === undefined || viewOf(request) === openedView(opened)) return opened;
 			// They are another view's: nobody will read them.
-			opening.stop();
+			void endAfterBeside(opening, opened);
 		},
 		reading: (id: string) =>
 			shown?.dashboard.id === id && !taken.has("tiles")
@@ -108,18 +132,24 @@ async function* answeredFrom(
 	const asked = [...request.tiles, ...(request.after ?? [])].map((tile) => slotOf(tile));
 	const left = new Set(asked);
 	const has = new Set(opened.tiles.map((tile) => slotOf(tile)));
-	signal?.addEventListener("abort", opening.stop, { once: true });
+	const release = () => void endAfterBeside(opening, opened);
+	signal?.addEventListener("abort", release, { once: true });
 	const fromOpening = async function* (): AsyncGenerator<TileAnswered> {
+		const due = new Set(asked.filter((slot) => has.has(slot)));
+		const lines = due.size === 0 ? [] : opening.lines();
+		// The tiles it has that this does not ask for are nobody's: it ends without them.
+		const unwanted = due.size < has.size;
 		try {
-			for await (const line of opening.lines()) {
-				if (!("i" in line)) continue;
-				const tile = opened.tiles[line.i];
-				const i = tile === undefined ? -1 : asked.indexOf(slotOf(tile));
-				if (i >= 0) yield { ...line, i };
+			for await (const line of lines) {
+				const tile = "i" in line ? opened.tiles[line.i] : undefined;
+				if (!("i" in line) || tile === undefined || !due.delete(slotOf(tile))) continue;
+				yield { ...line, i: asked.indexOf(slotOf(tile)) };
+				if (due.size === 0) break;
 			}
 		} catch {
 			// Cut off: what it did not answer is asked for below.
 		}
+		if (unwanted) release();
 	};
 	const askFor = async function* (wanted: ReadonlySet<string>): AsyncGenerator<TileAnswered> {
 		const isWanted = (tile: TileRequest) => wanted.has(slotOf(tile));
@@ -151,7 +181,7 @@ const notOpened = (error: unknown) =>
 /** A board's reads through a client, some answered by an opening: the host's (`given`), or its own. */
 export function boardReads(client: DashboardsClient, given?: Opening): BoardReads {
 	const contextKey = client.contextKey ?? contextKeyOf();
-	const openings: Parts[] = given === undefined ? [] : [partsOf(given, contextKey)];
+	const openings = new Set<Parts>(given === undefined ? [] : [partsOf(given, contextKey)]);
 	/** The dashboards read before: only the first read of one opens it. */
 	const read = new Set<string>();
 	/** What the first opening that has it answers. One that failed has nothing. */
@@ -159,6 +189,8 @@ export function boardReads(client: DashboardsClient, given?: Opening): BoardRead
 		for (const parts of openings) {
 			// oxlint-disable-next-line no-await-in-loop -- the next is asked only where this one has none
 			const answer = await ask(parts).catch(() => {});
+			// One that is read whole is let go of, and its answers with it.
+			if (parts.spent()) openings.delete(parts);
 			if (answer !== undefined) return { answer, opening: parts.opening };
 		}
 	};
@@ -172,7 +204,7 @@ export function boardReads(client: DashboardsClient, given?: Opening): BoardRead
 		const parts = partsOf(opening, contextKey);
 		try {
 			const dashboard = await parts.dashboard(dashboardId);
-			openings.push(parts);
+			openings.add(parts);
 			return dashboard;
 		} catch (error) {
 			if (notOpened(error)) return;
@@ -196,7 +228,7 @@ export function boardReads(client: DashboardsClient, given?: Opening): BoardRead
 		meta: async () => (await beside<MetaResponse>("/meta")) ?? client.meta(),
 		notes: async (id) => (await beside<NoteList>("/notes/list", id)) ?? client.listNotes?.(id),
 		tiles: (request, signal) =>
-			openings.length === 0 ? client.tiles(request, signal) : tilesOf(request, signal),
-		reading: (id) => openings.flatMap((parts) => parts.reading(id)),
+			openings.size === 0 ? client.tiles(request, signal) : tilesOf(request, signal),
+		reading: (id) => [...openings].flatMap((parts) => parts.reading(id)),
 	};
 }

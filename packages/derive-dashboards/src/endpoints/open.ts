@@ -1,7 +1,5 @@
 import {
-	type ApiError,
 	type AskEndpoint,
-	CONTEXT_HEADER,
 	createDashEndpoint,
 	type DashboardResponse,
 	type DashEndpoint,
@@ -14,7 +12,8 @@ import type { Runtime } from "../execute";
 import { HttpError } from "../http";
 import { type BesideLine, openLines } from "../opening";
 import { told } from "../refusal";
-import type { CancellableLines } from "../tiles";
+import { sentContext } from "../scope";
+import { type CancellableLines, streamLines } from "../tiles";
 import { viewDashboard } from "./access";
 
 /** The endpoints an opening is made of. */
@@ -31,12 +30,6 @@ function wantedOf(rt: Runtime, body: OpenRequest, dashboard: DashboardResponse) 
 	if (body.tab !== undefined)
 		return tilesToOpen(rt.kinds, dashboard.shown ?? dashboard.document, body.tab);
 	return { tiles: body.tiles ?? [], after: body.after ?? [] };
-}
-
-/** Tiles whose request was refused whole (a host's hook, say): each says so, and the rest opens. */
-async function* refusedTiles(count: number, error: ApiError): CancellableLines<never> {
-	for (let i = 0; i < count; i++) yield { i, ok: false, error };
-	yield { done: true };
 }
 
 /** The endpoints named, or the refusal of one that is not read beside a dashboard. */
@@ -77,7 +70,10 @@ export function openEndpoint(rt: Runtime, parts: Parts) {
 			return { beside, ok: false, error: { code, message } };
 		}
 	};
-	/** The tiles' own stream, started by their own endpoint; none where no tile is asked for. */
+	/**
+	 * The tiles' own stream, started by their own endpoint; none where no tile is asked for. Where
+	 * that is refused whole (by a host's hook, say) each tile says so, and the rest opens.
+	 */
 	const tileLines = async (
 		body: TilesRequest,
 		{ request, ask }: { request: Request; ask: AskEndpoint },
@@ -88,7 +84,8 @@ export function openEndpoint(rt: Runtime, parts: Parts) {
 			return await ask(parts.tiles, body);
 		} catch (error) {
 			const { code, message } = told(rt.options, error, request);
-			return refusedTiles(count, { code, message });
+			const refused = Array.from({ length: count }, () => () => Promise.reject(error));
+			return streamLines(refused, { width: count }, () => ({ code, message }));
 		}
 	};
 	return createDashEndpoint("/dashboards/open", {
@@ -102,12 +99,9 @@ export function openEndpoint(rt: Runtime, parts: Parts) {
 			const dashboard = await ask(parts.dashboard, { dashboardId });
 			const { tiles, after } = wantedOf(rt, body, dashboard);
 			const { version } = dashboard;
-			const reads = await tileLines(
-				{ dashboardId, version, picks, tiles, after },
-				{ request, ask },
-			);
+			const reads = tileLines({ dashboardId, version, picks, tiles, after }, { request, ask });
 			const opened = {
-				context: request.headers.get(CONTEXT_HEADER),
+				context: sentContext(request),
 				picks,
 				tiles: [...tiles, ...after],
 				beside: others.map((endpoint) => endpoint.path),

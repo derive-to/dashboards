@@ -71,9 +71,21 @@ function settings(deadline: number) {
 /**
  * A read inside the host's own transaction, with the request's timeout, in a savepoint of its
  * own. It always ends released: a read that failed is rolled back first, which takes its
- * timeout back too, and one that answered puts the host's back.
+ * timeout back too, and one that answered puts the host's back. A read given up while its
+ * statement runs (past its deadline, or its person left) ends once the database has stopped it:
+ * the client is the host's, and the next to use it must find it free.
  */
-async function inSavepoint<T>(run: RunSql, deadline: number, read: () => Promise<T>): Promise<T> {
+async function inSavepoint<T>(
+	run: RunSql,
+	deadline: number,
+	read: (run: RunSql) => Promise<T>,
+): Promise<T> {
+	const sent = new Set<Promise<unknown>>();
+	const watched: RunSql = (...statement) => {
+		const rows = run(...statement);
+		sent.add(rows);
+		return rows;
+	};
 	await run("SAVEPOINT dd_read", []);
 	try {
 		const timeout = String(Math.max(1, Math.ceil(deadline - Date.now())));
@@ -83,11 +95,12 @@ async function inSavepoint<T>(run: RunSql, deadline: number, read: () => Promise
 				[timeout],
 			),
 		);
-		const value = await read();
+		const value = await read(watched);
 		await run("SELECT set_config('statement_timeout', $1, true)", [before?.[0]]);
 		await run("RELEASE SAVEPOINT dd_read", []);
 		return value;
 	} catch (error) {
+		await Promise.allSettled(sent);
 		// What went wrong is what the read says, whether or not the client can still roll back.
 		await run("ROLLBACK TO SAVEPOINT dd_read", [])
 			.then(() => run("RELEASE SAVEPOINT dd_read", []))
@@ -192,7 +205,7 @@ export function postgresConnection(
 		async session(runOptions, fn) {
 			const { transaction, run: runSql } = options;
 			if (options.inTransaction === true && admit !== undefined) {
-				const read = () => fn(sessionOf(runSql, runOptions, false));
+				const read = (run: RunSql) => fn(sessionOf(run, runOptions, false));
 				const value = await admit(runOptions, () => inSavepoint(runSql, runOptions.deadline, read));
 				return { value, consistency: "statement" };
 			}

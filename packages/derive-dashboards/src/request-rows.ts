@@ -12,7 +12,7 @@ import { dashboardRow } from "./store/rows";
 /**
  * The dashboard rows one request's checks read (who made it, for `can`; which stored row an id
  * names), read once per request. A request's writes read their rows again in their own
- * transaction, so nothing here decides a write. Every read of a dashboard passes here first, so
+ * transaction, so nothing here decides a write, and a write's checks (`askAgain`) keep it. Every read of a dashboard passes here first, so
  * this is where what was saved on the host's copy is taken in.
  */
 const read = onceEach<Promise<Row | null>>();

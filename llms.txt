@@ -25,7 +25,7 @@ Install skill for coding agents: `npx skills add derive-to/dashboards --skill de
 - [A custom data layer](https://github.com/derive-to/dashboards/blob/main/docs/custom-data-layer.md): other databases, with the conformance kit.
 - [Errors](https://github.com/derive-to/dashboards/blob/main/docs/errors.md): every error code and what to do.
 
-- [Loading a dashboard](https://github.com/derive-to/dashboards/blob/main/docs/quick-start.md#loading-a-dashboard): use `leadWidget`, choose the widget and connection limits, and opt into request-local grouping with `query.shareReads`.
+- [Loading a dashboard](https://github.com/derive-to/dashboards/blob/main/docs/quick-start.md#loading-a-dashboard): use `leadWidget`, choose the widget and connection limits, and opt into request-local grouping with `query.shareReads`. A dashboard opens in one request (`POST /dashboards/open`); `perRequest(load)` loads your access rules once for it; `openingSuite` and `statementLog` (`derive-dashboards/testing`) are the test that more tiles never ask more questions; `<DashboardsProvider opening={response}>` takes a `fetch` started in the page's head; `postgresConnection({ run, inTransaction: true })` reads inside your own transaction.
 
 ## Example
 

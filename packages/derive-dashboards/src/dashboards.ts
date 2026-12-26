@@ -11,7 +11,7 @@ import { codeDocument } from "./dashboard-documents";
 import { builtInId, parseDashboardId } from "./dashboard-id";
 import type { Runtime } from "./execute";
 import { HttpError } from "./http";
-import { answersOf, onceWhole } from "./once";
+import { answersOf, onceEach, onceWhole } from "./once";
 import { requestDashboardRow } from "./request-rows";
 import { forHost, scopeOf } from "./scope";
 import { allInStep } from "./store/mirror";
@@ -45,11 +45,16 @@ async function allStored(adapter: DashAdapter, tenant: Record<string, string>) {
 	return items;
 }
 
+/** Each store a host gives for a request, given once. */
+const stores = onceEach<DashAdapter | undefined>();
+
 /** The store adapter for this request, when the host gave one. */
 export function adapterFor(options: DashOptions, request: Request): DashAdapter | undefined {
 	const { database } = options;
 	return typeof database === "function"
-		? database(request, { context: forHost(scopeOf(request).context) })
+		? stores(answersOf(request), "store", () =>
+				database(request, { context: forHost(scopeOf(request).context) }),
+			)
 		: database;
 }
 
@@ -122,7 +127,7 @@ async function hostedDashboard(
 }
 
 /** A call reads a dashboard's document once: what it runs is what its reader was given. */
-const documents = onceWhole<string, Promise<Loaded>>();
+const documents = onceWhole<Promise<Loaded>>();
 
 const find = (
 	rt: Runtime,

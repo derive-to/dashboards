@@ -33,8 +33,8 @@ const requestsOf = (kinds: Kinds, doc: Doc, id: string): TileRequest[] => {
 };
 
 /** As many of the widgets, from the first, as fit in `room` requests: a widget is asked for whole. */
-function fitting(each: readonly (readonly TileRequest[])[], room: number): TileRequest[] {
-	const taken: TileRequest[] = [];
+export function fitting<T>(each: readonly (readonly T[])[], room: number): T[] {
+	const taken: T[] = [];
 	for (const requests of each) {
 		if (taken.length + requests.length > room) break;
 		taken.push(...requests);

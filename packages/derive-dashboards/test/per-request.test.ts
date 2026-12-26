@@ -1,6 +1,7 @@
-import type { Resource, Verb, Viewer } from "@derive-to/dashboards-core";
-import { describe, expect, it } from "vitest";
-import { deriveDashboards, perRequest } from "../src/index";
+import type { Resource, StoredQuery, Verb, Viewer } from "@derive-to/dashboards-core";
+import { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createTables, deriveDashboards, perRequest, postgresStore } from "../src/index";
 import { call, fixtureOptions } from "./fixture";
 
 /** The kinds of thing each person may read, as a host's own table of rules says. */
@@ -68,5 +69,56 @@ describe("perRequest", () => {
 		const answered = await call("/dashboards/tiles", "admin", body, { handler });
 		expect(answered.body.results.filter((r) => r.error === undefined)).toHaveLength(30);
 		expect(loads).toBe(1);
+	});
+
+	describe("beside a write", () => {
+		const db = new PGlite();
+		const run = async (text: string, params: readonly unknown[]) =>
+			(await db.query<Record<string, unknown>>(text, [...params])).rows;
+		const store = postgresStore({
+			run,
+			transaction: (fn) =>
+				db.transaction((tx) =>
+					fn(
+						async (text, params) =>
+							(await tx.query<Record<string, unknown>>(text, [...params])).rows,
+					),
+				),
+		});
+		beforeAll(() => createTables(store));
+		afterAll(() => db.close());
+
+		it("loads a host's rules again to check what it reads", async () => {
+			// What each load of the rules says, in turn.
+			let grants = Array.from({ length: 9 }, () => true).values();
+			const mayOf = perRequest(() => Promise.resolve(grants.next().value === true));
+			const { handler } = deriveDashboards({
+				...fixtureOptions().options,
+				database: store,
+				access: {
+					can: (_viewer: Viewer, _verb: Verb, _resource: Resource, at) => mayOf(at?.request),
+				},
+			});
+			const query: StoredQuery = {
+				kind: "aggregate",
+				source: "task",
+				measures: [{ id: "n", measure: "task.count" }],
+			};
+			const widget = { kind: "number", title: "Tasks", queries: { main: query } };
+			const at = { x: 0, y: 0, w: 3, h: 2 };
+			const made = await call("/dashboards/new", "admin", { title: "Mine" }, { handler });
+			const edit = {
+				dashboardId: made.body.dashboardId,
+				expectedRevision: 0,
+				commands: [{ commandId: "add", type: "widget.add", tab: "main", id: "w", widget, at }],
+			};
+			// They may as the request comes in, and no longer once what it reads is checked.
+			grants = [true, false].values();
+			const lost = await call("/dashboards/draft/apply", "admin", edit, { handler });
+			expect(lost.status).toBe(403);
+			grants = [true, true, true].values();
+			const saved = await call("/dashboards/draft/apply", "admin", edit, { handler });
+			expect(saved.status).toBe(200);
+		});
 	});
 });

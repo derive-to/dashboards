@@ -110,7 +110,7 @@ describe("the requests a board asks for its tiles in", () => {
 				const refused = { ok: false, error: { code: "TILE_FAILED", message: "No" } } as const;
 				for (let i = now; i < Math.min(now + answered, asks.length); i++)
 					batch.accept({ i, ...refused });
-				const next = asks.slice(now + answered, now + answered + AFTER_TOGETHER);
+				const next = asks.slice(now + answered, now + answered + 2 * AFTER_TOGETHER);
 				const soon = [...asks.slice(0, now), ...next].map((t) => `k${t.widgetId.slice(1)}`);
 				expect(batch.soon()).toEqual(new Set(soon));
 			}),
