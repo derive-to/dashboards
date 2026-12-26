@@ -101,9 +101,12 @@ export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement |
 	const { id, editable = true } = props;
 	const [notice, setNotice] = useState<JustPublished>();
 	const opensWith = useOpensWith(props);
-	const loaded = useDashboard(id, props, { editable, opensWith }, (closed) => {
-		if (closed.published !== undefined)
-			setNotice({ version: closed.published.version, changes: closed.changes });
+	const loaded = useDashboard(id, props, editable, {
+		opensWith,
+		onClosed: (closed) => {
+			if (closed.published !== undefined)
+				setNotice({ version: closed.published.version, changes: closed.changes });
+		},
 	});
 	const { edit } = loaded;
 	const preview = useDraftPreview(edit.draft !== undefined);

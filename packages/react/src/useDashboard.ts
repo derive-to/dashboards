@@ -99,8 +99,15 @@ function readUnder(
 export function useDashboard(
 	id: string,
 	events: DashboardEvents,
-	{ editable, opensWith }: { editable: boolean; opensWith: OpenWith | undefined },
-	onClosed?: (closed: DraftClosed) => void,
+	editable: boolean,
+	{
+		onClosed,
+		opensWith,
+	}: {
+		onClosed?: (closed: DraftClosed) => void;
+		/** What the first read asks for in the same request. */
+		opensWith?: OpenWith | undefined;
+	} = {},
 ) {
 	const { reads, contextKey, memory } = useDashboards();
 	const { mutate, cache, fallback } = useSWRConfig();
