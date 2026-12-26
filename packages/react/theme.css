@@ -4767,8 +4767,11 @@
 		border-radius: 0;
 		box-shadow: none;
 	}
-	/* The panel scrolls with the host's: its title and Close stay in reach. */
-	.dd-hosted > .dd-panel > .dd-panel-head {
+	/*
+	 * The panel scrolls with the host's: its title and Close stay in reach. A drill has no padding
+	 * to undo, and its head already sticks.
+	 */
+	.dd-hosted > .dd-panel:not(.dd-drill) > .dd-panel-head {
 		position: sticky;
 		inset-block-start: 0;
 		z-index: 2;
