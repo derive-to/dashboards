@@ -929,7 +929,8 @@ database with exactly the oracle's answer:
   exact division and zero fill run afterwards in the same code the oracle uses.
 - Time buckets use the zone's offsets from the runtime's zone data, so Postgres and the oracle
   agree on every clock change.
-- `case`-insensitive members need the fold function: `foldFunctionSql()` returns its DDL.
+- `case`-insensitive members need the fold function: `foldFunctionSql()` returns its DDL. Run it
+  again after an upgrade that changes it: it replaces the function in place.
   `equals` and `in` on such a member also compare `derive_dashboards_fold(column)` with the
   folded literal, so an index on that expression answers them:
   `CREATE INDEX ON task (derive_dashboards_fold(team))`. Without one, each row folds only the

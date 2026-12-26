@@ -68,6 +68,26 @@ describe("the fold function in Postgres", () => {
 	});
 });
 
+describe("a database that stores bytes as they come", () => {
+	it("folds as it did before, since counting characters tells it nothing", async () => {
+		const first = new PGlite();
+		await first.exec("CREATE DATABASE plain ENCODING 'SQL_ASCII' LOCALE 'C' TEMPLATE template0");
+		const db = new PGlite({ loadDataDir: await first.dumpDataDir(), database: "plain" });
+		await first.close();
+		await db.exec(foldFunctionSql());
+		await db.exec(beforeDdl);
+		const { rows } = await db.query(
+			`SELECT current_setting('server_encoding') AS stored,
+				count(*) FILTER (WHERE octet_length(t) <> char_length(t))::int AS told_apart,
+				count(*) FILTER (WHERE ${FOLD_FUNCTION}(t) IS DISTINCT FROM ${BEFORE}(t))::int AS differ
+			FROM unnest($1::text[]) t`,
+			[["Team 7", "\u00C9QUIPE 7", "\u00E9quipe", "\u03A3\u212A"]],
+		);
+		expect(rows).toEqual([{ stored: "SQL_ASCII", told_apart: 0, differ: 0 }]);
+		await db.close();
+	}, 60_000);
+});
+
 describe("replacing the function under an index built with the one before", () => {
 	const find = `SELECT id FROM team WHERE ${FOLD_FUNCTION}(name) = 'équipe 7'`;
 

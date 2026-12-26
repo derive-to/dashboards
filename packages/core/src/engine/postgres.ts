@@ -25,22 +25,28 @@ function translated(): string {
 	return `translate(value COLLATE "C", ${quote(from)}, ${quote(to)})`;
 }
 
-const foldDdl = (volatility: string, body: string) =>
+const foldDdl = (attributes: string, body: string) =>
 	[
 		`CREATE OR REPLACE FUNCTION ${FOLD_FUNCTION}(value text) RETURNS text`,
-		`LANGUAGE sql ${volatility} PARALLEL SAFE`,
+		`LANGUAGE sql ${attributes} PARALLEL SAFE`,
 		`RETURN ${body};`,
 	].join("\n");
 
 /**
- * The DDL for the fold function. As many bytes as characters is plain ASCII, where the fold is
- * lowercasing; only other text pays for the table. It is not STRICT: Postgres would not inline a
+ * Plain ASCII: as many bytes as characters. That holds in UTF-8 alone, where character 233 takes
+ * two bytes; a database that stores bytes as they come (SQL_ASCII) counts every byte as one.
+ */
+const PLAIN_ASCII = "octet_length(chr(233)) = 2 AND octet_length(value) = char_length(value)";
+
+/**
+ * The DDL for the fold function. Folding plain ASCII is lowercasing it; only other text pays for
+ * the table. It is not STRICT: Postgres would not inline a
  * strict function with this body. Null stays null through the expression.
  */
 export const foldFunctionSql = (): string =>
 	foldDdl(
 		"IMMUTABLE",
-		`CASE WHEN octet_length(value) = char_length(value) THEN lower(value COLLATE "C") ELSE ${translated()} END`,
+		`CASE WHEN ${PLAIN_ASCII} THEN lower(value COLLATE "C") ELSE ${translated()} END`,
 	);
 
 /** The DDL before the ASCII shortcut: the same answers, slower. Run it to go back. */
