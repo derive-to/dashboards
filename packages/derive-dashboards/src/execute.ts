@@ -206,10 +206,11 @@ function readOnce(x: Execution, bound: Bound): Promise<Reading<Ran>> {
 	const fromModel = kept(forPerson, { of: model, part: false }, () => ({}));
 	const { maxRows } = bound;
 	const deadline = deadlineOf(x.rt.options);
+	const { signal } = x.batch ?? x.request;
 	const read = () => reading(x, { maxRows, deadline }, (engine) => engine.query(bound.input));
 	return reads(fromModel, canonical({ ...asked, now: x.now.getTime() }), {
 		read,
-		mayTry: () => Date.now() < deadline,
+		mayTry: () => !signal.aborted && Date.now() < deadline,
 	});
 }
 

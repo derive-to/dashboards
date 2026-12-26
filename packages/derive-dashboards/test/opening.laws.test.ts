@@ -144,6 +144,10 @@ function serverOf({ everyRead, concurrency, resolves }: World) {
 		if (request === undefined) throw new Error(`${what} was asked for outside a request`);
 		told.set(request, [...(told.get(request) ?? []), what]);
 	};
+	const resolve = (_given: unknown, { request }: { request: Request }) => {
+		asked(request, "context");
+		return {};
+	};
 	const { handler } = deriveDashboards({
 		model,
 		drill: true,
@@ -153,17 +157,7 @@ function serverOf({ everyRead, concurrency, resolves }: World) {
 			const id = request.headers.get("x-viewer");
 			return id === null ? null : { id, tenant: { org: "a" }, roles: [] };
 		},
-		...(resolves
-			? {
-					context: defineContext({
-						schema: z.unknown(),
-						resolve: (_given, { request }) => {
-							asked(request, "context");
-							return {};
-						},
-					}),
-				}
-			: {}),
+		context: defineContext({ schema: z.unknown(), ...(resolves ? { resolve } : {}) }),
 		access: {
 			everyRead,
 			can: async (viewer: Viewer, verb: Verb, resource: Resource, at) => {
@@ -208,7 +202,8 @@ function serverOf({ everyRead, concurrency, resolves }: World) {
 		const lines = (await response.text()).trim().split("\n");
 		return {
 			status: response.status,
-			lines: lines.map((line): unknown => JSON.parse(line, unsealed)),
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- read as nothing is known of it
+			lines: lines.map((line) => JSON.parse(line, unsealed) as unknown),
 			asked: told.get(request) ?? [],
 		};
 	};
@@ -281,12 +276,13 @@ const WORLDS: readonly World[] = [
 ];
 
 /** The lines of a response, one at a time, as they come. */
-async function* linesAsTheyCome(response: Response): AsyncGenerator<unknown> {
+async function* linesAsTheyCome(response: Response): AsyncGenerator<unknown, void> {
 	for await (const chunk of response.body?.pipeThrough(new TextDecoderStream()) ?? [])
 		yield* chunk
 			.trim()
 			.split("\n")
-			.map((line): unknown => JSON.parse(line));
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- read as nothing is known of it
+			.map((line) => JSON.parse(line) as unknown);
 }
 
 describe("a dashboard opened in one request", () => {
@@ -366,9 +362,10 @@ describe("a dashboard opened in one request", () => {
 			hosted: { get: () => ({ title: "Mixed", version: 3, document: doc }) },
 		});
 		const headers = { [CONTEXT_HEADER]: encodeContext({ team: "south" }) };
-		const openedWith = async (more: { context?: unknown }) => {
+		const openedWith = async (more: { context?: { team: string } | undefined }) => {
 			const lines = await api.open({ body: D, headers, ...more });
-			return (await lines[Symbol.asyncIterator]().next()).value;
+			const { value }: { value?: unknown } = await lines.next();
+			return value;
 		};
 		const under = (context: string | null) => ({ opened: { context } });
 		expect(await openedWith({})).toMatchObject(under(encodeContext({ team: "south" })));

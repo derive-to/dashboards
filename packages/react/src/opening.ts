@@ -55,10 +55,20 @@ async function endAfterBeside(opening: Opening, { beside }: Opened) {
 	opening.stop();
 }
 
+/** Reads an opening to its end, which a stream nobody reads never comes to. */
+async function readOut(opening: Opening) {
+	try {
+		for await (const line of opening.lines()) if ("done" in line) return;
+	} catch {
+		// It ended by itself.
+	}
+}
+
 /** An opening whose parts are there to take, each once. */
 function partsOf(opening: Opening, contextKey: string) {
 	const taken = new Set<string>();
 	let shown: Opened | undefined;
+	let isAnothers = false;
 	/** What was opened, where it is this context's and has the part, and nobody took that yet. */
 	const take = async (part: string, has: (opened: Opened) => boolean) => {
 		for await (const line of opening.lines()) {
@@ -67,6 +77,7 @@ function partsOf(opening: Opening, contextKey: string) {
 			if (contextOf(opened) !== contextKey) {
 				// Another context's: nobody will read any of it.
 				opening.stop();
+				isAnothers = true;
 				return;
 			}
 			if (taken.has(part) || !has(opened)) return;
@@ -77,12 +88,18 @@ function partsOf(opening: Opening, contextKey: string) {
 	};
 	return {
 		opening,
-		/** Whether every part of it was taken, so nothing more is read from it. */
-		spent: () =>
+		/** Whether its dashboard and its tiles were taken: all that is large in it. */
+		isDrawn: () =>
 			shown !== undefined &&
-			["dashboard", ...(shown.tiles.length > 0 ? ["tiles"] : []), ...shown.beside].every((part) =>
-				taken.has(part),
-			),
+			taken.has("dashboard") &&
+			(shown.tiles.length === 0 || taken.has("tiles")),
+		/** Whether nothing more is read from it: every part was taken, or it is another context's. */
+		isSpent: () =>
+			isAnothers ||
+			(shown !== undefined &&
+				["dashboard", ...(shown.tiles.length > 0 ? ["tiles"] : []), ...shown.beside].every((part) =>
+					taken.has(part),
+				)),
 		dashboard: async (id: string) =>
 			(await take("dashboard", ({ dashboard }) => dashboard.id === id))?.dashboard,
 		/** The answer of an endpoint read beside the dashboard; none where it was refused. */
@@ -150,6 +167,7 @@ async function* answeredFrom(
 			// Cut off: what it did not answer is asked for below.
 		}
 		if (unwanted) release();
+		else void readOut(opening);
 	};
 	const askFor = async function* (wanted: ReadonlySet<string>): AsyncGenerator<TileAnswered> {
 		const isWanted = (tile: TileRequest) => wanted.has(slotOf(tile));
@@ -190,7 +208,7 @@ export function boardReads(client: DashboardsClient, given?: Opening): BoardRead
 			// oxlint-disable-next-line no-await-in-loop -- the next is asked only where this one has none
 			const answer = await ask(parts).catch(() => {});
 			// One that is read whole is let go of, and its answers with it.
-			if (parts.spent()) openings.delete(parts);
+			if (parts.isSpent()) openings.delete(parts);
 			if (answer !== undefined) return { answer, opening: parts.opening };
 		}
 	};
@@ -204,6 +222,8 @@ export function boardReads(client: DashboardsClient, given?: Opening): BoardRead
 		const parts = partsOf(opening, contextKey);
 		try {
 			const dashboard = await parts.dashboard(dashboardId);
+			// One a person has moved on from keeps its tiles no longer.
+			for (const earlier of openings) if (earlier.isDrawn()) openings.delete(earlier);
 			openings.add(parts);
 			return dashboard;
 		} catch (error) {

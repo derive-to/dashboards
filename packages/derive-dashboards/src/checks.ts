@@ -179,7 +179,7 @@ const filterFields = (placed: readonly Placed[]) =>
  * most likely meant, or a name that is a measure. The host is asked only when a filter has a
  * problem, and only about the few members such a refusal could name (`controlFieldOffers`),
  * never about every member of the model, nor again about a source or a member it has answered
- * for in this check (`asked`): a valid edit costs no extra grants, and a mistyped one a handful.
+ * for in this check: a valid edit costs no extra grants, and a mistyped one a handful.
  */
 async function readableOffers(
 	rt: Runtime,

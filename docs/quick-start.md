@@ -567,8 +567,9 @@ openingSuite("our dashboards", async () => {
 If your app uses `nodePostgres(pool)`, give the test's app `postgresConnection` and `postgresStore`
 over the same pool, as above, so each `run` can be heard.
 
-Give one query for each source, by a dimension that has rows. The person must be able to make a
-dashboard; if nobody can, give `save`. If your page opens dashboards in its own way, give `open`.
+Give one query for each source, by a dimension that has rows. The first must be by a text
+dimension: the suite filters by one of its values. The person must be able to make a dashboard; if
+nobody can, give `save`. If your page opens dashboards in its own way, give `open`.
 `examples/widgets/opening.test.ts` and `examples/acme/test/opening.test.ts` are complete ones.
 
 ### Start before your page's code has loaded

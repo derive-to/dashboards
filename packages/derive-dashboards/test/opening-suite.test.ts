@@ -165,7 +165,7 @@ const WRONG: Record<string, { rules: Rules; says: RegExp }> = {
 					const answer = await send("/dashboards/tiles", { dashboardId, tiles: [{ widgetId }] });
 					const [line = ""] = (await answer.text()).split("\n");
 					// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the library's own answer
-					return { ...(JSON.parse(line) as TileLine), i } as TileLine;
+					return { ...(JSON.parse(line) as TileLine), i };
 				});
 				return Promise.all(answers);
 			},
@@ -190,4 +190,18 @@ describe("a server that does it wrong is refused", () => {
 		const refused = { ...silent, unanswered: ["Tile 0 was refused: No."] };
 		expect(openingFaults(silent, refused).join("\n")).toMatch(/Tile 0 was refused/u);
 	});
+});
+
+it("filters by a value its first tile shows", async () => {
+	const host = await hostOf({ can: once });
+	const { opened, filtered } = await openingCosts(host)([host.queries[0]]);
+	await host.close?.();
+	/** The values the charts' reads were given. */
+	const given = ({ statements }: typeof opened) =>
+		statements
+			.flat()
+			.filter((each) => each.by === "chart")
+			.flatMap((each) => each.values);
+	expect(given(opened)).not.toContain("ann");
+	expect(given(filtered)).toContain("ann");
 });

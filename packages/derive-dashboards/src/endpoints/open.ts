@@ -84,7 +84,7 @@ export function openEndpoint(rt: Runtime, parts: Parts) {
 			return await ask(parts.tiles, body);
 		} catch (error) {
 			const { code, message } = told(rt.options, error, request);
-			const refused = Array.from({ length: count }, () => () => Promise.reject(error));
+			const refused = Array.from({ length: count }, () => () => Promise.reject(new Error(message)));
 			return streamLines(refused, { width: count }, () => ({ code, message }));
 		}
 	};

@@ -9,9 +9,7 @@ async function* alone(line: Promise<BesideLine>): AsyncGenerator<OpenLine> {
 }
 
 /** The tiles' own lines but their `done`, which ends the tiles and not the opening. */
-async function* tilesOnly(
-	tiles: Promise<AsyncGenerator<unknown> | undefined>,
-): AsyncGenerator<OpenLine> {
+async function* tilesOnly(tiles: Promise<AsyncGenerator | undefined>): AsyncGenerator<OpenLine> {
 	const lines = await tiles;
 	if (lines === undefined) return;
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `/dashboards/tiles`' own lines

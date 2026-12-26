@@ -81,12 +81,16 @@ const FILTERS = { id: "where", label: "Filters", kind: "filters" } as const;
 function picked(query: StoredQuery, lines: readonly TileLine[]): Picks {
 	const line = lines.find((each) => "i" in each && each.i === 0);
 	const member = query.dimensions?.[0]?.member;
+	// A tile that did not answer is told of by what opened it.
 	if (line === undefined || !("ok" in line) || !line.ok || member === undefined) return {};
 	const at = line.result.columns.findIndex((column) => column.role === "dimension");
-	const cell = line.result.rows[0]?.[at];
-	return cell?.t === "string"
-		? { [FILTERS.id]: { bySource: { [query.source]: { member, op: "in", values: [cell.v] } } } }
-		: {};
+	const value = line.result.rows.map((row) => row[at]).find((cell) => typeof cell === "string");
+	if (value === undefined)
+		throw new Error(
+			`The suite found no text to filter "${query.source}" by. Give a query by a text dimension that has rows first.`,
+		);
+	const filter = { member, op: "in", values: [value] } as const;
+	return { [FILTERS.id]: { bySource: { [query.source]: filter } } };
 }
 
 async function linesOf(response: Response): Promise<OpenLine[]> {
