@@ -57,7 +57,7 @@ export function DashboardNotes(props: {
 	refreshKey?: string | number | undefined;
 	children: ReactNode;
 }) {
-	const { client, notes } = useDashboards();
+	const { client, reads, notes } = useDashboards();
 	const on = notes && client.listNotes !== undefined;
 	const [started, setStarted] = useState(props.afterBoard !== true);
 	const start = useMemo(
@@ -67,7 +67,7 @@ export function DashboardNotes(props: {
 		[],
 	);
 	const read = useSWR<NoteList>(on && started ? notesKey(props.dashboardId) : null, () =>
-		client.listNotes?.(props.dashboardId),
+		reads.notes(props.dashboardId),
 	);
 	useChanged(props.refreshKey, () => {
 		void read.mutate();

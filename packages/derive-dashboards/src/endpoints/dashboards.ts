@@ -39,7 +39,6 @@ export async function tileContext(rt: Runtime, a: TileCtx): Promise<Ctx> {
 		doc: await shownDoc(rt, at, loaded.document),
 		picks: a.picks ?? {},
 		now: nowOf(rt.options),
-		asked: new Map(),
 		...documentOf(a),
 		...("version" in loaded ? { version: loaded.version } : {}),
 	};
@@ -64,7 +63,6 @@ function controlValues(
 		lock: documentLock(ctx.doc),
 		coverage: { applied: [], dropped: [] },
 		dashboardId: ctx.dashboardId,
-		asked: ctx.asked,
 	};
 	const own = control.values;
 	if (typeof own === "object") return ownValues(x, control.member, own);
@@ -92,7 +90,7 @@ async function ownValues(
 		measures: [],
 		dimensions: [{ id: "d1" as const, member }],
 	};
-	await admitRead(x.rt.options, x.principal, listed, x.asked);
+	await admitRead(x.rt.options, x.principal, listed);
 	return { values: [...values], more: false };
 }
 
@@ -136,9 +134,9 @@ function runEndpoints(rt: Runtime) {
 						...body,
 						principal,
 						request,
-						widgets: [...new Set(body.tiles.map((t) => t.widgetId))],
+						widgets: [...new Set([...body.tiles, ...(body.after ?? [])].map((t) => t.widgetId))],
 					}),
-					body.tiles,
+					body,
 				),
 		}),
 		slices: createDashEndpoint("/dashboards/slices", {

@@ -18,53 +18,22 @@ import { drillOwner } from "@derive-to/dashboards-core/internal";
 import { allows, allowsEach, allowsSensitive, asksOnEveryRead } from "./grant";
 import { HttpError } from "./http";
 
-/**
- * What the host has answered so far in one request, by resource: each source and member is
- * asked of it once, however many queries of the request read it.
- */
-export type Asked = Map<string, Promise<boolean>>;
-
 /** A source or a member: what the host is asked `view` on for a read. */
 type Read = Extract<Resource, { kind: "source" | "member" }>;
 
-const askedAs = (resource: Read) => `${resource.kind}:${resource.id}`;
-
-/** Whether the host grants `view` on a source or a member, asked once per request (`asked`). */
-export function mayView(
-	options: DashOptions,
-	viewer: Viewer,
-	resource: Read,
-	asked?: Asked,
-): Promise<boolean> {
-	const key = askedAs(resource);
-	const known = asked?.get(key);
-	if (known !== undefined) return known;
-	const answer = allows(options.access, viewer, "view", resource);
-	asked?.set(key, answer);
-	return answer;
-}
+/** Whether the host grants `view` on a source or a member. */
+export const mayView = (options: DashOptions, viewer: Viewer, resource: Read): Promise<boolean> =>
+	allows(options.access, viewer, "view", resource);
 
 /**
  * `mayView` for each of `resources`, in their order, for a check that names many at once (a
- * document's filters): those the host has not answered for in this request are asked together,
- * at most sixteen at a time (`allowsEach`), each once, and their answers kept in `asked`.
+ * document's filters): asked together, at most sixteen at a time (`allowsEach`).
  */
-export async function mayViewEach(
+export const mayViewEach = (
 	options: DashOptions,
 	viewer: Viewer,
 	resources: readonly Read[],
-	asked: Asked,
-): Promise<boolean[]> {
-	const fresh = [
-		...new Map(
-			resources.filter((r) => !asked.has(askedAs(r))).map((r) => [askedAs(r), r]),
-		).values(),
-	];
-	const answers = await allowsEach({ access: options.access, viewer, verb: "view" }, fresh);
-	for (const [at, resource] of fresh.entries())
-		asked.set(askedAs(resource), Promise.resolve(answers[at] === true));
-	return Promise.all(resources.map((resource) => mayView(options, viewer, resource, asked)));
-}
+): Promise<boolean[]> => allowsEach({ access: options.access, viewer, verb: "view" }, resources);
 
 /**
  * The members of the host's model that answer for the members read (`drillOwner`), each once:
@@ -89,33 +58,6 @@ function indexOf(model: DashOptions["model"]) {
 }
 
 /**
- * What the host's `sensitive` has said of each marked member so far in one listing: its answer,
- * or what it threw. One marked member answers for every member that shows its column, so a
- * listing of them all asks about it once, and a function that throws is called once.
- */
-export type AskedSensitive = Map<string, { allowed: boolean } | { threw: unknown }>;
-
-/** Whether the host lets this viewer read a marked member, asked once where `asked` is kept. */
-function allowedSensitive(
-	options: DashOptions,
-	viewer: Viewer,
-	owner: string,
-	asked?: AskedSensitive,
-): boolean {
-	const known = asked?.get(owner);
-	if (known !== undefined && "threw" in known) throw known.threw;
-	if (known !== undefined) return known.allowed;
-	try {
-		const allowed = allowsSensitive(options.access, viewer, owner);
-		asked?.set(owner, { allowed });
-		return allowed;
-	} catch (error) {
-		asked?.set(owner, { threw: error });
-		throw error;
-	}
-}
-
-/**
  * The first of `members` the sensitive rule keeps from this viewer: one that answers to a
  * member the model marks sensitive (itself, or one whose column it shows) which the host's
  * `sensitive` does not allow them. A principal with no viewer (a public link) reads none.
@@ -124,7 +66,6 @@ function refusedSensitive(
 	options: DashOptions,
 	viewer: Viewer | undefined,
 	members: readonly string[],
-	asked?: AskedSensitive,
 ): string | undefined {
 	const index = indexOf(options.model);
 	return ownersOf(options, members).find((id) => {
@@ -132,22 +73,18 @@ function refusedSensitive(
 		if (owners.length === 0) return false;
 		return (
 			viewer === undefined ||
-			!owners.every((owner) => allowedSensitive(options, viewer, owner, asked))
+			!owners.every((owner) => allowsSensitive(options.access, viewer, owner))
 		);
 	});
 }
 
-/**
- * The members a viewer may read under the sensitive rule: `members` without those it keeps from
- * them. With `asked`, the host is asked about each marked member once across calls.
- */
+/** The members a viewer may read under the sensitive rule: `members` without those it keeps from them. */
 export function withoutSensitive(
 	options: DashOptions,
 	viewer: Viewer,
 	members: readonly string[],
-	asked?: AskedSensitive,
 ): string[] {
-	return members.filter((id) => refusedSensitive(options, viewer, [id], asked) === undefined);
+	return members.filter((id) => refusedSensitive(options, viewer, [id]) === undefined);
 }
 
 /**
@@ -237,10 +174,10 @@ export const asksFor = (options: DashOptions, reads: Reads): Read[] => [
 export async function refusedRead(
 	options: DashOptions,
 	viewer: Viewer,
-	reads: Reads & { asked?: Asked | undefined },
+	reads: Reads,
 ): Promise<Read | undefined> {
 	const checks = asksFor(options, reads);
-	const answers = await Promise.all(checks.map((r) => mayView(options, viewer, r, reads.asked)));
+	const answers = await Promise.all(checks.map((r) => mayView(options, viewer, r)));
 	return checks.find((_r, i) => answers[i] !== true);
 }
 
@@ -252,7 +189,7 @@ export const readRefusal = (refused: Read) =>
 export async function authorizeReads(
 	options: DashOptions,
 	viewer: Viewer,
-	reads: Reads & { asked?: Asked | undefined },
+	reads: Reads,
 ): Promise<void> {
 	const refused = await refusedRead(options, viewer, reads);
 	if (refused !== undefined) throw readRefusal(refused);
@@ -266,10 +203,9 @@ export async function authorizeFree(
 	options: DashOptions,
 	viewer: Viewer,
 	query: WireQuery,
-	asked?: Asked,
 ): Promise<void> {
 	const closure = closureOf(options, query, await readableOffer(options, viewer, query));
-	await authorizeReads(options, viewer, { ...closure, asked });
+	await authorizeReads(options, viewer, closure);
 }
 
 /**
@@ -281,7 +217,7 @@ export async function authorizeFree(
 export async function admitReader(
 	options: DashOptions,
 	principal: Principal,
-	reads: Reads & { asked?: Asked | undefined },
+	reads: Reads,
 ): Promise<void> {
 	if (!asksOnEveryRead(options.access)) return;
 	if (principal.channel !== "user")
@@ -330,13 +266,13 @@ export function keyOwners(options: DashOptions, source: string): readonly string
 
 /**
  * Whether either rule keeps this principal from some reads: the sensitive rule from a member,
- * or, where the host asks on every read, its `can` from a source or a member (asked once per
- * request, `asked`). For a place that says so in its own words, not by a refusal.
+ * or, where the host asks on every read, its `can` from a source or a member. For a place that says
+ * so in its own words, not by a refusal.
  */
 async function keptFromReads(
 	options: DashOptions,
 	principal: Principal,
-	reads: Reads & { asked?: Asked | undefined },
+	reads: Reads,
 ): Promise<boolean> {
 	const viewer = principal.channel === "user" ? principal.viewer : undefined;
 	if (refusedSensitive(options, viewer, reads.members) !== undefined) return true;
@@ -350,9 +286,8 @@ export function keptFrom(
 	options: DashOptions,
 	principal: Principal,
 	members: readonly string[],
-	asked?: Asked,
 ): Promise<boolean> {
-	return keptFromReads(options, principal, { sources: [], members, asked });
+	return keptFromReads(options, principal, { sources: [], members });
 }
 
 /**
@@ -366,10 +301,9 @@ export function keptFromFields(
 	options: DashOptions,
 	principal: Principal,
 	read: { source: string; fields: readonly string[] },
-	asked?: Asked,
 ): Promise<boolean> {
 	const reads = readsOf(options, fieldsRead(read.source, read.fields));
-	return keptFromReads(options, principal, { ...reads, asked });
+	return keptFromReads(options, principal, reads);
 }
 
 /**
@@ -381,14 +315,13 @@ export function keptFromKey(
 	options: DashOptions,
 	principal: Principal,
 	source: string,
-	asked?: Asked,
 ): Promise<boolean> {
 	const viewer = principal.channel === "user" ? principal.viewer : undefined;
 	// A count of a key's different values marks the key and shows none of it: it is a matter
 	// for the sensitive rule alone, and `can` is asked only about the members that show the key.
 	if (refusedSensitive(options, viewer, keyOwners(options, source)) !== undefined)
 		return Promise.resolve(true);
-	return keptFrom(options, principal, keyMembers(options, source), asked);
+	return keptFrom(options, principal, keyMembers(options, source));
 }
 
 /** Everything a closure names: what the query reads, and what its refs read through their joins. */
@@ -452,13 +385,13 @@ const writtenReads = (options: DashOptions, source: string, filter: WireFilter):
 export async function admitWritten(
 	options: DashOptions,
 	principal: Principal,
-	written: { source: string; filter: WireFilter; asked?: Asked | undefined },
+	written: { source: string; filter: WireFilter },
 ): Promise<void> {
 	const reads = writtenReads(options, written.source, written.filter);
 	if (principal.channel !== "user")
 		throw new HttpError(403, "FORBIDDEN", "A filter of your own needs a signed-in viewer.");
 	refuseSensitive(options, principal.viewer, reads.members);
-	await authorizeReads(options, principal.viewer, { ...reads, asked: written.asked });
+	await authorizeReads(options, principal.viewer, reads);
 }
 
 /**
@@ -468,13 +401,13 @@ export async function admitWritten(
 export async function mayFilterOn(
 	options: DashOptions,
 	principal: Principal,
-	field: { source: string; member: string; asked?: Asked | undefined },
+	field: { source: string; member: string },
 ): Promise<boolean> {
 	if (principal.channel !== "user") return false;
 	const filter = { member: field.member, op: "set" as const, values: [] };
 	const reads = writtenReads(options, field.source, filter);
 	if (refusedSensitive(options, principal.viewer, reads.members) !== undefined) return false;
-	const refused = await refusedRead(options, principal.viewer, { ...reads, asked: field.asked });
+	const refused = await refusedRead(options, principal.viewer, reads);
 	return refused === undefined;
 }
 
@@ -487,10 +420,9 @@ export async function admitQuery(
 	options: DashOptions,
 	principal: Principal,
 	query: WireQuery,
-	asked?: Asked,
 ): Promise<void> {
 	if (!asksOnEveryRead(options.access)) return;
-	await admitReader(options, principal, { ...everyRead(closureOf(options, query)), asked });
+	await admitReader(options, principal, everyRead(closureOf(options, query)));
 }
 
 /**
@@ -503,8 +435,7 @@ export async function admitRead(
 	options: DashOptions,
 	principal: Principal,
 	query: WireQuery,
-	asked?: Asked,
 ): Promise<void> {
 	checkSensitive(options, principal, query);
-	await admitQuery(options, principal, query, asked);
+	await admitQuery(options, principal, query);
 }

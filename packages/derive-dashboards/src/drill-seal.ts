@@ -16,7 +16,7 @@ import {
 import { EngineError } from "@derive-to/dashboards-core/engine";
 import { type Drawn, lineSemantics, rowSelection } from "@derive-to/dashboards-core/internal";
 import { pinnedSchema, selectionSchema } from "@derive-to/dashboards-core/schema";
-import { type Asked, keptFromFields } from "./authorize";
+import { keptFromFields } from "./authorize";
 import { base64url, seal, unseal } from "./cursor-seal";
 import { modelDrills, recordsRefusal } from "./drill-access";
 import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
@@ -147,10 +147,7 @@ async function pinnedFor(
  * A tile's reader is asked only what reading its rows would ask them: nothing of the host's
  * `can` unless it asks on every read.
  */
-async function linesWithoutItems(
-	scope: DrillScope,
-	at: { query: WireQuery; request: Request; asked?: Asked | undefined },
-) {
+async function linesWithoutItems(scope: DrillScope, at: { query: WireQuery; request: Request }) {
 	const { query } = at;
 	const { options } = scope.rt;
 	const lines = [...query.measures, ...(query.calc ?? [])].map(({ id }) => ({
@@ -166,7 +163,7 @@ async function linesWithoutItems(
 			const listedBy = line.semantics === "distinct" ? line.value : undefined;
 			if (listedBy === undefined) return Promise.resolve(false);
 			const read = { source: query.source, fields: [listedBy] };
-			return keptFromFields(options, scope.principal, read, at.asked);
+			return keptFromFields(options, scope.principal, read);
 		}),
 	);
 	const open = new Set(listed.filter((_line, i) => kept[i] !== true).map(({ id }) => id));
@@ -187,8 +184,6 @@ export async function issueDrill(
 		series?: boolean;
 		version?: number;
 		now?: Date;
-		/** What the host has answered in this request, so it is asked about each member once. */
-		asked?: Asked;
 	},
 ): Promise<AnswerDrill | undefined> {
 	if (!drillsHere(scope, at.query)) return undefined;

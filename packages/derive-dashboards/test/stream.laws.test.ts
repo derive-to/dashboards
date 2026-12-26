@@ -56,7 +56,7 @@ async function read(ends: readonly End[], width: number, abandoned: boolean) {
 	const lines: unknown[] = [];
 	const stream = streamLines(
 		ends.map((end, i) => jobOf(end, i)),
-		width,
+		{ width },
 		lineError(options, request),
 	);
 	for await (const line of stream) lines.push(line);

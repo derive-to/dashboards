@@ -6,6 +6,7 @@ import { LIST_KEY } from "./DashboardList";
 import { type DraftClosed, useDraft } from "./draft";
 import { DashboardsError } from "./errors";
 import { signedOut } from "./failure-words";
+import type { OpenWith } from "./opening";
 
 /**
  * The dashboard as stored, and the viewer's draft of it once they start editing. The viewer's
@@ -52,6 +53,12 @@ function rights(data: DashboardResponse | undefined, editable: boolean) {
 	};
 }
 
+/** What tiles are asked for by: the version shown, and whether the server reads them in one request of two parts. */
+const answeredBy = (data: DashboardResponse | undefined) => ({
+	version: data?.version ?? 0,
+	inTwoParts: data?.tilesAfter === true,
+});
+
 /** Why a read failed with nothing to show, when the handler said: its code and message. */
 function failureOf(loaded: { data?: unknown; error?: unknown }): DashboardsError | undefined {
 	return loaded.data === undefined && loaded.error instanceof DashboardsError
@@ -92,16 +99,16 @@ function readUnder(
 export function useDashboard(
 	id: string,
 	events: DashboardEvents,
-	editable: boolean,
+	{ editable, opensWith }: { editable: boolean; opensWith: OpenWith | undefined },
 	onClosed?: (closed: DraftClosed) => void,
 ) {
-	const { client, contextKey, memory } = useDashboards();
+	const { reads, contextKey, memory } = useDashboards();
 	const { mutate, cache, fallback } = useSWRConfig();
 	// A viewer who is signed out stays so until they sign in again, so the read is not asked
 	// again on a timer; coming back to the page or online still asks. Under a new context the
 	// dashboard read for the last one stays on screen until the new one is in.
 	const key = dashboardKey(id, contextKey);
-	const loaded = useSWR(key, () => client.getDashboard(id), {
+	const loaded = useSWR(key, () => reads.dashboard(id, opensWith), {
 		shouldRetryOnError: (error) => !signedOut(error),
 		keepPreviousData: true,
 	});
@@ -132,7 +139,7 @@ export function useDashboard(
 		/** The live dashboard as saved, what an earlier version is compared with. */
 		saved: shown.data?.document,
 		...rights(current ? loaded.data : undefined, editable),
-		version: loaded.data?.version ?? 0,
+		...answeredBy(loaded.data),
 		edit,
 		refresh,
 	};

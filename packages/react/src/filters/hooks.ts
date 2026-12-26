@@ -140,8 +140,8 @@ export function fieldOf(meta: MetaResponse | undefined, member: string): MetaMem
 export function useFilterFields(
 	controls: readonly Control[],
 ): Readonly<Record<string, MetaMember | undefined>> {
-	const { client, contextKey } = useDashboards();
-	const { data } = useSWR(metaKey(contextKey), () => client.meta());
+	const { reads, contextKey } = useDashboards();
+	const { data } = useSWR(metaKey(contextKey), () => reads.meta());
 	return Object.fromEntries(
 		controls.map((c) => [c.id, c.kind === "filter" ? fieldOf(data, c.member) : undefined]),
 	);

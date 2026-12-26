@@ -21,7 +21,6 @@ import {
 	stepMembers,
 } from "@derive-to/dashboards-core/internal";
 import {
-	type Asked,
 	askedOf,
 	asksFor,
 	fieldRead,
@@ -111,7 +110,7 @@ function refusedOf(o: Opened, reads: Reads) {
 	const asks = { sources, members: reads.members };
 	// A drill opens only for a signed-in viewer (`openDrill`): anyone else is granted nothing.
 	if (principal.channel !== "user") return Promise.resolve(asksFor(options, asks)[0]);
-	return refusedRead(options, principal.viewer, { ...asks, asked: o.x.asked });
+	return refusedRead(options, principal.viewer, asks);
 }
 
 /**
@@ -188,8 +187,7 @@ export async function drillAdmits(o: Opened, query: WireQuery): Promise<void> {
  */
 export const namesRead = (o: Opened): NamesRead => ({
 	run: (query) => execute(running(o.x, query)),
-	mayRead: async (member) =>
-		!(await keptFrom(o.x.rt.options, o.scope.principal, [member], o.x.asked)),
+	mayRead: async (member) => !(await keptFrom(o.x.rt.options, o.scope.principal, [member])),
 });
 
 /**
@@ -229,17 +227,14 @@ export function mayList(scope: DrillScope, source: string): Promise<boolean> {
  * reads on another source (a `ref`'s label, the name a field is shown as). So what it answers
  * is what reading the rows would: a viewer told the rows open is not then refused them.
  */
-export async function recordsRefusal(
-	scope: DrillScope,
-	at: { request: Request; source: string; asked?: Asked | undefined },
-) {
+export async function recordsRefusal(scope: DrillScope, at: { request: Request; source: string }) {
 	const { options } = scope.rt;
-	const { source, asked } = at;
+	const { source } = at;
 	if (!servesRecords({ options, request: at.request, source })) return "RECORDS_UNAVAILABLE";
 	if (!(await mayList(scope, source))) return "RECORDS_DENIED";
-	if (await keptFromKey(options, scope.principal, source, asked)) return "RECORDS_DENIED";
+	if (await keptFromKey(options, scope.principal, source)) return "RECORDS_DENIED";
 	const fields = recordOrder(options.model, source).map(([name]) => `${source}.${name}`);
-	const kept = await keptFromFields(options, scope.principal, { source, fields }, asked);
+	const kept = await keptFromFields(options, scope.principal, { source, fields });
 	return kept ? "RECORDS_DENIED" : undefined;
 }
 

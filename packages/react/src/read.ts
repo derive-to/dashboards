@@ -1,4 +1,9 @@
-import { CONTRACT_VERSION, type CoreContract, type TileLine } from "@derive-to/dashboards-core";
+import {
+	CONTRACT_VERSION,
+	type CoreContract,
+	type OpenLine,
+	type TileLine,
+} from "@derive-to/dashboards-core";
 import { DashboardsError } from "./errors";
 
 /**
@@ -228,6 +233,12 @@ export function readerOf(schemas: ClientSchemas | undefined) {
 		schemas === undefined
 			? trusted(path, json)
 			: checked(path, () => schemas.answers[path].parse(json));
+	const any = (path: string, json: unknown): unknown =>
+		schemas !== undefined && isLibraryPath(schemas, path) ? answer(path, json) : json;
+	const line = (json: unknown): TileLine =>
+		schemas === undefined
+			? trusted("/dashboards/tiles", json)
+			: checked("/dashboards/tiles", () => schemas.tileLine.parse(json));
 	return {
 		answer,
 		/**
@@ -235,13 +246,19 @@ export function readerOf(schemas: ClientSchemas | undefined) {
 		 * reads it, so `call("/dashboards/get")` is checked as `getDashboard` is; a plugin's,
 		 * typed by `TypedCall` from the server's own endpoint, as it came.
 		 */
-		any(path: string, json: unknown): unknown {
-			return schemas !== undefined && isLibraryPath(schemas, path) ? answer(path, json) : json;
-		},
-		line(json: unknown): TileLine {
-			return schemas === undefined
-				? trusted("/dashboards/tiles", json)
-				: checked("/dashboards/tiles", () => schemas.tileLine.parse(json));
+		any,
+		line,
+		/** An opening's line: each part read as its own endpoint's answer is. */
+		opening(json: unknown): OpenLine {
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- fingerprint-checked, as `trusted` says; its parts are read below
+			const part = json as OpenLine;
+			if ("opened" in part) {
+				const dashboard = answer("/dashboards/get", part.opened.dashboard);
+				return { opened: { ...part.opened, dashboard } };
+			}
+			if ("beside" in part)
+				return part.ok ? { ...part, result: any(part.beside, part.result) } : part;
+			return line(json);
 		},
 	};
 }

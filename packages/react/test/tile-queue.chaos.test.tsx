@@ -81,6 +81,9 @@ function stepOf(p: Plan, n: number, i: number, widgetId: string): Step {
 	return { kind: "throw", error: FAILURES[p.end] ?? new TypeError("fetch failed") };
 }
 
+/** Every tile a request asks for, in both its parts. */
+const tilesOf = ({ tiles, after = [] }: TilesRequest) => [...tiles, ...after];
+
 type Stream = {
 	s: fc.Scheduler;
 	at: number;
@@ -100,7 +103,7 @@ async function* linesFrom(stream: Stream, n: number): AsyncGenerator<TileLine> {
 	}
 	await stream.s.schedule(Promise.resolve(), `stream ${String(stream.at)} line ${String(i)}`);
 	if (stream.signal?.aborted === true) throw new DOMException("aborted", "AbortError");
-	const step = stepOf(stream.plan, n, i, stream.request.tiles[i]?.widgetId ?? "");
+	const step = stepOf(stream.plan, n, i, tilesOf(stream.request)[i]?.widgetId ?? "");
 	if (step.kind === "throw") throw step.error;
 	if (step.kind === "cut") return;
 	if (step.kind === "done") {
@@ -119,7 +122,7 @@ function chaosClient(s: fc.Scheduler, plans: readonly Plan[], seen: Seen): Dashb
 		const at = calls;
 		calls += 1;
 		const p = plans[at % plans.length] ?? { order: [], lines: 99, refused: [], end: "done" };
-		seen.asked.push(request.tiles.map((t) => t.widgetId));
+		seen.asked.push(tilesOf(request).map((t) => t.widgetId));
 		seen.answered.push(false);
 		if ([...seen.open].some((other) => seen.answered[other] !== true)) seen.early.push(at);
 		seen.open.add(at);
@@ -128,7 +131,7 @@ function chaosClient(s: fc.Scheduler, plans: readonly Plan[], seen: Seen): Dashb
 			seen.open.delete(at);
 		};
 		signal?.addEventListener("abort", close, { once: true });
-		const order = request.tiles
+		const order = tilesOf(request)
 			.map((_, i) => i)
 			.toSorted((a, b) => (p.order[a] ?? a) - (p.order[b] ?? b));
 		const lines = linesFrom({ s, at, plan: p, order, request, signal, seen }, 0);
@@ -168,11 +171,13 @@ type Run = {
 	n: number;
 	next: number | undefined;
 	lead: number | undefined;
-	midway: "none" | "update" | "grow" | "stop";
+	midway: "none" | "update" | "grow" | "stop" | "jump";
+	/** The server reads a request in two parts. */
+	inTwoParts: boolean;
 };
 
 /** One board's tiles through the queue, with faults, and what happened. */
-async function chaos({ s, plans, n, next, lead, midway }: Run) {
+async function chaos({ s, plans, n, next, lead, midway, inTwoParts }: Run) {
 	const seen: Seen = { most: 0, asked: [], answered: [], open: new Set(), early: [] };
 	let stopped = false;
 	const writesAfterStop: string[] = [];
@@ -183,10 +188,13 @@ async function chaos({ s, plans, n, next, lead, midway }: Run) {
 		put(widgetId, key, result);
 	};
 	const queue = createTileQueue(store, () => chaosClient(s, plans, seen));
+	// The tile a person looks at.
+	let looked = lead;
 	const demandOf = (keys: ReadonlyMap<string, string>) => ({
 		keys,
 		body: { dashboardId: "d" },
-		priority: () => ({ leadWidget: lead === undefined ? undefined : `w${String(lead)}` }),
+		inTwoParts,
+		priority: () => ({ leadWidget: looked === undefined ? undefined : `w${String(looked)}` }),
 	});
 	let keys = keysOf(n, "a");
 	queue.update(demandOf(keys));
@@ -196,6 +204,10 @@ async function chaos({ s, plans, n, next, lead, midway }: Run) {
 		if ((midway === "update" || midway === "grow") && next !== undefined) {
 			keys = keysOf(next, midway === "update" ? "b" : "a");
 			queue.update(demandOf(keys));
+		}
+		if (midway === "jump") {
+			looked = next;
+			queue.rank();
 		}
 		if (midway === "stop") {
 			stopped = true;
@@ -213,8 +225,11 @@ async function chaos({ s, plans, n, next, lead, midway }: Run) {
 	};
 }
 
+/** The streams open at once, by whether the server reads a request in two parts. */
+const mostOf = (inTwoParts: boolean) => (inTwoParts ? 1 : 2);
+
 describe("the tile queue under faults", () => {
-	it("never strands a tile, never runs more than two streams, starts a second only beside one that answered, and writes nothing once stopped", async () => {
+	it("never strands a tile, never runs more than one stream (two where the server reads no second part, the second only beside one that answered), and writes nothing once stopped", async () => {
 		await fc.assert(
 			fc.asyncProperty(
 				fc.scheduler(),
@@ -222,10 +237,11 @@ describe("the tile queue under faults", () => {
 				fc.integer({ min: 1, max: 70 }),
 				fc.option(fc.integer({ min: 0, max: 70 }), { nil: undefined }),
 				fc.option(fc.integer({ min: 0, max: 69 }), { nil: undefined }),
-				fc.constantFrom("none", "update", "grow", "stop"),
-				async (s, plans, n, next, lead, midway) => {
-					const run = await chaos({ s, plans, n, next, lead, midway });
-					expect(run.seen.most).toBeLessThanOrEqual(2);
+				fc.constantFrom("none", "update", "grow", "stop", "jump"),
+				fc.boolean(),
+				async (s, plans, n, next, lead, midway, inTwoParts) => {
+					const run = await chaos({ s, plans, n, next, lead, midway, inTwoParts });
+					expect(run.seen.most).toBeLessThanOrEqual(mostOf(inTwoParts));
 					expect(run.seen.early).toEqual([]);
 					expect(run.writesAfterStop).toEqual([]);
 					// No tile is stranded: each wanted tile has an answer or a refusal, and none is still asked.

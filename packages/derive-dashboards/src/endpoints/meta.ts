@@ -10,13 +10,7 @@ import {
 	type Viewer,
 } from "@derive-to/dashboards-core";
 import { toolSchemas } from "@derive-to/dashboards-core/schema";
-import {
-	type Asked,
-	type AskedSensitive,
-	authorizeFree,
-	mayView,
-	withoutSensitive,
-} from "../authorize";
+import { authorizeFree, mayView, withoutSensitive } from "../authorize";
 import { bodies, bodySchemas, parseWith } from "../body";
 import type { Runtime } from "../execute";
 import { told } from "../refusal";
@@ -117,8 +111,6 @@ type Listing = {
 	rt: Runtime;
 	request: Request;
 	viewer: Viewer;
-	asked: Asked;
-	marks: AskedSensitive;
 	failures: Set<unknown>;
 };
 
@@ -147,13 +139,13 @@ async function granted(at: Listing, ask: () => boolean | Promise<boolean>): Prom
 const usable = (at: Listing, id: string) =>
 	granted(at, () => {
 		const { options } = at.rt;
-		if (withoutSensitive(options, at.viewer, [id], at.marks).length === 0) return false;
-		return mayView(options, at.viewer, { kind: "member", id }, at.asked);
+		if (withoutSensitive(options, at.viewer, [id]).length === 0) return false;
+		return mayView(options, at.viewer, { kind: "member", id });
 	});
 
 /** Whether the host lets this viewer read a source. */
 const readable = (at: Listing, id: string) =>
-	granted(at, () => mayView(at.rt.options, at.viewer, { kind: "source", id }, at.asked));
+	granted(at, () => mayView(at.rt.options, at.viewer, { kind: "source", id }));
 
 /** One source as the viewer's meta lists it, or none when the host does not let them read it. */
 async function sourceMeta(at: Listing, name: string, source: SourceDef) {
@@ -192,8 +184,6 @@ async function metaFor(rt: Runtime, request: Request, viewer: Viewer) {
 		rt,
 		request,
 		viewer,
-		asked: new Map(),
-		marks: new Map(),
 		failures: new Set(),
 	};
 	const sources = await Promise.all(
@@ -212,6 +202,7 @@ export function metaEndpoints(rt: Runtime) {
 		meta: createDashEndpoint("/meta", {
 			method: "GET",
 			access: { kind: "signed_in" },
+			beside: () => ({}),
 			parse: (input) => parseWith(bodies.list, input),
 			handler: ({ principal, request }) => metaFor(rt, request, userOf(principal).viewer),
 		}),
@@ -231,7 +222,6 @@ export function metaEndpoints(rt: Runtime) {
 			parse: (input) => parseWith(bodies.memberValues, input),
 			handler: async ({ body, principal, request }) => {
 				const user = userOf(principal);
-				const asked: Asked = new Map();
 				// The member's closure: its source, itself, and for one shown as another, its names.
 				const source = parseMemberId(body.member)?.source ?? "";
 				const listed = {
@@ -240,7 +230,7 @@ export function metaEndpoints(rt: Runtime) {
 					measures: [],
 					dimensions: [{ id: "d1" as const, member: body.member }],
 				};
-				await authorizeFree(rt.options, user.viewer, listed, asked);
+				await authorizeFree(rt.options, user.viewer, listed);
 				return memberValues(
 					{
 						rt,
@@ -249,7 +239,6 @@ export function metaEndpoints(rt: Runtime) {
 						now: nowOf(rt.options),
 						lock: [],
 						coverage: { applied: [], dropped: [] },
-						asked,
 					},
 					body,
 				);

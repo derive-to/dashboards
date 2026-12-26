@@ -1106,10 +1106,13 @@ works out, a calc with no `places`, a change. With `percentPlaces={1}` a tile re
 "4.5%"; left out, a percent has two at most, as any number ("67%", "4.5%", "14.49%"). A measure, a calc or a table's column still has
 the last word with its own `places`, and an axis keeps its short ticks.
 
-`deferTiles` reads a long dashboard from the top: the tiles on screen are asked for first, all at
-once, those below as a scroll nears them, and the next few once the screen has filled. Without it
-a tab asks for all its tiles. A host that wants the first stream to start before the dashboard's
-document has come asks `firstVisibleTiles(board, ids)` which tiles it will hold.
+`deferTiles` reads a long dashboard as a person moves down it: the tiles on screen and the two
+screens below, then each as a scroll nears it. Without it a tab asks for all its tiles, those on
+screen first.
+
+`opening={response}` starts a dashboard before the page's code has loaded: a `fetch` of
+`/dashboards/open` from the page's head, or its promise
+([how](quick-start.md#start-before-your-pages-code-has-loaded)).
 
 Register your server once to type items by source:
 

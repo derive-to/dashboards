@@ -71,12 +71,14 @@ const onDashboard = (verb: Verb): EndpointAccess => ({
 export function notes(options: NotesOptions) {
 	const { store, write = "view" } = options;
 	return {
-		id: "notes",
+		// Its own name, not any string: that is what tells it from a host's plugin beside it.
+		id: "notes" as const,
 		version: "1",
 		endpoints: {
 			listNotes: createDashEndpoint("/notes/list", {
 				method: "POST",
 				access: onDashboard("view"),
+				beside: (dashboardId) => ({ dashboardId }),
 				parse: (input): NoteList => parseWith(noteListSchema, input),
 				handler: async ({ body, principal }): Promise<{ notes: readonly Note[] }> => ({
 					notes: await store.list(scopeOf(principal, body.dashboardId)),

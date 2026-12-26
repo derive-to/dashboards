@@ -42,13 +42,22 @@ afterAll(async () => {
 	await db.close();
 });
 
-type App = { name: string; handler: (request: Request) => Promise<Response> };
+type App = {
+	name: string;
+	handler: (request: Request) => Promise<Response>;
+	onExplore?: () => void;
+};
 
-function open({ name, handler }: App, kinds: readonly KindView[], context?: object) {
+/** The paths the page under test asked its server for, in order. */
+const asked: string[] = [];
+
+function open({ name, handler, ...props }: App, kinds: readonly KindView[], context?: object) {
+	asked.length = 0;
 	const client = createDashboardsClient({
 		baseURL: `/api/${name}`,
 		fetch: (url, init) => {
 			const path = url instanceof Request ? url.url : url;
+			asked.push(new URL(path, ORIGIN).pathname);
 			const request = new Request(new URL(path, ORIGIN), init);
 			request.headers.set("origin", ORIGIN);
 			return handler(request);
@@ -56,7 +65,7 @@ function open({ name, handler }: App, kinds: readonly KindView[], context?: obje
 	});
 	return render(
 		<DashboardsProvider client={client} kinds={kinds} context={context} locale="en-US">
-			<Dashboard id={`default:${name}`} />
+			<Dashboard id={`default:${name}`} {...props} />
 		</DashboardsProvider>,
 	);
 }
@@ -69,6 +78,29 @@ const tile = async (title: string) => {
 	if (found === null) throw new Error(`No tile is titled ${title}`);
 	return found;
 };
+
+describe("opening a page", () => {
+	const APPS = [
+		["ward", wardApp, ward, "Surgery"],
+		["goal", goalApp, goal, "Season so far"],
+		["news", newsApp, news, "What readers opened."],
+		["billing", billingApp, billing, "Starter"],
+	] as const;
+	it.each(APPS)("asks the %s server once, for all it draws", async (name, app, kinds, shown) => {
+		const page = open({ name, handler: app(db).handler }, kinds);
+		expect((await screen.findAllByText(shown)).length).toBeGreaterThan(0);
+		await waitFor(() => {
+			expect(page.container.querySelector("[aria-busy=true]")).toBeNull();
+		});
+		expect(asked).toEqual([`/api/${name}/dashboards/open`]);
+	});
+
+	it("asks once too where its tiles open in Explore", async () => {
+		open({ name: "billing", handler: billingApp(db).handler, onExplore: () => {} }, billing);
+		await screen.findAllByRole("button", { name: /Explore/u });
+		expect(asked).toEqual(["/api/billing/dashboards/open"]);
+	});
+});
 
 describe("the ward map", () => {
 	it("draws each ward's free beds, the short ones marked, and one opens", async () => {

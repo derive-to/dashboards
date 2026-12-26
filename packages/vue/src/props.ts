@@ -125,6 +125,8 @@ export const settingsProps = {
 	components: prop<Value<Settings, "components">>(Object),
 	dashboards: prop<Value<Settings, "dashboards">>(Object),
 	tiles: prop<Value<Settings, "tiles">>(Object),
+	// A response or its promise, both objects to Vue.
+	opening: prop<Value<Settings, "opening">>(Object),
 	navigate: prop<Value<Settings, "navigate">>(Function),
 	// A boolean or the options; left out, it stays undefined (Vue would read it as false, also off).
 	local: { ...prop<Value<Settings, "local">>([Boolean, Object]), default: undefined },

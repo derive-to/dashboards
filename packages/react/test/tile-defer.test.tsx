@@ -1,14 +1,12 @@
 import type { TileLine, TilesRequest } from "@derive-to/dashboards-core";
 import { afterEach, describe, expect, it } from "vitest";
 import type { DashboardsClient } from "../src/client";
-import { firstVisibleTiles } from "../src/tile-priority";
 import { createTileQueue } from "../src/tile-queue";
 import { createTileStore } from "../src/tile-store";
 import { receipt } from "./fake";
 
-// The streams of a board that defers the tiles below the screen (`deferTiles`): the first screen
-// is asked for at once, a small stream and the rest beside it; the tiles below wait for those to
-// end, and go a few at a time.
+// The one stream of a board, where the server reads a request in two parts: the tiles on screen
+// first, then the rest. A person who jumps down the board has what they jumped to read next.
 
 afterEach(() => {
 	document.body.replaceChildren();
@@ -39,20 +37,24 @@ function boardOf(ids: readonly string[], scrolled: { by: number }) {
 
 type Asked = {
 	tiles: string[];
+	/** The tiles of its second part. */
+	after: string[];
 	signal: AbortSignal | undefined;
 	answer: (id: string) => void;
 	end: () => void;
 };
 
 /** One stream a test answers tile by tile, and ends. */
-function streamOf(tiles: string[], signal: AbortSignal | undefined) {
+function streamOf(first: string[], after: string[], signal: AbortSignal | undefined) {
+	const tiles = [...first, ...after];
 	const feed = new TransformStream<TileLine, TileLine>();
 	const lines = feed.writable.getWriter();
 	const push = (line: TileLine) => {
 		void lines.write(line);
 	};
 	const asked: Asked = {
-		tiles,
+		tiles: first,
+		after,
 		signal,
 		answer: (id) => {
 			const result = { widgetId: id, columns: [], rows: [], status: "complete" as const, receipt };
@@ -68,7 +70,7 @@ function streamOf(tiles: string[], signal: AbortSignal | undefined) {
 
 const ids = (count: number) => Array.from({ length: count }, (_, i) => `t${String(i + 1)}`);
 
-function setup(tiles: readonly string[], defer = true) {
+function setup(tiles: readonly string[], inTwoParts = true) {
 	const asked: Asked[] = [];
 	const store = createTileStore(() => {
 		// The test reads what is asked, not what is drawn.
@@ -77,6 +79,7 @@ function setup(tiles: readonly string[], defer = true) {
 		tiles: (body: TilesRequest, signal?: AbortSignal) => {
 			const stream = streamOf(
 				body.tiles.map((t) => t.widgetId),
+				(body.after ?? []).map((t) => t.widgetId),
 				signal,
 			);
 			asked.push(stream.asked);
@@ -86,7 +89,6 @@ function setup(tiles: readonly string[], defer = true) {
 	const queue = createTileQueue(store, () => client);
 	const scrolled = { by: 0 };
 	const board = boardOf(tiles, scrolled);
-	const at: { linkedWidget?: string } = {};
 	return {
 		asked,
 		board,
@@ -94,107 +96,85 @@ function setup(tiles: readonly string[], defer = true) {
 			queue.update({
 				keys: new Map(tiles.map((id) => [id, `${month}:${id}`])),
 				body: { dashboardId: "d", picks: { month: { op: "equals", values: [month] } } },
-				priority: () => ({ root: { current: board }, defer, ...at }),
+				inTwoParts,
+				priority: () => ({ root: { current: board } }),
 			});
 		},
 		scrollBy: (by: number) => {
 			scrolled.by = by;
 			queue.rank();
 		},
-		openDrill: (id: string) => {
-			at.linkedWidget = id;
-			queue.rank();
-		},
 	};
 }
 
-/** What each stream since the first `from` asked for. */
-const streams = (asked: readonly Asked[], from = 0) => asked.slice(from).map((s) => s.tiles);
-const finish = (streamed: readonly Asked[]) => {
-	for (const stream of streamed) {
-		for (const id of stream.tiles) stream.answer(id);
-		stream.end();
-	}
-};
 const settle = () =>
 	new Promise<void>((resolve) => {
 		setTimeout(resolve, 0);
 	});
 
-describe("a board that defers the tiles below the screen", () => {
-	const SCREEN = [
-		["t1", "t2", "t3", "t4"],
-		["t5", "t6", "t7", "t8"],
-	];
+const from = (first: number, last: number) => ids(last).slice(first - 1);
 
-	it("asks for the whole first screen at once, and says beforehand which tiles go first", () => {
-		const { asked, update, board } = setup(ids(12));
-		expect(firstVisibleTiles(board, ids(12))).toEqual(SCREEN[0]);
-		update();
-		expect(streams(asked)).toEqual(SCREEN);
-	});
-
-	it("holds the tiles below until the screen's streams end, then asks three at a time", async () => {
+describe("a board's one stream", () => {
+	it("asks for the tiles on screen, then the rest, in one request", () => {
 		const { asked, update } = setup(ids(16));
 		update();
-		for (const stream of asked) for (const id of stream.tiles) stream.answer(id);
-		await settle();
-		expect(streams(asked)).toEqual(SCREEN);
-		for (const stream of asked.slice(0, 2)) stream.end();
-		await settle();
-		expect(streams(asked, 2)).toEqual([["t9", "t10", "t11"]]);
+		expect(asked).toMatchObject([{ tiles: ids(8), after: from(9, 16) }]);
 	});
 
-	it("keeps a tile being read ahead when a scroll shows it, and asks for the rest at once", async () => {
-		const { asked, update, scrollBy } = setup(ids(16));
+	it("is kept by a scroll to tiles it reads next, and by one back", async () => {
+		const { asked, update, scrollBy } = setup(ids(30));
 		update();
-		finish(asked.slice(0, 2));
+		for (const id of ids(8)) asked[0]?.answer(id);
 		await settle();
-		scrollBy(800);
-		// Stopping the read-ahead would not stop its scans on the server: it finishes, and is used.
-		expect(asked[2]?.signal?.aborted).toBe(false);
-		expect(streams(asked, 2)).toEqual([
-			["t9", "t10", "t11"],
-			["t12", "t13", "t14", "t15", "t16"],
+		scrollBy(300);
+		scrollBy(0);
+		expect(asked).toHaveLength(1);
+		expect(asked[0]?.signal?.aborted).toBe(false);
+	});
+
+	it("ends where a person jumps past what it reads next, and one for what is left starts there", async () => {
+		const { asked, update, scrollBy } = setup(ids(30));
+		update();
+		for (const id of ids(9)) asked[0]?.answer(id);
+		await settle();
+		scrollBy(2000);
+		expect(asked[0]?.signal?.aborted).toBe(true);
+		expect(asked).toMatchObject([
+			{},
+			{ tiles: from(21, 28), after: [...from(10, 20), ...from(29, 30)] },
 		]);
+		// The jump is made: looking on, no further one is.
+		scrollBy(2000);
+		expect(asked).toHaveLength(2);
 	});
 
-	it("starts no read-ahead while a drill is open, and lets a running one finish", async () => {
-		const { asked, update, openDrill } = setup(ids(16));
+	it("holds fifty tiles at most, and the next is asked for once it ends", async () => {
+		const { asked, update } = setup(ids(60));
 		update();
-		finish(asked.slice(0, 2));
+		expect(asked).toMatchObject([{ tiles: ids(8), after: from(9, 50) }]);
+		for (const id of ids(50)) asked[0]?.answer(id);
+		asked[0]?.end();
 		await settle();
-		openDrill("t1");
-		expect(asked[2]?.signal?.aborted).toBe(false);
-		finish(asked.slice(2));
-		await settle();
-		expect(asked).toHaveLength(3);
+		expect(asked).toMatchObject([{}, { tiles: [], after: from(51, 60) }]);
 	});
 
-	it("asks at once for a tile a scroll brings on screen", () => {
-		const { asked, update, scrollBy } = setup(ids(12));
+	it("opens another view with the tiles on screen again", async () => {
+		const { asked, update } = setup(ids(12));
 		update();
-		scrollBy(400);
-		expect(streams(asked, 2)).toEqual([["t9", "t10", "t11", "t12"]]);
-	});
-
-	it("opens another view with the small stream again", async () => {
-		const { asked, update } = setup(ids(6));
-		update();
-		finish(asked.slice(0, 2));
-		await settle();
 		update("june");
-		expect(streams(asked, 2)).toEqual([SCREEN[0], ["t5", "t6"]]);
+		await settle();
+		expect(asked[0]?.signal?.aborted).toBe(true);
+		expect(asked).toMatchObject([{}, { tiles: ids(8), after: from(9, 12) }]);
 	});
 });
 
-describe("a board that defers nothing", () => {
+describe("a board whose server reads no second part", () => {
 	it("asks for the tiles on screen in one stream, and the rest beside it once it answers", async () => {
 		const { asked, update } = setup(ids(12), false);
 		update();
-		expect(streams(asked)).toEqual([ids(8)]);
+		expect(asked).toMatchObject([{ tiles: ids(8), after: [] }]);
 		asked[0]?.answer("t1");
 		await settle();
-		expect(streams(asked, 1)).toEqual([["t9", "t10", "t11", "t12"]]);
+		expect(asked).toMatchObject([{}, { tiles: from(9, 12), after: [] }]);
 	});
 });

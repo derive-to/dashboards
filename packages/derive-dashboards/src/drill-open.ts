@@ -108,7 +108,7 @@ async function originExecution(a: Asked, principal: Principal): Promise<Executio
 	// the sensitive rule keeps from them, or one the host refuses them on every read) does not
 	// drill it, whoever drew the link they hold.
 	checkSensitive(a.rt.options, principal, x.query);
-	await admitQuery(a.rt.options, principal, x.query, x.asked);
+	await admitQuery(a.rt.options, principal, x.query);
 	return x;
 }
 

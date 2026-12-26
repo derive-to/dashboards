@@ -1,11 +1,13 @@
 import {
+	canonical,
 	type DashOptions,
 	type Resource,
 	StartError,
 	type Verb,
 	type Viewer,
 } from "@derive-to/dashboards-core";
-import { callAtOf } from "./scope";
+import { answersOf, onceEach } from "./once";
+import { callAtOf, isCalling } from "./scope";
 
 /**
  * The one rule of access: a grant is the answer `true`, and nothing else. `"yes"`, `1`, an object
@@ -13,20 +15,30 @@ import { callAtOf } from "./scope";
  * asks of the host's `access` goes through this file; `test/grant.laws.test.ts` holds that no
  * other file reads `access.can`, `access.sensitive` or `access.everyRead`, and that each
  * endpoint grants exactly on `true`.
+ *
+ * Each question is put to the host once in a call, whoever asks it and however many widgets need
+ * it: the answer, or what the host threw, is kept with the call's own viewer and goes with it.
+ * No caller passes a memory along, so none can forget to. Outside a call nothing is kept.
  */
 
 type Access = DashOptions["access"];
 
+const grants = onceEach<Promise<boolean>>();
+const marks = onceEach<boolean>();
+
 /** Whether the host grants this viewer the verb on the resource: its `can` answered `true`. */
-export async function allows(
+export function allows(
 	access: Access,
 	viewer: Viewer,
 	verb: Verb,
 	resource: Resource,
 ): Promise<boolean> {
-	// Typed boolean, but a host's code answers what it answers: only `true` itself grants.
-	const answer: unknown = await access.can(viewer, verb, resource, callAtOf(viewer));
-	return answer === true;
+	const ask = async () => {
+		// Typed boolean, but a host's code answers what it answers: only `true` itself grants.
+		const answer: unknown = await access.can(viewer, verb, resource, callAtOf(viewer));
+		return answer === true;
+	};
+	return isCalling(viewer) ? grants(answersOf(viewer), canonical([verb, resource]), ask) : ask();
 }
 
 /** The most questions asked of a host at once: a pool of connections is not handed a whole document's fields. */
@@ -57,8 +69,11 @@ export async function allowsEach(
 
 /** Whether the host lets this viewer read a member the model marks sensitive: `sensitive` answered `true`. */
 export function allowsSensitive(access: Access, viewer: Viewer, member: string): boolean {
-	const answer: unknown = access.sensitive?.(viewer, member, callAtOf(viewer));
-	return answer === true;
+	const ask = () => {
+		const answer: unknown = access.sensitive?.(viewer, member, callAtOf(viewer));
+		return answer === true;
+	};
+	return isCalling(viewer) ? marks(answersOf(viewer), member, ask) : ask();
 }
 
 /**

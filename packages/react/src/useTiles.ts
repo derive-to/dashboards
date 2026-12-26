@@ -9,7 +9,7 @@ import { createContext, useEffect, useMemo, useReducer, useRef, useState } from 
 import { type DashboardRead, useDashboards } from "./context";
 import { modeOf } from "./local-mode";
 import { createLocalTiles } from "./local-tiles";
-import { admitAhead, watchTiles } from "./near-tiles";
+import { watchBoard } from "./near-tiles";
 import { type TileSource, tileKeys } from "./tile-keys";
 import type { TilePriority } from "./tile-priority";
 import { asksNothing, type Companions, companionsFor } from "./tile-queries";
@@ -161,57 +161,15 @@ function useRetry(store: ReturnType<typeof createTileStore>, again: () => void) 
 	}, [store]);
 }
 
-/** How long a board that defers tiles waits after its screen fills before it reads ahead. */
-const AHEAD_PAUSE_MS = 1000;
-
 /**
- * Once every tile asked for has answered, the few below are asked for too, so a scroll finds
- * them drawn. One pause in each view, after its screen fills: a click right then (a drill, a
- * date) finds the server's connections free.
+ * Whether the tiles below the screen are read ahead now: not beside a drill, whose own request
+ * needs the server, nor where the server turned tiles away; and once in each view, so a refresh
+ * reads again only what is near the screen, and a tile below when a scroll nears it.
  */
-function useReadAhead(a: {
-	/** Absent where every tile is asked for at once, or none may be now. */
-	admitted: Set<string> | undefined;
-	keys: ReadonlyMap<string, string>;
-	store: ReturnType<typeof createTileStore>;
-	root: TilePriority["root"];
-	/** The view read: another pauses again. */
-	view: string;
-	refreshKey: string | number | undefined;
-	drilled: boolean;
-	revision: number;
-	ask: () => void;
-}) {
-	const { admitted, keys, store, root, view, refreshKey, drilled } = a;
-	// No more is asked of a server that turned tiles away, or beside a drill's own request.
-	const free = !drilled && !store.hasFailed();
-	const read = useRef<{ view: string; refreshKey: unknown; paused: boolean } | undefined>(
-		undefined,
-	);
-	const ask = useRef(a.ask);
-	ask.current = a.ask;
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a new answer advances the revision.
-	useEffect(() => {
-		if (read.current?.view !== view) read.current = { view, refreshKey, paused: false };
-		const board = root?.current;
-		if (admitted === undefined || !board || !free) return;
-		// A refresh of the same view reads what is near the screen again, and no more: a tile below
-		// is read again when a scroll nears it.
-		if (!Object.is(read.current.refreshKey, refreshKey)) return;
-		if ([...keys].some(([id, key]) => admitted.has(id) && !store.has(key))) return;
-		const admit = () => {
-			if (read.current !== undefined) read.current.paused = true;
-			if (admitAhead(board, keys, admitted)) ask.current();
-		};
-		if (read.current.paused) {
-			admit();
-			return;
-		}
-		const timer = setTimeout(admit, AHEAD_PAUSE_MS);
-		return () => {
-			clearTimeout(timer);
-		};
-	}, [a.revision, admitted, keys, view, refreshKey, free, store, root]);
+function useReadsAhead(view: string, refreshKey: unknown, free: () => boolean) {
+	const started = useRef({ view, refreshKey });
+	if (started.current.view !== view) started.current = { view, refreshKey };
+	return () => Object.is(started.current.refreshKey, refreshKey) && free();
 }
 
 /** Whether tiles can wait to be neared: on a board, in a browser that says when one is. */
@@ -257,10 +215,12 @@ export function useTiles(
 		onStale?: () => void;
 		/** The document is the one read under the last context: its tiles wait for this one's. */
 		hold?: boolean;
+		/** The server reads a tab's tiles in one request of two parts (`tilesAfter`). */
+		inTwoParts?: boolean;
 	} & TilePriority,
 ) {
-	const { client, contextKey, memory, served, servedDashboards, renderers, local, deferTiles } =
-		useDashboards();
+	const { client, reads, contextKey, memory } = useDashboards();
+	const { served, servedDashboards, renderers, local, deferTiles } = useDashboards();
 	const { dashboardId, doc, tab, picks } = a;
 	const sourceText = canonical([dashboardId, a.source ?? null, contextKey]);
 	const companions = useMemo(() => companionsFor(doc, tab, renderers), [doc, tab, renderers]);
@@ -313,17 +273,17 @@ export function useTiles(
 			sourceText,
 		);
 	// The queue asks through the provider's client as it is now, so a new context is asked under.
-	const current = useRef(client);
-	current.current = client;
+	const current = useRef({ client, reads });
+	current.current = { client, reads };
 	// The provider's `local` as it is now: turned on, off, or told to check, without a remount.
 	const localNow = useRef(local);
 	localNow.current = local;
 	const [queue] = useState(() =>
 		createTileQueue(
 			store,
-			() => current.current,
+			() => current.current.reads,
 			createLocalTiles(
-				() => current.current,
+				() => current.current.client,
 				() => localNow.current ?? {},
 			),
 			redraw,
@@ -333,7 +293,7 @@ export function useTiles(
 	latest.current = a;
 	const { root, linkedWidget, leadWidget } = a;
 	const defer = canDefer(deferTiles, root);
-	const priority = () => ({ ...latest.current, defer });
+	const priority = () => latest.current;
 	const signature = useMemo(() => [...keys.values()].toSorted().join("\u0000"), [keys]);
 	// The tiles a board that defers the rest asks for in this view. One a scroll leaves behind
 	// stays asked for; a new view, a refresh too, starts from the tiles on screen again.
@@ -355,8 +315,14 @@ export function useTiles(
 						},
 					};
 		const body = { dashboardId, picks, ...a.source };
-		queue.update({ keys: wanted, companions, body, priority, source: sourceText, ...shown });
+		const asks = { body, priority, inTwoParts: a.inTwoParts === true, source: sourceText };
+		queue.update({ keys: wanted, companions, ...asks, ...shown });
 	};
+	const readsAhead = useReadsAhead(
+		canonical([sourceText, picks, tab?.id ?? null]),
+		a.refreshKey,
+		() => linkedWidget === undefined && !store.hasFailed(),
+	);
 	const hold = a.hold === true;
 	// Local answers turned on, off, or told to check: the tiles are asked for again under it.
 	const mode = modeOf(local);
@@ -368,27 +334,18 @@ export function useTiles(
 		modeWas.current = mode;
 		if (hold) return;
 		const board = root?.current;
-		if (!defer || !board) {
-			for (const id of keys.keys()) admitted.add(id);
-			again();
-			return;
-		}
-		for (const id of [linkedWidget, leadWidget]) if (id !== undefined) admitted.add(id);
-		const stop = watchTiles({ root: board, keys, admitted, onNear: again, onScroll: queue.rank });
+		const known =
+			defer && board ? [linkedWidget, leadWidget, ...reads.reading(dashboardId)] : [...keys.keys()];
+		for (const id of known) if (id !== undefined && keys.has(id)) admitted.add(id);
+		const stop = board
+			? watchBoard(
+					{ root: board, keys, admitted },
+					{ defer, readsAhead, onMore: again, onRest: queue.rank },
+				)
+			: undefined;
 		again();
 		return stop;
 	}, [admitted, queue, hold, mode, defer, linkedWidget, leadWidget]);
-	useReadAhead({
-		admitted: defer && !hold ? admitted : undefined,
-		keys,
-		store,
-		root,
-		view: canonical([sourceText, picks, tab?.id ?? null]),
-		refreshKey: a.refreshKey,
-		drilled: linkedWidget !== undefined,
-		revision,
-		ask: again,
-	});
 	useEffect(
 		() => () => {
 			queue.stop();

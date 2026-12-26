@@ -56,7 +56,6 @@ async function admitPage(x: Execution, shape: RecordShape | undefined): Promise<
 	await admitReader(options, x.principal, {
 		sources: reads.sources,
 		members: [...reads.members, ...key],
-		asked: x.asked,
 	});
 }
 
@@ -79,7 +78,7 @@ export async function readPage(x: Execution, page: Page & { by?: string }) {
 	const at = { principal: x.principal, on };
 	const after = page.after === undefined ? {} : { after: await openCursor(key, page.after, at) };
 	const shape = page.shape === undefined ? {} : { shape: page.shape };
-	const { value } = await reading(x, page.limit, (engine) =>
+	const { value } = await reading(x, { maxRows: page.limit }, (engine) =>
 		engine.records(bound.input, { limit: page.limit, ...after, ...shape }),
 	);
 	const next = value.next === undefined ? {} : { next: await sealCursor(key, value.next, at) };

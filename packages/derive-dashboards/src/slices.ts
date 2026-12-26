@@ -65,7 +65,6 @@ async function readSlice(ctx: Ctx, slice: Slice): Promise<SliceRead> {
 		lock: documentLock(ctx.doc),
 		coverage: { applied: [], dropped: [] },
 		dashboardId: ctx.dashboardId,
-		asked: ctx.asked,
 		...(ctx.sharedReads === undefined ? {} : { sharedReads: ctx.sharedReads }),
 		...(ctx.batch === undefined ? {} : { batch: ctx.batch }),
 	};
@@ -90,9 +89,7 @@ async function readSlice(ctx: Ctx, slice: Slice): Promise<SliceRead> {
 /** Whether the viewer may read each of `members`, each asked about as itself (`keptFrom`). */
 async function readable(ctx: Ctx, members: readonly string[]): Promise<(m: string) => boolean> {
 	const asked = [...new Set(members)];
-	const kept = await Promise.all(
-		asked.map((m) => keptFrom(ctx.rt.options, ctx.principal, [m], ctx.asked)),
-	);
+	const kept = await Promise.all(asked.map((m) => keptFrom(ctx.rt.options, ctx.principal, [m])));
 	const refused = new Set(asked.filter((_, i) => kept[i] === true));
 	return (m) => !refused.has(m);
 }
@@ -102,7 +99,7 @@ async function readEach(ctx: Ctx, planned: readonly Slice[]): Promise<SliceRead[
 	const said = lineError(ctx.rt.options, ctx.request, ctx.batch);
 	const jobs = planned.map((slice) => () => readSlice(ctx, slice));
 	const read: SliceRead[] = [];
-	for await (const line of streamLines(jobs, concurrencyOf(ctx.rt), said, ctx.batch)) {
+	for await (const line of streamLines(jobs, { width: concurrencyOf(ctx.rt) }, said, ctx.batch)) {
 		if ("done" in line) break;
 		const slice = planned[line.i];
 		if (slice !== undefined) read[line.i] = line.ok ? line.result : { slice, error: line.error };
@@ -158,7 +155,7 @@ async function admitPicks(ctx: Ctx): Promise<void> {
 	// oxlint-disable-next-line no-await-in-loop -- one filter at a time, each member asked once per request
 	await Promise.all(
 		written.map(([source, filter]) =>
-			admitWritten(ctx.rt.options, ctx.principal, { source, filter, asked: ctx.asked }),
+			admitWritten(ctx.rt.options, ctx.principal, { source, filter }),
 		),
 	);
 }
@@ -174,7 +171,7 @@ async function filterableOf(ctx: Ctx, read: readonly Slice[]): Promise<string[]>
 	const allowed = await Promise.all(
 		fields.map((key) => {
 			const [source = "", member = ""] = key.split("\u0000");
-			return mayFilterOn(ctx.rt.options, ctx.principal, { source, member, asked: ctx.asked });
+			return mayFilterOn(ctx.rt.options, ctx.principal, { source, member });
 		}),
 	);
 	return [

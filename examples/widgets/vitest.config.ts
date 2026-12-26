@@ -13,7 +13,7 @@ export default defineConfig({
 	},
 	ssr: { resolve: { conditions: ["dev-source"] } },
 	test: {
-		include: ["*.test.tsx"],
+		include: ["*.test.{ts,tsx}"],
 		server: { deps: { inline: [/@derive-to\//u, LIBRARY] } },
 	},
 });

@@ -1,3 +1,5 @@
+import type { Wanted } from "./tile-batch";
+
 type Bounds = { left: number; right: number; top: number; bottom: number };
 
 export function viewportOf(root: HTMLElement): Bounds {
@@ -47,8 +49,6 @@ export type TilePriority = {
 	root?: { current: HTMLElement | null };
 	linkedWidget?: string | undefined;
 	leadWidget?: string | undefined;
-	/** Tiles below the screen wait for those on it (the provider's `deferTiles`). */
-	defer?: boolean;
 };
 
 /** The rank of each tile: focused 0, linked 1, lead 2, on screen 3, the rest 4. */
@@ -66,38 +66,19 @@ function ranksOf(entries: readonly (readonly [string, string])[], a: TilePriorit
 const UNRANKED = 4;
 
 /**
- * The tiles of the next stream, at most `most`. Tiles a person is looking at (focused, linked,
- * lead, on screen) go alone while any of them is missing: a server starts a stream's tiles
- * together, so in one stream with the rest they would share its connections and wait for it.
- * Then the rest, in reading order. Never empty while `entries` is not; `looked` says which.
+ * Tiles in the order to read them: `first` those a person is looking at (focused, linked, lead,
+ * on screen), which nothing off the screen may hold up, then the `rest` in reading order.
  */
-export function nextFlight<T extends readonly [string, string]>(
+export function ranked<T extends readonly [string, string]>(
 	entries: readonly T[],
 	a: TilePriority,
-	most: number,
-): { entries: readonly T[]; looked: boolean } {
+): Wanted<T> {
 	const rank = ranksOf(entries, a);
-	const ordered = entries.toSorted(
-		([left], [right]) => (rank.get(left) ?? UNRANKED) - (rank.get(right) ?? UNRANKED),
-	);
-	const looked = ordered.filter(([id]) => (rank.get(id) ?? UNRANKED) < UNRANKED);
-	return looked.length > 0
-		? { entries: looked.slice(0, most), looked: true }
-		: { entries: ordered.slice(0, most), looked: false };
-}
-
-/** The tiles of the first stream of a board that defers those below the screen. */
-export const FIRST_BATCH = 4;
-
-/**
- * The tiles a board that defers those below the screen asks for first, of `ids` in reading
- * order: for a host that starts that stream before the dashboard's document arrives.
- */
-export function firstVisibleTiles(root: HTMLElement, ids: readonly string[]): string[] {
-	const { entries, looked } = nextFlight(
-		ids.map((id) => [id, id] as const),
-		{ root: { current: root } },
-		FIRST_BATCH,
-	);
-	return looked ? entries.map(([id]) => id) : [];
+	const rankOf = ([id]: T) => rank.get(id) ?? UNRANKED;
+	return {
+		first: entries
+			.filter((entry) => rankOf(entry) < UNRANKED)
+			.toSorted((left, right) => rankOf(left) - rankOf(right)),
+		rest: entries.filter((entry) => rankOf(entry) === UNRANKED),
+	};
 }

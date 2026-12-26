@@ -182,7 +182,7 @@ describe("a dashboard whose requests are redirected to a sign-in page", () => {
 		expect(alert.textContent).not.toMatch(/redirected|dd-contract/u);
 		expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 		expect(logged.mock.calls.flat().join(" ")).toContain(
-			"/api/board/dashboards/get was redirected to /login",
+			"/api/board/dashboards/open was redirected to /login",
 		);
 	});
 });

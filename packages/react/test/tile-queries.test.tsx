@@ -204,9 +204,11 @@ function lineAnswers(line: TileLine | undefined) {
 it("keeps complete groups within the 50-reference limit and ignores duplicate lines", () => {
 	const many = Array.from({ length: 18 }, (_, i) => [String(i), String(i)] as const);
 	const groups = new Map(many.map(([id]) => [id, { lead: "main", others: ["b", "c"] }]));
-	const batch = tileBatch(many, groups);
-	expect(batch.tiles).toHaveLength(48);
-	expect(tileBatch(many.slice(batch.entries.length), groups).tiles).toHaveLength(6);
+	const batch = tileBatch({ first: many, rest: [] }, groups);
+	expect(batch.asks.tiles).toHaveLength(48);
+	expect(
+		tileBatch({ first: many.slice(batch.entries.length), rest: [] }, groups).asks.tiles,
+	).toHaveLength(6);
 	expect(batch.accept(ok(1, 2))).toBeUndefined();
 	expect(batch.accept(ok(1, 999))).toBeUndefined();
 	expect(batch.accept(ok(0, 1))).toBeUndefined();
@@ -344,7 +346,7 @@ it("counts every companion against both cache limits and evicts whole groups", (
 });
 it("keeps the server's transient code when the widget disappears", () => {
 	const batch = tileBatch(
-		[["open", "key"]],
+		{ first: [["open", "key"]], rest: [] },
 		new Map([["open", { lead: "main", others: ["other"] }]]),
 	);
 	const line = { i: 0, ok: false, error: { code: "TILE_UNKNOWN", message: "Gone" } } as const;
@@ -409,7 +411,7 @@ const goal = { lead: "main", others: ["other"], optional: new Set(["other"]) };
 const refusal = (i: number) =>
 	({ i, ok: false, error: { code: "TILE_FAILED", message: "No" } }) as const;
 const read = (asked: Asked, lines: readonly Extract<TileLine, { i: number }>[]) => {
-	const batch = tileBatch([["open", "key"]], new Map([["open", asked]]));
+	const batch = tileBatch({ first: [["open", "key"]], rest: [] }, new Map([["open", asked]]));
 	return lines.map((line) => batch.accept(line)?.line);
 };
 const shownOf = (line: TileLine | undefined) =>

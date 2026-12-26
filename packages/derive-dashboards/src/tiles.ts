@@ -11,13 +11,13 @@ import {
 	type TileLine,
 	type TileRequest,
 } from "@derive-to/dashboards-core";
-import type { Asked } from "./authorize";
 import { issueDrill } from "./drill-seal";
 import { type Execution, execute, type Runtime, wire } from "./execute";
 import { type ReadBatch, readBatch } from "./read-batch";
 import { told } from "./refusal";
 import { calendarOf } from "./request";
 import { type SharedReads, sharedReads } from "./shared-reads";
+import { startNow } from "./tile-stages";
 
 /** What every tile of one request shares: the dashboard as pinned, the picks and one `now`. */
 export type Ctx = {
@@ -31,8 +31,6 @@ export type Ctx = {
 	sharedReads?: SharedReads;
 	/** The request's read batch (`streamTiles` makes it). */
 	batch?: ReadBatch;
-	/** What the host has answered in this request: every tile of it asks about a member once. */
-	asked: Asked;
 	/** Which document the tiles read, as a drill names it; none for a merged preview, which does not drill. */
 	document?: { version: number } | { draft: true } | "merged";
 	/** The version read, when it is the published one, so a drill opened later can tell it moved. */
@@ -68,7 +66,6 @@ export function tileExecution(ctx: Ctx, tile: TileRequest): Execution {
 		coverage: composed.coverage,
 		written: composed.written,
 		dashboardId: ctx.dashboardId,
-		asked: ctx.asked,
 		...(ctx.sharedReads === undefined ? {} : { sharedReads: ctx.sharedReads }),
 		...(ctx.batch === undefined ? {} : { batch: ctx.batch }),
 	};
@@ -120,7 +117,6 @@ async function runQuery(ctx: Ctx, tile: TileRequest): Promise<TileAnswer> {
 		request: ctx.request,
 		series: ctx.doc.widgets[tile.widgetId]?.kind === "line",
 		now: x.now,
-		asked: x.asked,
 		...(version === undefined ? {} : { version }),
 	});
 	return { widgetId: tile.widgetId, ...wire(answer), ...(drill === undefined ? {} : { drill }) };
@@ -168,21 +164,22 @@ type Line<T> = { i: number; ok: true; result: T } | Exclude<TileLine, { ok: true
 export type CancellableLines<T> = AsyncGenerator<Line<T>> & { cancel?: () => void };
 
 /**
- * Runs the jobs, at most `width` at once (each next one starts as one finishes), and yields
- * each answer as it finishes, as an NDJSON line, then `{ done: true }`. A job that fails,
- * refused or for a reason nobody expected, is a line with its error as `said` words it, and the
- * others still answer: no job ends the stream. A reader that stops reading starts no more jobs.
+ * Runs the jobs, at most `width` at once (each next one starts as one finishes; with `first`, in
+ * two parts, `startNow`), and yields each answer as it finishes, as an NDJSON line, then
+ * `{ done: true }`. A job that fails, refused or for a reason nobody expected, is a line with its
+ * error as `said` words it, and the others still answer: no job ends the stream. A reader that
+ * stops reading starts no more jobs.
  * With `batch`: no job starts once it is cancelled, it is closed before `{ done: true }` (what is
  * queued is sent, later reads go straight to their provider), and a reader that stops before the
  * end cancels it; `cancel` cancels it at once, even while a line is awaited.
  */
 export function streamLines<T>(
 	jobs: readonly (() => Promise<T>)[],
-	width: number,
+	{ width, first = jobs.length }: { width: number; first?: number },
 	said: (error: unknown) => ApiError,
 	batch?: ReadBatch,
 ): CancellableLines<T> {
-	const lines = runLines(jobs, width, said, batch);
+	const lines = runLines(jobs, { width, first }, said, batch);
 	return batch === undefined
 		? lines
 		: Object.assign(lines, {
@@ -194,19 +191,25 @@ export function streamLines<T>(
 
 async function* runLines<T>(
 	jobs: readonly (() => Promise<T>)[],
-	width: number,
+	{ width, first }: { width: number; first: number },
 	said: (error: unknown) => ApiError,
 	batch: ReadBatch | undefined,
 ): AsyncGenerator<Line<T>> {
 	const running = new Map<number, Promise<Settled<T>>>();
 	let started = 0;
 	const fill = () => {
-		for (; started < jobs.length && running.size < width; started++) {
-			// A cancelled stream starts nothing more, though a line was awaited when it was cancelled.
-			if (batch?.signal.aborted === true) return;
-			const job = jobs[started];
-			if (job !== undefined) running.set(started, settle(started, job, said));
-		}
+		// A cancelled stream starts nothing more, though a line was awaited when it was cancelled.
+		if (batch?.signal.aborted === true) return;
+		const at = { first, jobs: jobs.length, width };
+		for (
+			let more = startNow({ ...at, started, running: running.size });
+			more > 0;
+			more = startNow({ ...at, started, running: running.size })
+		)
+			for (const job of jobs.slice(started, started + more)) {
+				running.set(started, settle(started, job, said));
+				started++;
+			}
 	};
 	try {
 		fill();
@@ -228,15 +231,18 @@ async function* runLines<T>(
 	}
 }
 
-/** Each tile by reference, streamed as it finishes. */
-export function streamTiles(ctx: Ctx, tiles: readonly TileRequest[]) {
+/** Each tile by reference, streamed as it finishes: `tiles` first, then `after` (`startNow`). */
+export function streamTiles(
+	ctx: Ctx,
+	{ tiles, after = [] }: { tiles: readonly TileRequest[]; after?: readonly TileRequest[] },
+) {
 	const query = ctx.rt.options.query;
 	const shared = (query?.shareReads?.length ?? 0) > 0 ? { sharedReads: sharedReads() } : {};
 	const batch = batchOf(ctx.rt, ctx.request);
 	const each = { ...ctx, ...shared, batch };
 	return streamLines(
-		tiles.map((tile) => () => runTile(each, tile)),
-		concurrencyOf(ctx.rt),
+		[...tiles, ...after].map((tile) => () => runTile(each, tile)),
+		{ width: concurrencyOf(ctx.rt), first: tiles.length },
 		lineError(ctx.rt.options, ctx.request, batch),
 		batch,
 	);
