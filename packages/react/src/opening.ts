@@ -6,6 +6,7 @@ import {
 	type MetaResponse,
 	type Note,
 	type Opened,
+	type OpenLine,
 	type OpenRequest,
 	type TileLine,
 	type TileRequest,
@@ -64,6 +65,16 @@ async function readOut(opening: Opening) {
 	}
 }
 
+/** The first thing `says` finds in an opening's lines; nothing where it ended without it. */
+async function saidIn<T>(opening: Opening, says: (line: OpenLine) => T | undefined) {
+	let said: T | undefined;
+	for await (const line of opening.lines()) {
+		said = says(line);
+		if (said !== undefined) break;
+	}
+	return said;
+}
+
 /** An opening whose parts are there to take, each once. */
 function partsOf(opening: Opening, contextKey: string) {
 	const taken = new Set<string>();
@@ -71,20 +82,18 @@ function partsOf(opening: Opening, contextKey: string) {
 	let isAnothers = false;
 	/** What was opened, where it is this context's and has the part, and nobody took that yet. */
 	const take = async (part: string, has: (opened: Opened) => boolean) => {
-		for await (const line of opening.lines()) {
-			if (!("opened" in line)) return;
-			const { opened } = line;
-			if (contextOf(opened) !== contextKey) {
-				// Another context's: nobody will read any of it.
-				opening.stop();
-				isAnothers = true;
-				return;
-			}
-			if (taken.has(part) || !has(opened)) return;
-			taken.add(part);
-			shown = opened;
-			return opened;
+		const opened = await saidIn(opening, (line) => ("opened" in line ? line.opened : undefined));
+		if (opened === undefined) return;
+		if (contextOf(opened) !== contextKey) {
+			// Another context's: nobody will read any of it.
+			opening.stop();
+			isAnothers = true;
+			return;
 		}
+		if (taken.has(part) || !has(opened)) return;
+		taken.add(part);
+		shown = opened;
+		return opened;
 	};
 	return {
 		opening,
@@ -107,8 +116,10 @@ function partsOf(opening: Opening, contextKey: string) {
 			const has = ({ beside, dashboard }: Opened) =>
 				beside.includes(path) && (id === undefined || dashboard.id === id);
 			if ((await take(path, has)) === undefined) return;
-			for await (const line of opening.lines())
-				if ("beside" in line && line.beside === path) return line.ok ? line.result : undefined;
+			const said = await saidIn(opening, (line) =>
+				"beside" in line && line.beside === path ? line : undefined,
+			);
+			return said?.ok === true ? said.result : undefined;
 		},
 		/** What was opened with its tiles, for a request of the same view: its version, its picks. */
 		tiles: async (request: TilesRequest, signal: AbortSignal | undefined) => {
@@ -117,9 +128,12 @@ function partsOf(opening: Opening, contextKey: string) {
 				({ dashboard, tiles }) =>
 					signal?.aborted !== true && tiles.length > 0 && dashboard.id === request.dashboardId,
 			);
-			if (opened === undefined || viewOf(request) === openedView(opened)) return opened;
-			// They are another view's: nobody will read them.
-			void endAfterBeside(opening, opened);
+			if (opened !== undefined && viewOf(request) !== openedView(opened)) {
+				// They are another view's: nobody will read them.
+				void endAfterBeside(opening, opened);
+				return;
+			}
+			return opened;
 		},
 		reading: (id: string) =>
 			shown?.dashboard.id === id && !taken.has("tiles")
@@ -204,13 +218,18 @@ export function boardReads(client: DashboardsClient, given?: Opening): BoardRead
 	const read = new Set<string>();
 	/** What the first opening that has it answers. One that failed has nothing. */
 	const held = async <T>(ask: (parts: Parts) => Promise<T | undefined>) => {
+		let found: { answer: T; opening: Opening } | undefined;
 		for (const parts of openings) {
 			// oxlint-disable-next-line no-await-in-loop -- the next is asked only where this one has none
 			const answer = await ask(parts).catch(() => {});
 			// One that is read whole is let go of, and its answers with it.
 			if (parts.isSpent()) openings.delete(parts);
-			if (answer !== undefined) return { answer, opening: parts.opening };
+			if (answer !== undefined) {
+				found = { answer, opening: parts.opening };
+				break;
+			}
 		}
+		return found;
 	};
 	/** An answer held by path: `T` is what that endpoint answers. */
 	const beside = async <T>(path: string, id?: string) =>

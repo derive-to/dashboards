@@ -41,7 +41,13 @@ function answerOf({ widgetId }: TileRequest, under: Under, i: number): TileLine 
 	return {
 		i,
 		ok: true,
-		result: { widgetId, columns: [...columns], rows: [[{ t: "int", v: "1" }]], receipt },
+		result: {
+			widgetId,
+			status: "complete",
+			columns: [...columns],
+			rows: [[{ t: "int", v: "1" }]],
+			receipt,
+		},
 	};
 }
 

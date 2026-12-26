@@ -81,7 +81,7 @@ function SingleTile(props: DashboardTileProps) {
 	const { mode } = useDashboardMotion();
 	const { dashboardId, widgetId } = props;
 	const picks = useMemo(() => props.picks ?? {}, [props.picks]);
-	const loaded = useDashboard(dashboardId, NO_EVENTS, false);
+	const loaded = useDashboard(dashboardId, NO_EVENTS, { editable: false, opensWith: undefined });
 	const facts = useBoardFacts(dashboardId, picks, loaded.doc);
 	const widget = loaded.doc?.widgets[widgetId];
 	const tab: Tab = {

@@ -1,4 +1,4 @@
-import { PGlite, type Transaction } from "@electric-sql/pglite";
+import { PGlite, type QueryOptions, type Transaction } from "@electric-sql/pglite";
 import { createTables } from "derive-dashboards";
 import { foldFunctionSql } from "derive-dashboards/core/engine";
 import {
@@ -16,9 +16,9 @@ import { seed } from "../src/seed.ts";
 /** The same database, heard: the library reads charts' rows as arrays, and all else as objects. */
 function heard(db: PGlite, log: StatementLog): PGlite {
 	const through = (at: Pick<PGlite, "query">): Pick<PGlite, "query"> => ({
-		query: (text, params = [], options) => {
+		query: <T>(text: string, params: unknown[] = [], options?: QueryOptions) => {
 			const by = options?.rowMode === "array" ? log.charts : log.asks;
-			return by((sql, values) => at.query(sql, [...values], options))(text, params);
+			return by((sql, values) => at.query<T>(sql, [...values], options))(text, params);
 		},
 	});
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the two methods a sample's host calls
