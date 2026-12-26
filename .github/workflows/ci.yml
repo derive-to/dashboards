@@ -13,18 +13,25 @@ concurrency:
 
 jobs:
   # CI and release preparation run on Ubicloud. GitHub hosts npm trusted publishing.
-  # A pull request's checks run as parallel jobs, so the slowest one, not their sum, sets the
-  # wait. Add the full-ci label before pushing to include Node 22 and React 18 in the PR
-  # checks. Both also run on main and on manual dispatch.
+  # A pull request runs smoke checks only: lint, types, and the built package. The tests, proofs,
+  # Node 22 and React 18 run on main, where a release waits for them, and on manual dispatch. Add
+  # the full-ci label before pushing to run them on a pull request. To make the large jobs
+  # faster, set the repository variable CI_RUNNER_LARGE (ubicloud-standard-16 or -30).
   lint:
-    name: Lint, repository rules and secrets
+    name: Lint, repository rules and secrets (Node ${{ matrix.node }})
     runs-on: ubicloud-standard-4
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')) && '[24, 22]' || '[24]') }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # the secret scan reads the whole history
       - uses: ./.github/actions/setup
+        with:
+          node-version: ${{ matrix.node }}
       - name: Build (scripts/smoke-dist.mjs reads the built package's types)
         run: pnpm build
       - name: Format and lint
@@ -46,19 +53,27 @@ jobs:
       - name: Key rules keep their checks
         run: pnpm audit:facts --check
       - name: Audit production dependencies
+        if: matrix.node == 24
         run: pnpm audit --prod --audit-level=high
       - name: Scan the history for secrets
+        if: matrix.node == 24
         run: |
           curl -sSfL --retry 4 --retry-all-errors https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz gitleaks
           ./gitleaks git --redact --no-banner .
 
   types:
-    name: Types
-    runs-on: ubicloud-standard-4
+    name: Types (Node ${{ matrix.node }})
+    runs-on: ${{ vars.CI_RUNNER_LARGE || 'ubicloud-standard-8' }}
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')) && '[24, 22]' || '[24]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+        with:
+          node-version: ${{ matrix.node }}
       - name: Build (scripts/smoke-dist.mjs reads the built package's types)
         run: pnpm build
       - name: Types
@@ -70,13 +85,15 @@ jobs:
   # React package, the Vue components and the data pages another; together the jobs run every
   # test file.
   test:
-    name: Tests, laws and proofs (${{ matrix.name }})
-    runs-on: ubicloud-standard-8 # one 8-core job per suite costs less than shards, each billing its own minutes
+    name: Tests, laws and proofs (${{ matrix.suite.name }}, Node ${{ matrix.node }})
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')
+    runs-on: ${{ vars.CI_RUNNER_LARGE || 'ubicloud-standard-8' }} # one 8-core job per suite costs less than shards, each billing its own minutes
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
+        node: [24, 22]
+        suite:
           - { name: core, filter: "@derive-to/dashboards-core" }
           - { name: server, filter: derive-dashboards }
           - { name: cli, filter: "@derive-to/dashboards-cli" }
@@ -85,22 +102,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+        with:
+          node-version: ${{ matrix.node }}
       - name: Tests, laws and proofs
         env:
-          FILTER: ${{ matrix.filter }}
-          ALSO: ${{ matrix.also }}
-          SHARD: ${{ matrix.shard }}
+          FILTER: ${{ matrix.suite.filter }}
+          ALSO: ${{ matrix.suite.also }}
         run: |
-          if [ -n "$SHARD" ]; then
-            pnpm --filter "$FILTER" run test --shard="$SHARD"
-          else
-            pnpm --filter "$FILTER" run test
-            for pkg in $ALSO; do pnpm --filter "$pkg" run test; done
-          fi
+          pnpm --filter "$FILTER" run test
+          for pkg in $ALSO; do pnpm --filter "$pkg" run test; done
       - name: Oracles
+        if: matrix.node == 24
         env:
-          FILTER: ${{ matrix.filter }}
-          ALSO: ${{ matrix.also }}
+          FILTER: ${{ matrix.suite.filter }}
+          ALSO: ${{ matrix.suite.also }}
         run: |
           pnpm --filter "$FILTER" run --if-present test:oracles
           for pkg in $ALSO; do pnpm --filter "$pkg" run --if-present test:oracles; done
@@ -110,6 +125,7 @@ jobs:
   # without blocking a merge.
   specs-heavy:
     name: Specs at heavy bounds
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubicloud-standard-4
     timeout-minutes: 10
     continue-on-error: true
@@ -123,27 +139,33 @@ jobs:
   # per oracle, so it reports here without blocking a merge; a gap is a missing history,
   # observation or law to add (AGENTS.md, Oracle tests).
   oracle-gaps:
-    name: Oracle gaps
+    name: Oracle gaps (${{ matrix.part }})
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubicloud-standard-4
     timeout-minutes: 30
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [reads, drill, local] # combined reads and the read batch, drill pages, local answers
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - name: Combined reads and the read batch
-        run: pnpm test:oracles:reads
-      - name: Drill pages
-        run: pnpm test:oracles:drill
-      - name: Local answers
-        run: pnpm test:oracles:local
+      - run: pnpm test:oracles:${{ matrix.part }}
 
   package:
-    name: Build, package, runtimes and sample
+    name: Build, package, runtimes and sample (Node ${{ matrix.node }})
     runs-on: ubicloud-standard-4
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')) && '[24, 22]' || '[24]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+        with:
+          node-version: ${{ matrix.node }}
       - name: Build (later steps check the built package)
         run: pnpm build
       - name: Package shape
@@ -171,59 +193,6 @@ jobs:
       - uses: denoland/setup-deno@v2
       - name: Deno loads the built package
         run: deno run --allow-read scripts/smoke-dist.mjs
-
-  # The package supports Node 22 too. This job runs the whole check, unsplit.
-  node-22:
-    name: Everything on Node 22
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')
-    runs-on: ubicloud-standard-4
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-        with:
-          node-version: 22
-      - name: Format and lint
-        run: pnpm lint
-      - name: Complexity, size and safety rules
-        run: pnpm lint:code
-      - name: Build (later steps check the built package)
-        run: pnpm build
-      - name: Type-aware lint
-        run: pnpm lint:typed
-      - name: No dead files, exports or dependencies
-        run: pnpm lint:dead
-      - name: Core stays pure
-        run: pnpm lint:purity
-      - name: Case folding matches the Unicode data
-        run: pnpm lint:casefold
-      - name: Error codes doc is current
-        run: pnpm lint:errors
-      - name: Key rules keep their checks
-        run: pnpm audit:facts --check
-      - name: Types
-        run: pnpm typecheck
-      - name: Tests, laws and proofs
-        run: pnpm test
-      - name: Package shape
-        run: pnpm lint:package
-      - name: Types resolve for consumers
-        run: pnpm lint:types-package
-      - name: The built package loads and answers in Node
-        run: pnpm smoke
-      - name: The built package bundles for Workers with no Node built-ins
-        run: pnpm smoke:workers
-      - name: No Temporal or big.js in the browser bundles, and no React with a Vue page
-        run: pnpm lint:browser-libs
-      - name: The packed package installs and imports every subpath and its CLI
-        run: pnpm smoke:pack
-      - name: The Acme sample answers its dashboard on Postgres
-        run: pnpm --filter example-acme start
-      - name: The CLI checks the sample's model against its database and makes its tables
-        working-directory: examples/acme
-        run: |
-          node ../../packages/derive-dashboards/dist/cli/bin.mjs check
-          node ../../packages/derive-dashboards/dist/cli/bin.mjs create-tables
 
   react-18:
     name: The React components on React 18
@@ -256,7 +225,7 @@ jobs:
   check:
     name: Lint, types, laws, proofs, build
     if: always()
-    needs: [lint, types, test, package, node-22, react-18]
+    needs: [lint, types, test, package, react-18]
     runs-on: ubicloud-standard-2
     timeout-minutes: 2
     steps:
