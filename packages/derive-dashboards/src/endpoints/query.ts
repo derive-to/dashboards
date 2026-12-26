@@ -6,7 +6,7 @@ import {
 	recordOrder,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
-import { type Asked, authorizeFree, checkSensitive, readableOffer } from "../authorize";
+import { authorizeFree, checkSensitive, readableOffer } from "../authorize";
 import { bodies, parseWith } from "../body";
 import { issueDrill } from "../drill-seal";
 import { type Execution, execute, type Runtime, wire } from "../execute";
@@ -21,7 +21,6 @@ const RECORDS_LIMIT = 50;
 type Asker = {
 	principal: Principal | null;
 	request: Request;
-	asked?: Asked;
 	/** One `now` for every query of one request, so their ranges agree. */
 	now?: Date;
 	batch?: ReadBatch;
@@ -31,8 +30,7 @@ type Asker = {
 export async function freeExecution(rt: Runtime, by: Asker, query: WireQuery): Promise<Execution> {
 	const { request } = by;
 	const user = userOf(by.principal);
-	const asked: Asked = by.asked ?? new Map();
-	await authorizeFree(rt.options, user.viewer, query, asked);
+	await authorizeFree(rt.options, user.viewer, query);
 	return {
 		rt,
 		request,
@@ -42,7 +40,6 @@ export async function freeExecution(rt: Runtime, by: Asker, query: WireQuery): P
 		query,
 		lock: [],
 		coverage: { applied: [], dropped: [] },
-		asked,
 		...(by.batch === undefined ? {} : { batch: by.batch }),
 	};
 }
@@ -59,7 +56,7 @@ async function runFree(
 	const drill = await issueDrill(
 		{ rt, principal: x.principal, origin: { kind: "query", query } },
 		answer,
-		{ query, request, series: true, now: x.now, asked: x.asked },
+		{ query, request, series: true, now: x.now },
 	);
 	return drill === undefined ? wire(answer) : { ...wire(answer), drill };
 }
@@ -80,14 +77,13 @@ export function queryEndpoints(rt: Runtime) {
 			parse: (input) => parseWith(bodies.queryBatch, input, "QUERY_INVALID"),
 			handler: ({ body, principal, request }) => {
 				// One request: one now, one batch, and the host asked about each member once.
-				const asked: Asked = new Map();
-				const by = { principal, request, asked, now: nowOf(rt.options) };
+				const by = { principal, request, now: nowOf(rt.options) };
 				const batch = batchOf(rt, request);
 				return streamLines(
 					body.queries.map(
 						(q) => async () => wire(await execute(await freeExecution(rt, { ...by, batch }, q))),
 					),
-					concurrencyOf(rt),
+					{ width: concurrencyOf(rt) },
 					lineError(rt.options, request, batch),
 					batch,
 				);
@@ -114,10 +110,9 @@ export function queryEndpoints(rt: Runtime) {
 				const read = { ...body.query, dimensions: columns };
 				const user = userOf(principal);
 				// One request: the host is asked about each source and member once, here and below.
-				const asked: Asked = new Map();
 				checkSensitive(rt.options, user, read);
-				await authorizeFree(rt.options, user.viewer, read, asked);
-				const x = await freeExecution(rt, { principal, request, asked }, body.query);
+				await authorizeFree(rt.options, user.viewer, read);
+				const x = await freeExecution(rt, { principal, request }, body.query);
 				const after = body.after === undefined ? {} : { after: body.after };
 				const shape = body.order === undefined ? {} : { shape: { order: body.order } };
 				return executeRecords(x, { limit: body.limit ?? RECORDS_LIMIT, ...after, ...shape });

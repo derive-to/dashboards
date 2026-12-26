@@ -77,6 +77,7 @@ export function notes(options: NotesOptions) {
 			listNotes: createDashEndpoint("/notes/list", {
 				method: "POST",
 				access: onDashboard("view"),
+				beside: (dashboardId) => ({ dashboardId }),
 				parse: (input): NoteList => parseWith(noteListSchema, input),
 				handler: async ({ body, principal }): Promise<{ notes: readonly Note[] }> => ({
 					notes: await store.list(scopeOf(principal, body.dashboardId)),

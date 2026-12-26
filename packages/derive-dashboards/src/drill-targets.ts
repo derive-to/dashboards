@@ -17,8 +17,8 @@ export async function mayLink(o: Opened, source: string): Promise<boolean> {
 	const { options } = o.x.rt;
 	const [records, own, kept] = await Promise.all([
 		mayList(o.scope, source),
-		mayView(options, principal.viewer, { kind: "source", id: source }, o.x.asked),
-		keptFromKey(options, principal, source, o.x.asked),
+		mayView(options, principal.viewer, { kind: "source", id: source }),
+		keptFromKey(options, principal, source),
 	]);
 	return records && own && !kept;
 }

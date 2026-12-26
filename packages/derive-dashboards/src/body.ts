@@ -53,21 +53,57 @@ const draftVersion = {
 /** An agent's edit goes on the draft of the person it acts for, instead of one of its own. */
 const forPerson = { forPerson: z.literal(true).exactOptional() };
 
+const tile = strict({ widgetId: id, query: z.string().max(100).exactOptional() });
+
+/** The tiles of one request, in its two parts. */
+const tileList = {
+	tiles: z.array(tile).min(1).max(MAX_TILES_PER_REQUEST),
+	after: z.array(tile).max(MAX_TILES_PER_REQUEST).exactOptional(),
+};
+
+const count = z.int().min(0).max(MAX_TILES_PER_REQUEST);
+
+/** Whether both parts together are as many tiles as one request may ask for. */
+const fitsOne = (a: { tiles?: readonly unknown[]; after?: readonly unknown[] }) =>
+	(a.tiles?.length ?? 0) + (a.after?.length ?? 0) <= MAX_TILES_PER_REQUEST;
+
+const TOO_MANY_TILES = {
+	error: `One request reads at most ${String(MAX_TILES_PER_REQUEST)} tiles.`,
+	path: ["after"],
+};
+
 export const bodies = {
 	dashboard: strict({ dashboardId: id }),
 	tile: strict(tileRef),
 	tiles: strict({
 		dashboardId: id,
 		version: z.int().min(0).exactOptional(),
-		tiles: z
-			.array(strict({ widgetId: id, query: z.string().max(100).exactOptional() }))
-			.min(1)
-			.max(MAX_TILES_PER_REQUEST),
+		...tileList,
 		picks: picks.exactOptional(),
 		draft: z.literal(true).exactOptional(),
 		merged: z.literal(true).exactOptional(),
 		at: z.int().min(1).exactOptional(),
-	}),
+	}).refine(fitsOne, TOO_MANY_TILES),
+	/** A dashboard with what is asked for beside it: its tiles by name, or a tab's first ones. */
+	open: strict({
+		dashboardId: id,
+		picks: picks.exactOptional(),
+		tiles: tileList.tiles.exactOptional(),
+		after: tileList.after,
+		tab: strict({ id: id.exactOptional(), first: count.min(1), after: count.exactOptional() })
+			.refine(({ first, after = 0 }) => first + after <= MAX_TILES_PER_REQUEST, TOO_MANY_TILES)
+			.exactOptional(),
+		beside: z.array(id).max(10).readonly().exactOptional(),
+	})
+		.refine(fitsOne, TOO_MANY_TILES)
+		.refine(({ tiles, tab }) => tiles === undefined || tab === undefined, {
+			error: "Name the tiles or the tab, not both.",
+			path: ["tab"],
+		})
+		.refine(({ tiles, after }) => tiles !== undefined || after === undefined, {
+			error: "Give `tiles` too: `after` is what is read once they leave room.",
+			path: ["after"],
+		}),
 	records: strict({ ...tileRef, ...page }),
 	slices: strict({
 		dashboardId: id,
@@ -171,6 +207,7 @@ const BODIES_BY_PATH = {
 	"/dashboards/get": bodies.dashboard,
 	"/dashboards/tile": bodies.tile,
 	"/dashboards/tiles": bodies.tiles,
+	"/dashboards/open": bodies.open,
 	"/dashboards/records": bodies.records,
 	"/dashboards/slices": bodies.slices,
 	"/dashboards/drill": bodies.drill,

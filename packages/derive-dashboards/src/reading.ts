@@ -18,6 +18,7 @@ import {
 	sqlReader,
 } from "@derive-to/dashboards-core/engine";
 import { boundedSource, isCustomSource } from "./custom-source";
+import { answersOf, onceEach } from "./once";
 import { boundedProvider, isQueryProvider } from "./query-provider";
 import { batches, type ReadBatch } from "./read-batch";
 import { forHost, scopeOf } from "./scope";
@@ -49,13 +50,18 @@ export type ReadAt = {
 const connectionName = (at: Pick<ReadAt, "options" | "source">) =>
 	at.options.model.sources[at.source]?.in ?? "";
 
+/** Each connection a host gives for a request, given once: its reads share it, and take turns on it. */
+const given = onceEach<unknown>();
+
 /** The connection a source reads from; per request where the host gives a function. */
 function connectionOf(at: ReadAt): Connection {
 	const connection = connectionName(at);
 	const entry = at.options.connections[connection];
 	const handle: unknown =
 		typeof entry === "function"
-			? entry(at.request, { context: forHost(scopeOf(at.request).context) })
+			? given(answersOf(at.request), connection, () =>
+					entry(at.request, { context: forHost(scopeOf(at.request).context) }),
+				)
 			: entry;
 	if (!isSource(handle))
 		throw new Error(

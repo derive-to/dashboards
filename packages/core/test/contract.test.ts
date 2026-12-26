@@ -17,6 +17,7 @@ const draft = answerSchemas["/dashboards/draft/start"].omit({ guardedDraftWrites
 const compatibleAnswers = {
 	...answerSchemas,
 	"/meta/schemas": answerSchemas["/meta/schemas"].omit({ rendererKinds: true }),
+	"/dashboards/get": answerSchemas["/dashboards/get"].omit({ tilesAfter: true }),
 	"/dashboards/draft/start": draft,
 	"/dashboards/new": draft,
 	"/dashboards/draft/apply": answerSchemas["/dashboards/draft/apply"].extend({ draft }),

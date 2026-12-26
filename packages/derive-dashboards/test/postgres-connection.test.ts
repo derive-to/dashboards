@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
-import { postgresConnection } from "../src/index";
+import { postgresConnection, type RunSql } from "../src/index";
 
 const statement = { text: "SELECT 1", params: [] };
 const options = (deadline: number, signal = new AbortController().signal) => ({
@@ -98,6 +98,64 @@ describe("postgresConnection", () => {
 			source.session(options(Date.now() + 5000, controller.signal), (s) => s.run(statement)),
 		).rejects.toThrow("This operation was aborted");
 		expect(calls).toBe(0);
+	});
+});
+
+describe("inside a transaction the host holds", () => {
+	/** A client of its own inside one transaction that reads as `ann`, and what was sent on it. */
+	async function held() {
+		const db = new PGlite();
+		await db.exec(
+			"CREATE TABLE note (n int); INSERT INTO note VALUES (1), (2); BEGIN; SET LOCAL app.reader = 'ann'; SET LOCAL statement_timeout = '7s'",
+		);
+		const sent: string[] = [];
+		const run: RunSql = async (text, params) => {
+			sent.push(text.split(" ").slice(0, 2).join(" "));
+			return (await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows;
+		};
+		const source = postgresConnection({ run, inTransaction: true });
+		const read = (text: string) =>
+			source.session(options(Date.now() + 5000), (s) => s.run({ text, params: [] }));
+		return { db, sent, read };
+	}
+
+	it("gives each read its own, so one that fails leaves the host's as it was", async () => {
+		const { db, sent, read } = await held();
+		const [good, bad, after] = await Promise.allSettled([
+			read("SELECT count(*)::int, current_setting('app.reader') FROM note"),
+			read("SELECT 1 / 0"),
+			read("SELECT count(*)::int, current_setting('statement_timeout') FROM note"),
+		]);
+		expect(good).toMatchObject({
+			value: { value: { rows: [[2, "ann"]] }, consistency: "statement" },
+		});
+		expect(bad).toMatchObject({ status: "rejected", reason: { message: "division by zero" } });
+		expect(after).toMatchObject({ value: { value: { rows: [[2, expect.any(String)]] } } });
+		// The reads took turns: each savepoint is released before the next begins.
+		expect(sent.filter((text) => /SAVEPOINT|ROLLBACK/u.test(text))).toEqual([
+			"SAVEPOINT dd_read",
+			"RELEASE SAVEPOINT",
+			"SAVEPOINT dd_read",
+			"ROLLBACK TO",
+			"RELEASE SAVEPOINT",
+			"SAVEPOINT dd_read",
+			"RELEASE SAVEPOINT",
+		]);
+		// The host's own transaction goes on: its reader, its timeout, and no savepoint left.
+		const own = "SELECT current_setting('app.reader'), current_setting('statement_timeout')";
+		expect((await db.query(own, [], { rowMode: "array" })).rows).toEqual([["ann", "7s"]]);
+		await expect(db.query("RELEASE SAVEPOINT dd_read")).rejects.toThrow(/does not exist/u);
+		await db.close();
+	});
+
+	it("is refused with a `transaction` beside it, naming the option", () => {
+		const both = () =>
+			postgresConnection({
+				run: () => Promise.resolve([]),
+				transaction: (fn) => fn(() => Promise.resolve([])),
+				inTransaction: true,
+			});
+		expect(both).toThrow(/`inTransaction: true` when `run` is already inside yours/u);
 	});
 });
 

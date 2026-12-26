@@ -24,7 +24,7 @@ import {
 	type WireQuery,
 } from "@derive-to/dashboards-core";
 import { EngineError, type EngineInput } from "@derive-to/dashboards-core/engine";
-import { type Asked, admitRead, admitWritten, keptFrom } from "./authorize";
+import { admitRead, admitWritten, keptFrom } from "./authorize";
 import { type Cache, manifest } from "./cache";
 import { type cursorKey, macHex, type macKey } from "./cursor-seal";
 import type { CheckedDashboard } from "./dashboard-documents";
@@ -70,8 +70,6 @@ export type Execution = {
 	batch?: ReadBatch;
 	/** The dashboard the query belongs to; absent for a free query. */
 	dashboardId?: string;
-	/** What the host has answered in this request, so it is asked about each source and member once. */
-	asked: Asked;
 	/**
 	 * The filters in `query` a viewer wrote (a `filters` pick, `ComposedTile.written`): each is
 	 * asked about as a free question before anything is read (`admitWritten`).
@@ -135,11 +133,11 @@ function receiptFilter(bound: Bound): BoundFilter {
  */
 export async function bind(x: Execution) {
 	const { options } = x.rt;
-	await admitRead(options, x.principal, x.query, x.asked);
+	await admitRead(options, x.principal, x.query);
 	// oxlint-disable-next-line no-await-in-loop -- one filter at a time, each asked once per request
 	await Promise.all(
 		(x.written ?? []).map((filter) =>
-			admitWritten(options, x.principal, { source: x.query.source, filter, asked: x.asked }),
+			admitWritten(options, x.principal, { source: x.query.source, filter }),
 		),
 	);
 	const query = bindQueryViewer(x.query, x.principal);
@@ -264,7 +262,7 @@ async function labelled(x: Execution, answer: Answered): Promise<Answered> {
 		{ query: x.query, columns: answer.columns, sets },
 		{
 			run: (query) => answered({ ...names, query }),
-			mayRead: async (member) => !(await keptFrom(options, x.principal, [member], x.asked)),
+			mayRead: async (member) => !(await keptFrom(options, x.principal, [member])),
 		},
 	);
 	return { ...answer, columns };

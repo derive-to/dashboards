@@ -47,9 +47,18 @@ function steady(text: string): string {
 		.replaceAll(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu, "<id>");
 }
 
-/** Whether a value is one line of a stream: an answer or a refusal at its place, or the end. */
-const isLine = (value: unknown): value is { i?: number } =>
-	typeof value === "object" && value !== null && ("i" in value || "done" in value);
+/** One line of a stream: a tile's or a part's answer or refusal, what was opened, or the end. */
+type Line = { i?: number; beside?: string; opened?: unknown };
+const isLine = (value: unknown): value is Line =>
+	typeof value === "object" &&
+	value !== null &&
+	["i", "done", "beside", "opened"].some((key) => key in value);
+
+/** Where a line stands in asked order: what was opened, the tiles, the parts by path, the end. */
+const placeOf = (line: Line) =>
+	line.opened === undefined ? (line.i ?? (line.beside === undefined ? 1e6 : 1e5)) : -1;
+const inOrder = (a: Line, b: Line) =>
+	placeOf(a) - placeOf(b) || (a.beside ?? "").localeCompare(b.beside ?? "");
 
 /**
  * An answer with each stream in the order it was asked. A stream gives its lines as they
@@ -58,9 +67,7 @@ const isLine = (value: unknown): value is { i?: number } =>
 function inAskedOrder(value: unknown): unknown {
 	if (Array.isArray(value)) {
 		const items = value.map((item) => inAskedOrder(item));
-		return items.every((item) => isLine(item))
-			? items.toSorted((a, b) => (a.i ?? Infinity) - (b.i ?? Infinity))
-			: items;
+		return items.every((item) => isLine(item)) ? items.toSorted(inOrder) : items;
 	}
 	if (typeof value !== "object" || value === null) return value;
 	return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, inAskedOrder(v)]));
@@ -205,6 +212,7 @@ describe.each(WORLDS)("a column guarded by $guard: $column", (world) => {
 		expect([...shown].toSorted()).toEqual(
 			expect.arrayContaining([
 				"/dashboards/control-values",
+				"/dashboards/open",
 				"/dashboards/tile",
 				"/dashboards/tiles",
 				"/meta/values",

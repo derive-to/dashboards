@@ -87,6 +87,7 @@ export function readEndpoints(rt: Runtime) {
 					...(shown === loaded.document ? {} : { shown }),
 					can: { edit: canEdit, manage },
 					...(waiting ? { hasDraft: true as const } : {}),
+					tilesAfter: true as const,
 				};
 			},
 		}),

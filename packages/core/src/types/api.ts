@@ -96,6 +96,8 @@ export type DashboardResponse = {
 	unpublished?: true;
 	/** The caller has an open draft of it, waiting to be resumed. */
 	hasDraft?: true;
+	/** This server takes a tiles request in two parts (`TilesRequest.after`). */
+	tilesAfter?: true;
 };
 
 /** The viewer's open draft of a dashboard. */
@@ -142,6 +144,11 @@ export type TilesRequest = {
 	/** The version the client is showing: a newer current version refuses each tile with VERSION_CONFLICT. */
 	version?: number;
 	tiles: readonly TileRequest[];
+	/**
+	 * Tiles to read in the same request once those in `tiles` leave room, a few at a time: what is
+	 * below the screen, say. Its lines count on from those of `tiles`.
+	 */
+	after?: readonly TileRequest[];
 	picks?: Picks;
 	/** Run the caller's open draft instead of the published version; needs `edit`. */
 	draft?: true;
@@ -235,6 +242,48 @@ export type SlicesResponse = {
 	 */
 	filterable: readonly string[];
 };
+
+/**
+ * A tab to open with its dashboard, when who asks does not know its tiles yet: the document's
+ * first unless named, its first `first` widgets in reading order, and then `after` more.
+ */
+export type OpenTab = { id?: string; first: number; after?: number };
+
+/**
+ * One request that opens a dashboard (`/dashboards/open`): its document, and what else is asked
+ * for with it. Each part answers exactly what its own endpoint would: the same access, the same
+ * refusal. Asked for on its own, `dashboardId` opens the document alone.
+ */
+export type OpenRequest = {
+	dashboardId: string;
+	picks?: Picks;
+	/** The tiles to read, when they are known; else `tab`. */
+	tiles?: readonly TileRequest[];
+	after?: readonly TileRequest[];
+	tab?: OpenTab;
+	/** Other endpoints a board reads beside its dashboard, by path: "/meta", "/notes/list". */
+	beside?: readonly string[];
+};
+
+/** What an opening opened, on its first line: what was asked, so a reader knows what the rest answers. */
+export type Opened = {
+	/** The context header the request carried, as sent; null with none. */
+	context: string | null;
+	picks: Picks;
+	/** The tiles the lines that follow answer, by place; none where only the document was opened. */
+	tiles: readonly TileRequest[];
+	dashboard: DashboardResponse;
+};
+
+/**
+ * One line of the `/dashboards/open` stream: what was opened, first; then, in the order they
+ * finish, each tile as `/dashboards/tiles` sends it and each endpoint asked for beside.
+ */
+export type OpenLine =
+	| { opened: Opened }
+	| { beside: string; ok: true; result: unknown }
+	| { beside: string; ok: false; error: ApiError }
+	| TileLine;
 
 /**
  * The library's own endpoints a client calls with one JSON answer, by path: the body each takes

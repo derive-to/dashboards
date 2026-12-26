@@ -271,6 +271,7 @@ export {
 	widgetKindIssues,
 } from "./types/options-check";
 export {
+	type AskEndpoint,
 	createDashEndpoint,
 	type DashEndpoint,
 	type DashHook,

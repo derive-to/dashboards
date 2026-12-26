@@ -56,7 +56,6 @@ async function admitPage(x: Execution, shape: RecordShape | undefined): Promise<
 	await admitReader(options, x.principal, {
 		sources: reads.sources,
 		members: [...reads.members, ...key],
-		asked: x.asked,
 	});
 }
 

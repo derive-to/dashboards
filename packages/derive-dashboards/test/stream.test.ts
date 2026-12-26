@@ -177,7 +177,7 @@ describe("streaming lines", () => {
 
 	it("runs at most the width at once and yields each answer as it finishes", async () => {
 		const { state, finish, list } = jobs();
-		const lines = streamLines(list, 3, said);
+		const lines = streamLines(list, { width: 3 }, said);
 		const got: unknown[] = [];
 		const drained = (async () => {
 			for await (const line of lines) got.push(line);
@@ -198,7 +198,7 @@ describe("streaming lines", () => {
 
 	it("starts no more jobs once the reader stops", async () => {
 		const { state, finish, list } = jobs();
-		const lines = streamLines(list, 2, said);
+		const lines = streamLines(list, { width: 2 }, said);
 		const first = lines.next();
 		await vi.waitFor(() => {
 			expect(finish).toHaveLength(2);

@@ -1,7 +1,8 @@
-import type {
-	ReadSession,
-	RunOptions,
-	TableIntrospectingConnection,
+import {
+	type ReadSession,
+	type RunOptions,
+	StartError,
+	type TableIntrospectingConnection,
 } from "@derive-to/dashboards-core";
 import { postgres } from "@derive-to/dashboards-core/engine";
 import { bounded, pastDeadline } from "./bounded";
@@ -44,6 +45,15 @@ export type PostgresConnectionOptions = {
 	 * `db.transaction`) and the snapshot and the timeout are set after, one round trip each.
 	 */
 	sendsBegin?: boolean;
+	/**
+	 * True when `run` already runs inside a transaction the host holds on one client, such as one
+	 * that says who is reading for row security. The library then begins none: a request's reads
+	 * take turns on the client, each in a savepoint, so one that fails leaves the transaction and
+	 * the reads after it as they were, and each leaves the statement timeout as it found it.
+	 * `run` must send each statement as it is given. Give the connection per request
+	 * (`connections: { main: (request) => … }`), never with `transaction`.
+	 */
+	inTransaction?: boolean;
 };
 
 const SNAPSHOT = "ISOLATION LEVEL REPEATABLE READ, READ ONLY";
@@ -56,6 +66,46 @@ function settings(deadline: number) {
 		snapshot: `SET TRANSACTION ${SNAPSHOT}`,
 		timeout,
 	};
+}
+
+/**
+ * A read inside the host's own transaction, with the request's timeout, in a savepoint of its
+ * own. It always ends released: a read that failed is rolled back first, which takes its
+ * timeout back too, and one that answered puts the host's back.
+ */
+async function inSavepoint<T>(run: RunSql, deadline: number, read: () => Promise<T>): Promise<T> {
+	await run("SAVEPOINT dd_read", []);
+	try {
+		const timeout = String(Math.max(1, Math.ceil(deadline - Date.now())));
+		const [before] = arrayRows(
+			await run(
+				"SELECT current_setting('statement_timeout'), set_config('statement_timeout', $1, true)",
+				[timeout],
+			),
+		);
+		const value = await read();
+		await run("SELECT set_config('statement_timeout', $1, true)", [before?.[0]]);
+		await run("RELEASE SAVEPOINT dd_read", []);
+		return value;
+	} catch (error) {
+		// What went wrong is what the read says, whether or not the client can still roll back.
+		await run("ROLLBACK TO SAVEPOINT dd_read", [])
+			.then(() => run("RELEASE SAVEPOINT dd_read", []))
+			.catch(() => null);
+		throw error;
+	}
+}
+
+/** The host's transaction or the library's, not both: two answers to who begins it. */
+function oneTransaction(options: PostgresConnectionOptions): void {
+	if (options.inTransaction === true && options.transaction !== undefined)
+		throw new StartError("OPTIONS_INVALID", [
+			{
+				path: ["inTransaction"],
+				message:
+					"Give `transaction` for the library to begin one for each read, or `inTransaction: true` when `run` is already inside yours, not both.",
+			},
+		]);
 }
 
 /** Postgres cancelled the statement: its statement_timeout passed. */
@@ -129,7 +179,9 @@ function sessionOf(run: RunSql, options: RunOptions, concurrent: boolean): ReadS
 export function postgresConnection(
 	options: PostgresConnectionOptions,
 ): TableIntrospectingConnection {
-	const admit = readAdmission(options.concurrency);
+	oneTransaction(options);
+	// A client inside a transaction runs one thing at a time.
+	const admit = readAdmission(options.inTransaction === true ? 1 : options.concurrency);
 	return {
 		id: options.id ?? "main",
 		dialect: postgres,
@@ -138,7 +190,12 @@ export function postgresConnection(
 		describe: (query, columns) => describePostgres(options.run, query, columns),
 
 		async session(runOptions, fn) {
-			const { transaction } = options;
+			const { transaction, run: runSql } = options;
+			if (options.inTransaction === true && admit !== undefined) {
+				const read = () => fn(sessionOf(runSql, runOptions, false));
+				const value = await admit(runOptions, () => inSavepoint(runSql, runOptions.deadline, read));
+				return { value, consistency: "statement" };
+			}
 			if (transaction === undefined) {
 				// No transaction: every statement is its own, so a tile's independent ones go out at once.
 				return {

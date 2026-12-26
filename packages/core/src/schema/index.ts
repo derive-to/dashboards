@@ -10,7 +10,7 @@ export {
 	VARIABLE_LEAF_GONE,
 } from "../document/upgrade";
 export { agentQuerySchema } from "./agent-query";
-export { type AnswerSchemas, answerSchemas, tileLineSchema } from "./answers";
+export { type AnswerSchemas, answerSchemas, openLineSchema, tileLineSchema } from "./answers";
 export { commandSchema, type ParsedCommands, parseCommands } from "./commands";
 export { customReadSchemas, groupedReadSchema, recordsReadSchema } from "./custom";
 export { documentSchema, type ParsedDocument, parseDocument } from "./document";
