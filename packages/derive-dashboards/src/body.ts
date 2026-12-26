@@ -57,15 +57,18 @@ const tile = strict({ widgetId: id, query: z.string().max(100).exactOptional() }
 
 /** The tiles of one request, in its two parts. */
 const tileList = {
-	tiles: z.array(tile).min(1).max(MAX_TILES_PER_REQUEST),
+	tiles: z.array(tile).max(MAX_TILES_PER_REQUEST),
 	after: z.array(tile).max(MAX_TILES_PER_REQUEST).exactOptional(),
 };
 
 const count = z.int().min(0).max(MAX_TILES_PER_REQUEST);
 
+/** How many tiles both parts ask for together. */
+const asks = (a: { tiles?: readonly unknown[]; after?: readonly unknown[] }) =>
+	(a.tiles?.length ?? 0) + (a.after?.length ?? 0);
+
 /** Whether both parts together are as many tiles as one request may ask for. */
-const fitsOne = (a: { tiles?: readonly unknown[]; after?: readonly unknown[] }) =>
-	(a.tiles?.length ?? 0) + (a.after?.length ?? 0) <= MAX_TILES_PER_REQUEST;
+const fitsOne = (a: Parameters<typeof asks>[0]) => asks(a) <= MAX_TILES_PER_REQUEST;
 
 const TOO_MANY_TILES = {
 	error: `One request reads at most ${String(MAX_TILES_PER_REQUEST)} tiles.`,
@@ -83,7 +86,9 @@ export const bodies = {
 		draft: z.literal(true).exactOptional(),
 		merged: z.literal(true).exactOptional(),
 		at: z.int().min(1).exactOptional(),
-	}).refine(fitsOne, TOO_MANY_TILES),
+	})
+		.refine(fitsOne, TOO_MANY_TILES)
+		.refine((a) => asks(a) > 0, { error: "Name at least one tile.", path: ["tiles"] }),
 	/** A dashboard with what is asked for beside it: its tiles by name, or a tab's first ones. */
 	open: strict({
 		dashboardId: id,

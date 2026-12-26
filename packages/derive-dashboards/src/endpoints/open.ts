@@ -110,6 +110,7 @@ export function openEndpoint(rt: Runtime, parts: Parts) {
 				context: request.headers.get(CONTEXT_HEADER),
 				picks,
 				tiles: [...tiles, ...after],
+				beside: others.map((endpoint) => endpoint.path),
 				dashboard,
 			};
 			const beside = others.map((endpoint) => besideLine(endpoint, { dashboardId, request, ask }));

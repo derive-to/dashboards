@@ -1,5 +1,4 @@
-/** The tiles of a request's second part that start together: few, and near enough to share a read. */
-const TOGETHER = 3;
+import { AFTER_TOGETHER } from "@derive-to/dashboards-core";
 
 /** Where a stream in two parts stands: its jobs in order, the first `first` of them the first part. */
 export type Stage = {
@@ -20,7 +19,7 @@ export type Stage = {
  */
 export function startNow({ first, jobs, width, started, running }: Stage): number {
 	if (started < first) return Math.max(0, Math.min(first - started, width - running));
-	const group = Math.min(TOGETHER, width, jobs - started);
+	const group = Math.min(AFTER_TOGETHER, width, jobs - started);
 	const answered = started - running;
 	return (first === 0 || answered > 0) && running + group <= width ? group : 0;
 }

@@ -40,8 +40,8 @@ export type HeldBuilder = {
  * on `startRange`, the dashboard's dates, where one is given.
  */
 export function useBuilder(initial?: Widget, held?: HeldBuilder, startRange?: DateRange) {
-	const { client, contextKey, messages } = useDashboards();
-	const metaSwr = useSWR(metaKey(contextKey), () => client.meta());
+	const { reads, contextKey, messages } = useDashboards();
+	const metaSwr = useSWR(metaKey(contextKey), () => reads.meta());
 	// The title that follows the widget is written in the host's words where it gives them.
 	const titleOf = messages.fittingTitle;
 	const meta = useMemo<BuilderMeta>(

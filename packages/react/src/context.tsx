@@ -29,6 +29,7 @@ import { modeOf } from "./local-mode";
 import type { LocalOptions } from "./local-tiles";
 import { ENGLISH, type Messages } from "./messages";
 import { type DashboardMotion, MotionContext, useMotionSettings } from "./motion";
+import { type BoardReads, boardReads } from "./opening";
 import { OwnCache } from "./own-cache";
 import type {
 	CheckboxProps,
@@ -56,6 +57,8 @@ export type LinkComponent = ComponentType<LinkProps>;
 type Value = {
 	/** The client, bound to the provider's `context`: what every request goes through. */
 	client: DashboardsClient;
+	/** What a board reads first through it, some of it answered by an opening (`opening.ts`). */
+	reads: BoardReads;
 	/** The key of the provider's `context` ("absent" for none): every answer that depends on it is kept by it. */
 	contextKey: string;
 	/** The provider's `context` itself, for the views of a host's own kinds. */
@@ -196,6 +199,13 @@ export type DashboardsProviderProps = {
 	 * A viewer or client change discards these initial answers.
 	 */
 	tiles?: ServedTiles;
+	/**
+	 * The dashboard the page opens with, already asked for: the response of `/dashboards/open`, or
+	 * its promise, from a `fetch` in the page's head or a router's loader. It may still be on its
+	 * way: each part is used as it comes, where it is of this context, dashboard, version and
+	 * picks, and asked for again where it is not. Left out, a dashboard asks when it is drawn.
+	 */
+	opening?: Response | PromiseLike<Response>;
 	/**
 	 * Told of what a tile's renderer threw while it drew, for the host's own error log, in one
 	 * object: the error, the widget's id and kind, and React's component stack (`TileError`).
@@ -375,6 +385,12 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 	if (initial !== undefined && initial.scope !== preloadScope) setInitial(undefined);
 	const served = initial?.scope === preloadScope ? initial : undefined;
 	const fallback = useFallback(served === undefined ? undefined : props.dashboards, contextKey);
+	// Like the other answers read before the page, an opening is the first viewer's and context's.
+	const [asked] = useState(() =>
+		props.opening === undefined ? undefined : bound.opened?.(props.opening),
+	);
+	const own = served !== undefined;
+	const reads = useMemo(() => boardReads(bound, own ? asked : undefined), [bound, own, asked]);
 	const views = useMemo(() => renderersOf(kinds ?? []), [kinds]);
 	useEffect(() => {
 		warnOfOldForms(renderers);
@@ -385,6 +401,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 		() => ({
 			...given({ locale, percentPlaces, link }),
 			client: bound,
+			reads,
 			contextKey,
 			context,
 			viewerKey,
@@ -404,6 +421,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 		}),
 		[
 			bound,
+			reads,
 			contextKey,
 			cacheScope,
 			memory,

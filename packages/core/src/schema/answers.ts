@@ -8,7 +8,6 @@ import type {
 	DashboardResponse,
 	MetaMember,
 	MetaResponse,
-	OpenLine,
 	QueryAnswer,
 	RecordsResponse,
 	SlicesResponse,
@@ -19,7 +18,6 @@ import { cell, column, receipt, recordColumn, resolvedRange, result } from "./an
 import { documentSchema } from "./document";
 import { drillAnswerSchema, queryDrill } from "./drill-answers";
 import { editingAnswers } from "./editing";
-import { picksSchema } from "./picks";
 import { primitive, wireFilterSchema } from "./query";
 
 /**
@@ -193,23 +191,6 @@ export const tileLineSchema = z.union([
 	z.looseObject({ i: z.number(), ok: z.literal(false), error: apiError }),
 	z.looseObject({ done: z.literal(true) }),
 ]) satisfies z.ZodType<TileLine>;
-
-/** One line of an opening: what was opened, what was asked for beside it, or a tile's line. */
-export const openLineSchema = z.union([
-	z.looseObject({
-		opened: z.looseObject({
-			context: z.string().nullable(),
-			picks: picksSchema,
-			tiles: z
-				.array(z.looseObject({ widgetId: z.string(), query: z.string().exactOptional() }))
-				.readonly(),
-			dashboard,
-		}),
-	}),
-	z.looseObject({ beside: z.string(), ok: z.literal(true), result: z.unknown() }),
-	z.looseObject({ beside: z.string(), ok: z.literal(false), error: apiError }),
-	tileLineSchema,
-]) satisfies z.ZodType<OpenLine>;
 
 /** Every answer of `CoreContract`, by path. */
 export const answerSchemas = {

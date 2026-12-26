@@ -139,14 +139,17 @@ export type TileRequest = { widgetId: string; query?: string };
 /** Maximum tile references accepted in one streamed HTTP request. */
 export const MAX_TILES_PER_REQUEST = 50;
 
+/** The tiles of a request's `after` that start together: few, and near enough to share a read. */
+export const AFTER_TOGETHER = 3;
+
 export type TilesRequest = {
 	dashboardId: string;
 	/** The version the client is showing: a newer current version refuses each tile with VERSION_CONFLICT. */
 	version?: number;
 	tiles: readonly TileRequest[];
 	/**
-	 * Tiles to read in the same request once those in `tiles` leave room, a few at a time: what is
-	 * below the screen, say. Its lines count on from those of `tiles`.
+	 * Tiles to read in the same request once those in `tiles` leave room, `AFTER_TOGETHER` at a
+	 * time: what is below the screen, say. Its lines count on from those of `tiles`.
 	 */
 	after?: readonly TileRequest[];
 	picks?: Picks;
@@ -272,6 +275,8 @@ export type Opened = {
 	picks: Picks;
 	/** The tiles the lines that follow answer, by place; none where only the document was opened. */
 	tiles: readonly TileRequest[];
+	/** The endpoints read beside it, by path: each has a line of its own. */
+	beside: readonly string[];
 	dashboard: DashboardResponse;
 };
 

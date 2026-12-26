@@ -16,6 +16,8 @@ import {
 	type Note,
 	type NoteAt,
 	noteKey,
+	type OpenLine,
+	type OpenRequest,
 	type TileLine,
 	type TilesRequest,
 	type WireQuery,
@@ -44,6 +46,13 @@ export type DashboardsClient = {
 	/** JSON Schemas of an edit command, a free query and filter picks, for an agent's tools. */
 	schemas(): Answer<"/meta/schemas">;
 	getDashboard(id: string): Answer<"/dashboards/get">;
+	/**
+	 * Opens a dashboard in one request: its document, and with it the tiles and other reads asked
+	 * for, each as its own endpoint answers. What a board asks first, where a client has it.
+	 */
+	open?(request: OpenRequest): Opening;
+	/** An opening the page asked for itself (`/dashboards/open`), read as `open`'s is. */
+	opened?(response: Response | PromiseLike<Response>): Opening;
 	/** Each tile's answer as it finishes, then `{ done: true }`. Stops when `signal` aborts. */
 	tiles(request: TilesRequest, signal?: AbortSignal): AsyncIterable<TileLine>;
 	/** A filter control's values: its own list, or the values its member has under the dashboard. */
@@ -116,6 +125,13 @@ export type DashboardsClient = {
 	): Promise<{ removed: Note | null } | { conflict: Note | null }>;
 };
 
+/** A dashboard being opened: one request, whose lines any number of readers read from the first. */
+export type Opening = {
+	lines: () => AsyncGenerator<OpenLine>;
+	/** Nobody needs what has not come: the request ends, and its readers with it. */
+	stop: () => void;
+};
+
 /** A place on a tile a note sits at: one note per place. */
 export type NotePlace = { widgetId: string; at: NoteAt };
 
@@ -177,23 +193,53 @@ async function* lines(body: ReadableStream<Uint8Array>): AsyncGenerator {
 	if (buffer.trim() !== "") yield JSON.parse(buffer);
 }
 
-/** A tiles request's answers, one line per tile as it finishes; a stream cut short is refused. */
-async function* tileLines(
-	request: (path: string, body: unknown, signal?: AbortSignal) => Promise<Response>,
-	reader: Reader,
-	body: TilesRequest,
-	signal?: AbortSignal,
-): AsyncGenerator<TileLine> {
-	const response = await request("/dashboards/tiles", body, signal);
+/** A streamed answer's lines, the last of them `{ done: true }`: one cut short is refused. */
+async function* streamed<T extends object>(
+	asked: () => Promise<Response>,
+	read: (line: unknown) => T,
+	stopped?: AbortSignal,
+): AsyncGenerator<T> {
+	const response = await asked();
 	if (!response.ok || response.body === null) throw await failure(response);
 	let done = false;
-	for await (const line of lines(response.body)) {
-		const tile = reader.line(line);
-		done = "done" in tile;
-		yield tile;
+	// A request of the client's own ends with its signal. A response handed to it is ended here.
+	const body =
+		stopped === undefined
+			? response.body
+			: response.body.pipeThrough(new TransformStream(), { signal: stopped });
+	for await (const line of lines(body)) {
+		const next = read(line);
+		done = "done" in next;
+		yield next;
 	}
 	if (!done)
 		throw new DashboardsError(502, { code: "RETRYABLE", message: "The answer was cut off." });
+}
+
+/** A stream read once and kept: each reader reads it from its first line, whenever it starts. */
+function kept<T>(stream: AsyncGenerator<T>): () => AsyncGenerator<T> {
+	const came: Promise<IteratorResult<T>>[] = [];
+	return async function* read() {
+		for (let at = 0; ; at++) {
+			came[at] ??= stream.next();
+			// oxlint-disable-next-line no-await-in-loop -- one line after another
+			const next = await came[at];
+			if (next === undefined || next.done === true) return;
+			yield next.value;
+		}
+	};
+}
+
+/** An opening read from the response `asked` gives, until it is stopped. */
+function openingOf(reader: Reader, asked: (signal: AbortSignal) => Promise<Response>): Opening {
+	const stopping = new AbortController();
+	const { signal } = stopping;
+	return {
+		lines: kept(streamed(() => asked(signal), reader.opening, signal)),
+		stop: () => {
+			stopping.abort();
+		},
+	};
 }
 
 /** Whether a request failed because it was stopped, which is never a failure to tell anyone of. */
@@ -495,7 +541,15 @@ function boundClient<S extends DashboardsServer>(
 		call: typed,
 		contextKey: context?.key ?? contextKeyOf(),
 		withContext: (picks: unknown) => boundClient<S>(options, shared, bindingOf(picks)),
-		tiles: (body, signal) => tileLines(request, reader, body, signal),
+		tiles: (body, signal) =>
+			streamed(() => request("/dashboards/tiles", body, signal), reader.line),
+		open: (body) => openingOf(reader, (signal) => request("/dashboards/open", body, signal)),
+		opened: (given) =>
+			openingOf(reader, async () => {
+				const response = await given;
+				checkContract(response, options.schemas, response.url);
+				return response;
+			}),
 		listNotes,
 		saveNote: async (dashboardId, note, signal) => {
 			try {
@@ -538,7 +592,9 @@ type Core = <P extends keyof CoreContract>(
 ) => Promise<CoreContract[P]["answer"]>;
 
 /** The named methods, each one endpoint of the contract. */
-function methods(core: Core): Omit<DashboardsClient, "tiles" | "contextKey" | "withContext"> {
+function methods(
+	core: Core,
+): Omit<DashboardsClient, "tiles" | "open" | "opened" | "contextKey" | "withContext"> {
 	return {
 		meta: () => core("/meta"),
 		schemas: () => core("/meta/schemas"),
