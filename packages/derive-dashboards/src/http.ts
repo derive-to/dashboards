@@ -49,18 +49,50 @@ export function isAsyncIterable(value: unknown): value is AsyncIterable<unknown>
 /**
  * Streams each value of `lines` as one line of JSON, written as soon as it is ready. The stream
  * stops reading when the client goes away, and calls `lines.cancel` first when it has one.
+ *
+ * `lines` is read by one loop, which `start` begins while the handler is still answering: what a
+ * host keeps for a request (Node's `AsyncLocalStorage`, say) is there for its last tile as for its
+ * first. Read from `pull`, a tile would run in the context of whoever reads the body.
  */
 export function ndjson(lines: unknown): Response {
 	if (!isAsyncIterable(lines)) throw new Error("An ndjson endpoint must return an async iterable.");
 	const iterator = lines[Symbol.asyncIterator]();
 	const encoder = new TextEncoder();
-	const body = new ReadableStream<Uint8Array>({
-		async pull(controller) {
+	let isGone = false;
+	/** Lets the loop go on: the client has room for a line, or has gone. */
+	let wake = () => {};
+	const roomIn = (controller: ReadableStreamDefaultController<Uint8Array>) =>
+		new Promise<void>((resolve) => {
+			wake = resolve;
+			if ((controller.desiredSize ?? 0) > 0) resolve();
+		});
+	const write = async (controller: ReadableStreamDefaultController<Uint8Array>) => {
+		for (;;) {
+			// oxlint-disable-next-line no-await-in-loop -- one line at a time, as the client reads
 			const next = await iterator.next();
-			if (next.done === true) controller.close();
-			else controller.enqueue(encoder.encode(`${JSON.stringify(next.value)}\n`));
+			if (isGone) return;
+			if (next.done === true) {
+				controller.close();
+				return;
+			}
+			controller.enqueue(encoder.encode(`${JSON.stringify(next.value)}\n`));
+			// oxlint-disable-next-line no-await-in-loop -- as above
+			await roomIn(controller);
+			if (isGone) return;
+		}
+	};
+	const body = new ReadableStream<Uint8Array>({
+		start(controller) {
+			write(controller).catch((error: unknown) => {
+				if (!isGone) controller.error(error);
+			});
+		},
+		pull() {
+			wake();
 		},
 		async cancel() {
+			isGone = true;
+			wake();
 			// Stops the stream's reads at once: `return` waits until a pending line is given.
 			const cancel: unknown = "cancel" in lines ? lines.cancel : undefined;
 			if (typeof cancel === "function") cancel.call(lines);

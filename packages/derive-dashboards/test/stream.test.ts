@@ -1,8 +1,10 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { setImmediate, setTimeout } from "node:timers/promises";
 import { BASE_ERROR_CODES, type Doc, defineModel } from "@derive-to/dashboards-core";
 import { describe, expect, it, vi } from "vitest";
-import { deriveDashboards } from "../src/index";
+import { deriveDashboards, postgresConnection } from "../src/index";
 import { streamLines } from "../src/tiles";
-import { call, dash, doc, fixtureOptions } from "./fixture";
+import { call, dash, db, doc, fixtureOptions } from "./fixture";
 
 describe("tiles by reference", () => {
 	it("streams one line per tile, then done", async () => {
@@ -68,6 +70,99 @@ describe("tiles by reference", () => {
 			},
 		});
 		expect(one.body).toHaveProperty("receipt.queryHash", expect.stringMatching(/^[0-9a-f]{64}$/u));
+	});
+});
+
+describe("what a host keeps for a request", () => {
+	const signedIn = new AsyncLocalStorage<string>();
+	const readBy: (string | undefined)[] = [];
+	const ids = Array.from({ length: 12 }, (_, i) => `tile${String(i)}`);
+	const { options } = fixtureOptions({
+		...doc,
+		tabs: [
+			{
+				id: "main",
+				title: "Main",
+				layout: ids.map((widget, y) => ({ widget, x: 0, y, w: 6, h: 1 })),
+			},
+		],
+		widgets: Object.fromEntries(
+			ids.map((id, i) => [
+				id,
+				{
+					kind: "table" as const,
+					title: id,
+					queries: {
+						main: {
+							kind: "aggregate" as const,
+							source: "task",
+							measures: [{ id: "n", measure: "task.count" }],
+							dimensions: [{ id: "s", member: "task.status" }],
+							limit: i + 1,
+						},
+					},
+				},
+			]),
+		),
+	});
+	const { handler } = deriveDashboards({
+		...options,
+		connections: {
+			main: postgresConnection({
+				run: async (text, params) => {
+					readBy.push(signedIn.getStore());
+					return (await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows;
+				},
+			}),
+		},
+	});
+
+	const tiles = ids.map((widgetId) => ({ widgetId }));
+	const asks: [string, object][] = [
+		["/dashboards/open", { tiles }],
+		["/dashboards/open", { tab: { first: 6, after: 6 } }],
+		["/dashboards/tiles", { tiles }],
+		["/dashboards/tiles", { tiles: tiles.slice(0, 6), after: tiles.slice(6) }],
+	];
+	/** Asks as an admin. Its first line waits to be read, as behind a host's own middleware. */
+	const answered = async (path: string, body: object) => {
+		readBy.length = 0;
+		const response = await signedIn.run("admin", () =>
+			handler(
+				new Request(`http://app.test/api/dashboards${path}`, {
+					method: "POST",
+					headers: { "x-viewer": "admin" },
+					body: JSON.stringify({ dashboardId: "default:tasks", ...body }),
+				}),
+			),
+		);
+		await setImmediate();
+		return response;
+	};
+
+	it.each(asks)(
+		"is there for every tile of %s %j, whoever reads the answer",
+		async (path, body) => {
+			const response = await answered(path, body);
+			const text = await signedIn.run("another", () => response.text());
+			const lines = text
+				.trim()
+				.split("\n")
+				.map((line) => JSON.parse(line) as { i?: number; ok?: boolean })
+				.filter((line) => line.i !== undefined);
+			expect(lines.filter((line) => line.ok === true)).toHaveLength(ids.length);
+			expect(readBy).toEqual(ids.map(() => "admin"));
+		},
+	);
+
+	it("is let go with a client that leaves before it reads", async () => {
+		const { body } = await answered("/dashboards/tiles", { tiles });
+		const reader = body?.getReader();
+		await reader?.read();
+		await reader?.cancel();
+		const { length } = readBy;
+		await setTimeout(50);
+		expect(readBy).toHaveLength(length);
 	});
 });
 
