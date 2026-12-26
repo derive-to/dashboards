@@ -13,7 +13,7 @@ import type { JustPublished } from "./Notice";
 import type { OpenWith } from "./opening";
 import { useReview } from "./review";
 import { type DashboardShell, shellDoc } from "./shell";
-import { useDashboard, useOpenOnce } from "./useDashboard";
+import { useOpenedDashboard, useOpenOnce } from "./useDashboard";
 import { useTiles } from "./useTiles";
 import { useView } from "./view";
 
@@ -101,7 +101,8 @@ export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement |
 	const { id, editable = true } = props;
 	const [notice, setNotice] = useState<JustPublished>();
 	const opensWith = useOpensWith(props);
-	const loaded = useDashboard(id, props, editable, {
+	const loaded = useOpenedDashboard(id, props, {
+		editable,
 		opensWith,
 		onClosed: (closed) => {
 			if (closed.published !== undefined)

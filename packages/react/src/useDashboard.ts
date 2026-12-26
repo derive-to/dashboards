@@ -96,18 +96,28 @@ function readUnder(
 	return loaded.data !== undefined && read;
 }
 
-export function useDashboard(
+/** A dashboard read and edited on its own, for a host that lays its tiles out itself. */
+export const useDashboard = (
 	id: string,
 	events: DashboardEvents,
 	editable: boolean,
+	onClosed?: (closed: DraftClosed) => void,
+) => useOpenedDashboard(id, events, { editable, onClosed });
+
+/** `useDashboard`, whose first read may ask for more in the same request. */
+export function useOpenedDashboard(
+	id: string,
+	events: DashboardEvents,
 	{
+		editable,
 		onClosed,
 		opensWith,
 	}: {
-		onClosed?: (closed: DraftClosed) => void;
+		editable: boolean;
+		onClosed?: ((closed: DraftClosed) => void) | undefined;
 		/** What the first read asks for in the same request. */
 		opensWith?: OpenWith | undefined;
-	} = {},
+	},
 ) {
 	const { reads, contextKey, memory } = useDashboards();
 	const { mutate, cache, fallback } = useSWRConfig();
