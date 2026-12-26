@@ -25,7 +25,12 @@ export type {
 export type { Dialect, SqlType } from "./dialect";
 export { duckdb } from "./duckdb";
 export type { AccessPlan, AccessTerm, Guard, SourceRef } from "./plan";
-export { FOLD_FUNCTION, foldFunctionSql, postgres } from "./postgres";
+export {
+	FOLD_FUNCTION,
+	foldFunctionSql,
+	postgres,
+	tableOnlyFoldFunctionSql,
+} from "./postgres";
 export {
 	combineKey,
 	type Group,

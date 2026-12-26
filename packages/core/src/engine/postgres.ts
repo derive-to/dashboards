@@ -17,17 +17,40 @@ export const FOLD_FUNCTION = "derive_dashboards_fold";
 
 const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;
 
-/** The DDL for the fold function. Simple folding maps one code point to one, so `translate` does it. */
-export function foldFunctionSql(): string {
+/** Every character looked up in the fold table. Simple folding maps one code point to one, so `translate` does it. */
+function translated(): string {
 	const pairs = foldingPairs();
 	const from = pairs.map(([a]) => String.fromCodePoint(a)).join("");
 	const to = pairs.map(([, b]) => String.fromCodePoint(b)).join("");
-	return [
-		`CREATE OR REPLACE FUNCTION ${FOLD_FUNCTION}(value text) RETURNS text`,
-		"LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE",
-		`RETURN translate(value COLLATE "C", ${quote(from)}, ${quote(to)});`,
-	].join("\n");
+	return `translate(value COLLATE "C", ${quote(from)}, ${quote(to)})`;
 }
+
+const foldDdl = (attributes: string, body: string) =>
+	[
+		`CREATE OR REPLACE FUNCTION ${FOLD_FUNCTION}(value text) RETURNS text`,
+		`LANGUAGE sql ${attributes} PARALLEL SAFE`,
+		`RETURN ${body};`,
+	].join("\n");
+
+/**
+ * Plain ASCII: as many bytes as characters. That holds in UTF-8 alone, where character 233 takes
+ * two bytes; a database that stores bytes as they come (SQL_ASCII) counts every byte as one.
+ */
+const PLAIN_ASCII = "octet_length(chr(233)) = 2 AND octet_length(value) = char_length(value)";
+
+/**
+ * The DDL for the fold function. Folding plain ASCII is lowercasing it; only other text pays for
+ * the table. It is not STRICT: Postgres would not inline a
+ * strict function with this body. Null stays null through the expression.
+ */
+export const foldFunctionSql = (): string =>
+	foldDdl(
+		"IMMUTABLE",
+		`CASE WHEN ${PLAIN_ASCII} THEN lower(value COLLATE "C") ELSE ${translated()} END`,
+	);
+
+/** The DDL before the ASCII shortcut: the same answers, slower. Run it to go back. */
+export const tableOnlyFoldFunctionSql = (): string => foldDdl("IMMUTABLE STRICT", translated());
 
 const TYPES: Record<SqlType, string> = {
 	text: "text",
