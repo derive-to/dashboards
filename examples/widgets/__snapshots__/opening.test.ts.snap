@@ -1,0 +1,93 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`opening a dashboard: the billing sample > asks of every source together what it asks of one tile of each 1`] = `
+{
+  "charts": 1,
+  "questions": 3,
+  "requests": 1,
+}
+`;
+
+exports[`opening a dashboard: the billing sample > asks of thirty tiles what it asks of one, and reads each chart once 1`] = `
+{
+  "again": {
+    "charts": 30,
+    "questions": 1,
+    "requests": 1,
+  },
+  "opened": {
+    "charts": 30,
+    "questions": 3,
+    "requests": 1,
+  },
+}
+`;
+
+exports[`opening a dashboard: the goal sample > asks of every source together what it asks of one tile of each 1`] = `
+{
+  "charts": 1,
+  "questions": 3,
+  "requests": 1,
+}
+`;
+
+exports[`opening a dashboard: the goal sample > asks of thirty tiles what it asks of one, and reads each chart once 1`] = `
+{
+  "again": {
+    "charts": 1,
+    "questions": 1,
+    "requests": 1,
+  },
+  "opened": {
+    "charts": 1,
+    "questions": 3,
+    "requests": 1,
+  },
+}
+`;
+
+exports[`opening a dashboard: the news sample > asks of every source together what it asks of one tile of each 1`] = `
+{
+  "charts": 1,
+  "questions": 3,
+  "requests": 1,
+}
+`;
+
+exports[`opening a dashboard: the news sample > asks of thirty tiles what it asks of one, and reads each chart once 1`] = `
+{
+  "again": {
+    "charts": 1,
+    "questions": 1,
+    "requests": 1,
+  },
+  "opened": {
+    "charts": 1,
+    "questions": 3,
+    "requests": 1,
+  },
+}
+`;
+
+exports[`opening a dashboard: the ward sample > asks of every source together what it asks of one tile of each 1`] = `
+{
+  "charts": 1,
+  "questions": 3,
+  "requests": 1,
+}
+`;
+
+exports[`opening a dashboard: the ward sample > asks of thirty tiles what it asks of one, and reads each chart once 1`] = `
+{
+  "again": {
+    "charts": 30,
+    "questions": 1,
+    "requests": 1,
+  },
+  "opened": {
+    "charts": 30,
+    "questions": 3,
+    "requests": 1,
+  },
+}
+`;

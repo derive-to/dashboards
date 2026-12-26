@@ -1,0 +1,24 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`opening a dashboard: rules read from the database once per request > asks of every source together what it asks of one tile of each 1`] = `
+{
+  "charts": 2,
+  "questions": 4,
+  "requests": 1,
+}
+`;
+
+exports[`opening a dashboard: rules read from the database once per request > asks of thirty tiles what it asks of one, and reads each chart once 1`] = `
+{
+  "again": {
+    "charts": 30,
+    "questions": 2,
+    "requests": 1,
+  },
+  "opened": {
+    "charts": 30,
+    "questions": 4,
+    "requests": 1,
+  },
+}
+`;

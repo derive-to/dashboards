@@ -23,7 +23,7 @@ import {
 	type WireFilter,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
-import { EngineError, type EngineInput } from "@derive-to/dashboards-core/engine";
+import { EngineError, type EngineInput, type Ran } from "@derive-to/dashboards-core/engine";
 import { admitRead, admitWritten, keptFrom } from "./authorize";
 import { type Cache, manifest } from "./cache";
 import { type cursorKey, macHex, type macKey } from "./cursor-seal";
@@ -31,8 +31,9 @@ import type { CheckedDashboard } from "./dashboard-documents";
 import { adapterFor } from "./dashboards";
 import { labelColumns } from "./labels";
 import { listing } from "./listing";
+import { answersOf, onceEach, onceWhole } from "./once";
 import type { ReadBatch } from "./read-batch";
-import { type Engine, withEngine } from "./reading";
+import { type Engine, type Reading, withEngine } from "./reading";
 import { forHost, scopeOf } from "./scope";
 import type { SharedReads } from "./shared-reads";
 import { logQuery } from "./store/log";
@@ -184,13 +185,29 @@ export const reading = <T>(x: Execution, maxRows: number, fn: (engine: Engine) =
 		fn,
 	);
 
+/** Something kept for as long as a call's answers are, for each object given. */
+const kept = onceWhole<object, object>();
+const reads = onceEach<Promise<Reading<Ran>>>();
+
+/**
+ * The rows of a bound query, read once in a call: two tiles that ask the same of the database,
+ * for the same person and under the same locks, are given one read's rows. It comes after `bind`,
+ * which each of them passes by itself, so what one is refused no other's read gives it.
+ */
+function readOnce(x: Execution, bound: Bound): Promise<Reading<Ran>> {
+	const { model, principal, now, ...asked } = bound.input;
+	const forPerson = kept(answersOf(x.request), { of: principal, part: false }, () => ({}));
+	const fromModel = kept(forPerson, { of: model, part: false }, () => ({}));
+	return reads(fromModel, canonical({ ...asked, now: now.getTime() }), () =>
+		reading(x, bound.maxRows, (engine) => engine.query(bound.input)),
+	);
+}
+
 /** Runs the engine and shapes its answer as the plan's `Result`, with a receipt of what was read. */
 async function compute(x: Execution, bound: Bound): Promise<Answered> {
 	const started = performance.now();
 	const computedAt = new Date().toISOString();
-	const { value, consistency, by } = await reading(x, bound.maxRows, (engine) =>
-		engine.query(bound.input),
-	);
+	const { value, consistency, by } = await readOnce(x, bound);
 	const cuts = value.cuts === undefined ? {} : { cuts: value.cuts };
 	const { unreadable } = value.answer;
 	const warnings = answerWarnings(value.answer, bound.maxRows);

@@ -4,7 +4,8 @@
  *
  * Every per-call memory is one of these: the host's grants (`grant.ts`), the stored row a check
  * reads (`request-rows.ts`), what a host loads for its own rules (`perRequest`), the document
- * (`dashboards.ts`) and that document as its reader sees it (`shown-doc.ts`). An answer hangs on
+ * (`dashboards.ts`), that document as its reader sees it (`shown-doc.ts`) and the rows of a query
+ * two widgets share (`execute.ts`). An answer hangs on
  * an owner that stands for the call, so two calls never share one and it goes when the call
  * goes. It is not a cache: the next call asks again.
  */
