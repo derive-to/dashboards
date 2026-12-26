@@ -262,19 +262,21 @@ describe("a board given an opening", () => {
 		}
 	});
 
-	it("reads an opening whose tiles are all its own to the end", async () => {
+	it("reads an opening whose tiles are all its own to its last line", async () => {
 		const whole = { ...VIEW, ours: true, metaRefused: false, cut: 99, order: [0, 1] };
 		const given = openingOf({ ...whole, widgets: [1, 2] });
-		const ended = Promise.withResolvers<string>();
+		const came: OpenLine[] = [];
 		const watched: Opening = {
 			...given,
 			lines: async function* () {
-				yield* given.lines();
-				ended.resolve("read to its end");
+				for await (const line of given.lines()) {
+					came.push(line);
+					yield line;
+				}
 			},
 		};
 		const tiles = idsOf([1, 2]);
 		await answersOf(boardReads(clientOf([]), watched).tiles({ ...VIEW, tiles }), tiles);
-		expect(await ended.promise).toBe("read to its end");
+		await expect.poll(() => came.at(-1)).toEqual({ done: true });
 	});
 });
