@@ -58,37 +58,39 @@ export function ndjson(lines: unknown): Response {
 	if (!isAsyncIterable(lines)) throw new Error("An ndjson endpoint must return an async iterable.");
 	const iterator = lines[Symbol.asyncIterator]();
 	const encoder = new TextEncoder();
+	const gone = new AbortController();
 	/** Lets the loop go on: the client has room for a line, or has gone. */
 	let wake = () => {};
-	let isOver = false;
+	const roomIn = (controller: ReadableStreamDefaultController<Uint8Array>) =>
+		new Promise<void>((resolve) => {
+			wake = resolve;
+			if ((controller.desiredSize ?? 0) > 0) resolve();
+		});
 	const write = async (controller: ReadableStreamDefaultController<Uint8Array>) => {
-		while (!isOver) {
+		while (!gone.signal.aborted) {
 			// oxlint-disable-next-line no-await-in-loop -- one line at a time, as the client reads
 			const next = await iterator.next();
-			if (isOver) return;
+			if (gone.signal.aborted) return;
 			if (next.done === true) {
 				controller.close();
 				return;
 			}
 			controller.enqueue(encoder.encode(`${JSON.stringify(next.value)}\n`));
 			// oxlint-disable-next-line no-await-in-loop -- as above
-			await new Promise<void>((resolve) => {
-				wake = resolve;
-				if ((controller.desiredSize ?? 0) > 0) resolve();
-			});
+			await roomIn(controller);
 		}
 	};
 	const body = new ReadableStream<Uint8Array>({
 		start(controller) {
 			write(controller).catch((error: unknown) => {
-				if (!isOver) controller.error(error);
+				if (!gone.signal.aborted) controller.error(error);
 			});
 		},
 		pull() {
 			wake();
 		},
 		async cancel() {
-			isOver = true;
+			gone.abort();
 			wake();
 			// Stops the stream's reads at once: `return` waits until a pending line is given.
 			const cancel: unknown = "cancel" in lines ? lines.cancel : undefined;
