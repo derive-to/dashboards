@@ -20,7 +20,7 @@ export type OnExplore = (widget: Widget, from: ExploredFrom) => void;
 
 /**
  * A tile's Explore for this dashboard, or none where the host gave no `onExplore`. The viewer's
- * meta is read only then. The tile is made a free query (`exploreFrom`) on the press, by code
+ * meta is read only then, once the dashboard is here: the request that opened it carries it. The tile is made a free query (`exploreFrom`) on the press, by code
  * loaded then, so a reader who never presses it never downloads it. `doc` and `view` are read
  * when pressed, so a new pick does not draw every tile again.
  */
@@ -30,7 +30,8 @@ export function useExploreAction(
 	now: { doc: Doc | undefined; view: Pick<ViewState, "picks"> },
 ): ExploreAction | undefined {
 	const { reads, contextKey } = useDashboards();
-	const meta = useSWR(onExplore === undefined ? null : metaKey(contextKey), () => reads.meta());
+	const isAsked = onExplore !== undefined && now.doc !== undefined;
+	const meta = useSWR(isAsked ? metaKey(contextKey) : null, () => reads.meta());
 	const latest = useRef({ onExplore, now });
 	latest.current = { onExplore, now };
 	const data: MetaResponse | undefined = meta.data;

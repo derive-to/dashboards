@@ -42,12 +42,16 @@ afterAll(async () => {
 	await db.close();
 });
 
-type App = { name: string; handler: (request: Request) => Promise<Response> };
+type App = {
+	name: string;
+	handler: (request: Request) => Promise<Response>;
+	onExplore?: () => void;
+};
 
 /** The paths the page under test asked its server for, in order. */
 const asked: string[] = [];
 
-function open({ name, handler }: App, kinds: readonly KindView[], context?: object) {
+function open({ name, handler, ...props }: App, kinds: readonly KindView[], context?: object) {
 	asked.length = 0;
 	const client = createDashboardsClient({
 		baseURL: `/api/${name}`,
@@ -61,7 +65,7 @@ function open({ name, handler }: App, kinds: readonly KindView[], context?: obje
 	});
 	return render(
 		<DashboardsProvider client={client} kinds={kinds} context={context} locale="en-US">
-			<Dashboard id={`default:${name}`} />
+			<Dashboard id={`default:${name}`} {...props} />
 		</DashboardsProvider>,
 	);
 }
@@ -89,6 +93,12 @@ describe("opening a page", () => {
 			expect(page.container.querySelector("[aria-busy=true]")).toBeNull();
 		});
 		expect(asked).toEqual([`/api/${name}/dashboards/open`]);
+	});
+
+	it("asks once too where its tiles open in Explore", async () => {
+		open({ name: "billing", handler: billingApp(db).handler, onExplore: () => {} }, billing);
+		await screen.findAllByRole("button", { name: /Explore/u });
+		expect(asked).toEqual(["/api/billing/dashboards/open"]);
 	});
 });
 

@@ -228,7 +228,10 @@ const said = ({ status, lines }: { status: number; lines: unknown[] }) =>
 
 /** Lines by the part each answers, one each: they come in the order they finished. */
 const byPart = (lines: readonly unknown[]) => {
-	const parts = lines.map((line) => [String(field(line, "i") ?? field(line, "beside")), line]);
+	const parts = lines.map((line): [string, unknown] => [
+		String(field(line, "i") ?? field(line, "beside")),
+		line,
+	]);
 	expect(new Set(parts.map(([part]) => part)).size).toBe(lines.length);
 	return Object.fromEntries(parts);
 };

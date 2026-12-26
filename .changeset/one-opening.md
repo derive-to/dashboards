@@ -10,4 +10,5 @@ A dashboard opens in one request, and asks each question once however many tiles
 - **`openingSuite`** and `statementLog`, from `derive-dashboards/testing`, are one test for your own server. It fails when more tiles ask more questions.
 - **`<DashboardsProvider opening={response}>`** takes a `fetch` started in the page's head.
 - **`postgresConnection({ run, inTransaction: true })`** reads inside a transaction your app already holds.
+- `plugins: [notes(…), yours]` compiles: the notes plugin's id was typed as any string, so another plugin after it read as a second one of the same id.
 - `firstVisibleTiles` is gone: ask for a tab's first tiles with `/dashboards/open` and `tab: { first }`. `deferTiles` now reads two screens ahead with the first request.
