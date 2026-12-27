@@ -34,7 +34,6 @@ describe("a multiples tile drawn as columns", () => {
 	it("asks its chart for columns in each panel", () => {
 		expect(askedOf(weeklyByStatus, { columns: true }).options).toEqual({
 			shared: true,
-			says: "total",
 			shape: "columns",
 		});
 	});
@@ -42,13 +41,12 @@ describe("a multiples tile drawn as columns", () => {
 	it("asks for each panel's own scale and columns together", () => {
 		expect(askedOf(weeklyByStatus, { columns: true, ownScales: true }).options).toEqual({
 			shared: false,
-			says: "total",
 			shape: "columns",
 		});
 	});
 
-	it("draws lines without it, each headed by its total", () => {
-		expect(askedOf(weeklyByStatus, {}).options).toEqual({ shared: true, says: "total" });
+	it("draws lines without it, as it always has", () => {
+		expect(askedOf(weeklyByStatus, {}).options).toEqual({ shared: true });
 	});
 
 	it("draws a second unit in a panel of its own scale, never names it as not drawn", () => {

@@ -92,7 +92,9 @@ export function parted(points: readonly Point[], at: LinePlace): Parted {
 	// A late first value with nothing to step to stays in the line, where it shows as a point of
 	// its own: no value is ever left undrawn.
 	const next = late ? beside(points, at, { end: first, way: 1 }) : undefined;
-	const before = open ? beside(points, at, { end: last, way: -1 }) : undefined;
+	const back = open ? beside(points, at, { end: last, way: -1 }) : undefined;
+	// Two values, both of periods that are not whole, are one step: it is drawn once.
+	const before = next !== undefined && next === points[last] ? undefined : back;
 	const whole = points.map((p, i) =>
 		(open && i === last) || (next !== undefined && i === first) ? undefined : p,
 	);

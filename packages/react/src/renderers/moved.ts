@@ -235,3 +235,18 @@ export function movedOf(delta: Difference, was: ResultCell, at: MovedAt): Moved 
 		...(went === undefined ? {} : { went }),
 	};
 }
+
+/**
+ * How a value moved from what it was, as the line under a number tile says it: for a host's own
+ * headline over a chart, so a card and a chart of one number never say two changes. None where
+ * it did not move, or where either is no number.
+ */
+export function changeOf(
+	now: ResultCell,
+	was: ResultCell,
+	at: Omit<MovedAt, "now">,
+): Moved | undefined {
+	const [read, before] = [readOf(now, at.column), readOf(was, at.column) ?? null];
+	const delta = difference(read, before, at.column);
+	return delta && movedOf(delta, before, { ...at, now: read ?? null });
+}

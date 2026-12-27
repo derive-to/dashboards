@@ -55,11 +55,6 @@ export type MultiplesOptions = Header & {
 	slot?: number;
 	/** What each panel draws: a line (as today) or columns standing on zero. */
 	shape?: "line" | "columns";
-	/**
-	 * What each panel's head says beside its name: the series' last value (the default), or the
-	 * total of its values. A measure that does not add up says its last value either way.
-	 */
-	says?: "last" | "total";
 };
 
 /** How wide panels' washed lines are thinned in: those one above another share a pixel column. */
@@ -86,11 +81,10 @@ const KEYS = keysOf<MultiplesOptions>({
 	zero: true,
 	slot: true,
 	shape: true,
-	says: true,
 });
 
-/** The shapes a panel may be asked to draw, and what its head may say: any other is refused. */
-const CHOICES = { shape: ["line", "columns"], says: ["last", "total"] } as const;
+/** The shapes a panel may be asked to draw: any other is refused. */
+const SHAPES = { shape: ["line", "columns"] } as const;
 
 /** Small multiples of series over time: one panel each, on one axis unless told otherwise. */
 export function multiplesChart(
@@ -99,7 +93,7 @@ export function multiplesChart(
 	env: Env,
 ): Scene {
 	const table = panelTable(
-		checkInput({ what: "table", data: given }, options, env, { known: KEYS, choices: CHOICES }),
+		checkInput({ what: "table", data: given }, options, env, { known: KEYS, choices: SHAPES }),
 	);
 	if (env.sizing === true) return asking(bare(env, options, ""), naturalOf(table, options, env));
 	const { panels, plot, moreY, natural } = layoutOf(table, options, env);
@@ -119,7 +113,6 @@ export function multiplesChart(
 		x: table.x,
 		curve: options.curve ?? "straight",
 		references: options.references ?? [],
-		totals: options.says === "total",
 		spans: (options.events ?? []).filter((event) => event.to !== undefined),
 		own: seriesPaint(options.slot ?? 0),
 		env,

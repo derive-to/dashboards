@@ -1,6 +1,6 @@
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
-import { tapOpens, toSeries } from "../src/index";
+import { changeOf, ENGLISH, tapOpens, toSeries, wholeValues } from "../src/index";
 
 // The React kit's chart rules, which every chart kit reads: how an answer becomes series to draw
 // (`toSeries`), and when a tap opens a mark (`tapOpens`). Recharts re-exports both; they are
@@ -233,5 +233,61 @@ describe("the touch model", () => {
 			...TAPS.filter((t) => !t.finger),
 			{ finger: true, moved: false, shown: true },
 		]);
+	});
+});
+
+describe("wholeValues", () => {
+	const day = { id: "t", role: "time", label: "Day", type: "time", grain: "day" } as const;
+	const platform = { id: "d1", role: "dimension", label: "Platform", type: "string" } as const;
+
+	it("reads each split series' value from the whole, not from its buckets' sum", () => {
+		const answer = {
+			columns: [day, platform, count],
+			rows: [
+				["2026-12-26", "X", 5],
+				["2026-12-26", "Email", 2],
+				["2026-12-27", "X", 5],
+			],
+			whole: {
+				rows: [
+					["Email", 2],
+					["X", 6],
+					[{ mark: "all" as const }, 8],
+				],
+			},
+		};
+		const drawn = toSeries(answer);
+		const values = wholeValues(answer, drawn);
+		expect(drawn.series.map((s) => [s.label, values.get(s.key)])).toEqual([
+			["X", 6],
+			["Email", 2],
+		]);
+	});
+
+	it("reads each measure's from the whole's one row, and nothing where there is no whole", () => {
+		const answer = {
+			columns: [day, usd, count],
+			rows: [["2026-12-27", 1, 5]],
+			whole: { rows: [[9, 40]] },
+		};
+		expect([...wholeValues(answer, toSeries(answer))]).toEqual([
+			["m1", 9],
+			["m2", 40],
+		]);
+		const { whole: _whole, ...bare } = answer;
+		expect(wholeValues(bare, toSeries(bare)).size).toBe(0);
+	});
+});
+
+describe("changeOf", () => {
+	const props = { widget: { kind: "line" }, messages: ENGLISH, locale: "en-US" };
+	const sizeOf = (now: number | null, was: number | null) =>
+		changeOf(now, was, { column: count, props });
+
+	it("says what a number tile says: a share, the amount from nothing, and no move for none", () => {
+		expect(sizeOf(35, 38)).toMatchObject({ way: "down", size: "7.89%" });
+		expect(sizeOf(26, 0)).toMatchObject({ way: "up", size: "26" });
+		expect(sizeOf(8, 8)).toBeUndefined();
+		expect(sizeOf(8, null)).toBeUndefined();
 	});
 });

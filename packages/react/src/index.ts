@@ -177,6 +177,7 @@ export {
 	type TileRendererProps,
 } from "./renderers/index";
 export { type ListDisplay, ListTile } from "./renderers/list";
+export { changeOf, type Moved } from "./renderers/moved";
 export type { Target as NumberTarget } from "./renderers/number-target";
 export { beforeOf } from "./renderers/table-over";
 export { type Moved, type Review, useReview } from "./review";
@@ -194,6 +195,7 @@ export {
 	splitSlot,
 	toSeries,
 	valueColumns,
+	wholeValues,
 } from "./series";
 export { pointCell, pointText, rowAt } from "./series-points";
 export { chartColors, type SeriesSlots, type SplitSeries, seriesSlots } from "./series-slots";

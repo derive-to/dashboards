@@ -192,7 +192,7 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 		"One or two query entries a line tile fills between: two fill the space between their lines, one the space between its line and its comparison period's, which needs time.compare.",
 	fromZero: "Start a line tile's value axis at zero, even when its values sit far above it.",
 	joinGaps:
-		"Draw a line tile's lines straight on over the periods with no value, in place of a break.",
+		"Draw a line tile's lines straight on over the periods with no value, in place of a break; lines filled between or around still break.",
 	columns:
 		"Draw each small chart as columns standing on zero instead of a line; a value that does not add up stays a line.",
 	fit: 'A line through a scatter tile\'s points: "line" for a straight line by least squares, "smooth" for a curve that follows them; with groups, one for each group.',

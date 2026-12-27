@@ -99,13 +99,12 @@ describe("small multiples", () => {
 		expect(texts(multiplesChart(table(TWO), {}, wide), "value")).toEqual(["$5", "$2"]);
 	});
 
-	it("asked for totals, heads each panel with all its values, never the running period's alone", () => {
+	it("heads each panel with the whole range's value where the host gives it, not the running period's", () => {
 		const running = table([...TWO, [null, null]], { running: true });
-		expect(texts(multiplesChart(running, { says: "total" }, wide), "value")).toEqual(["$6", "$11"]);
-		const rates = measure("Rate", { percent: true });
-		const series = running.series.map((s) => ({ ...s, measure: rates }));
-		const said = texts(multiplesChart({ ...running, series }, { says: "total" }, wide), "value");
-		expect(said).toEqual(["500% so far", "200% so far"]);
+		const [one, ...others] = running.series.map((s) => ({ ...s }));
+		const series = [Object.assign({}, one, { whole: "$7" }), ...others];
+		const said = texts(multiplesChart({ ...running, series }, {}, wide), "value");
+		expect(said).toEqual(["$7", "$2 so far"]);
 	});
 
 	it("tells a pointer the comparison period's value", () => {

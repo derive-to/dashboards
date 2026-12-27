@@ -172,12 +172,13 @@ export function ownFigures(before: Display | undefined, state: BuilderState): Bu
 
 /**
  * Whether a widget asks for its whole beside its buckets (`time.whole`): a number over time,
- * whose headline is the whole range's and never a bucket's, and a table over time that draws
+ * whose headline is the whole range's and never a bucket's, small charts, each headed by its own
+ * whole range's value for the same reason, and a table over time that draws
  * each row's buckets as a small chart (`display.trend`), whose rows are the whole's.
  */
 function wantsWhole(state: BuilderState, time: NonNullable<StoredQuery["time"]>): boolean {
 	if (time.grain === undefined) return false;
-	if (state.kind === "number") return true;
+	if (state.kind === "number" || state.kind === "multiples") return true;
 	return state.kind === "table" && (displayOf("table", state.display).trend ?? []).length > 0;
 }
 

@@ -98,6 +98,12 @@ export type Series<V extends ValueIn = Value> = Toned & {
 	measure: Measure;
 	/** The same series over the comparison period, place for place. */
 	previous?: readonly V[];
+	/**
+	 * The series over the whole range, as the host writes it: what a small chart's head says in
+	 * place of the last value. It is the host's to know, since values of time buckets may not add
+	 * up to it (the people active in a week are not each day's, added).
+	 */
+	whole?: string;
 };
 
 export type Grain = "minute" | "hour" | "day" | "week" | "month" | "quarter" | "year";

@@ -367,6 +367,8 @@ const OPTIONS: Record<string, Check> = {
 	goal: FLAG,
 	// The series a line chart fills between, by key.
 	between: listOf(TEXT),
+	// Whether a line runs on over the buckets it has no value in.
+	joinGaps: FLAG,
 	// Whether a column chart's one series is shaded by its value.
 	shade: FLAG,
 	// How a number of points is written, as a function: anything else would be called when a

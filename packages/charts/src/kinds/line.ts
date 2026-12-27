@@ -126,7 +126,8 @@ export function lineChart(given: TimeTable<ValueIn>, options: LineOptions, env: 
 				frame,
 				curve: options.curve,
 				wash: options.wash,
-				join: options.joinGaps,
+				// A fill breaks where a line has no value, so the lines it is under break there too.
+				join: fill === undefined && options.joinGaps === true,
 				fill,
 			}),
 	);

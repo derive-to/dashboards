@@ -31,8 +31,6 @@ export type MultiplesAt = {
 	spans: readonly EventMark[];
 	own: Paint;
 	env: Env;
-	/** Whether each head says its series' total in place of its last value, where it adds up. */
-	totals: boolean;
 	/** How many pixels wide a panel's line is thinned in: the mark budget's say (`marks/budget.ts`). */
 	step: number;
 };
@@ -158,7 +156,7 @@ export function panelNodes(at: PanelPlace, look: MultiplesAt): SceneNode[] {
 		...notes.lines,
 		// A level's name is the same in every panel: it is said where the scale is said.
 		...(at.ticks ? notes.names : []),
-		...headNodes(at, { env: look.env, buckets: look.x.buckets, totals: look.totals }),
+		...headNodes(at, look.env, look.x.buckets),
 		...timeLabels(at),
 	];
 	return [{ kind: "group", part: "series", key: series.key, children }];
