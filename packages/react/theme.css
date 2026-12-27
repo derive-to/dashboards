@@ -5688,6 +5688,9 @@
 	.dd-drill-bars > .dd-drill-bars-head + li {
 		border-block-start-color: var(--dd-line);
 	}
+	.dd-drill-bars-more > button {
+		grid-column: 1 / -1;
+	}
 	.dd-drill-bars-head > :nth-child(n + 3),
 	.dd-drill-bar-value,
 	.dd-drill-bar-share {

@@ -14,8 +14,11 @@ import { ROWS_DRAWN, ROWS_FITTED } from "./table-measure";
  * How many rows are drawn: the first, and more with each press, or the first again. Another
  * answer, or another way of sizing the tile, is drawn from its first rows again.
  */
-export function useRowLimit(answer: TileAnswer, fit: boolean | undefined) {
-	const first = fit === true ? ROWS_FITTED : ROWS_DRAWN;
+export function useRowLimit(
+	answer: TileAnswer,
+	fit: boolean | undefined,
+	first = fit === true ? ROWS_FITTED : ROWS_DRAWN,
+) {
 	const [limit, setLimit] = useState(first);
 	const [seen, setSeen] = useState({ answer, first });
 	if (seen.answer !== answer || seen.first !== first) {
@@ -43,7 +46,7 @@ type MoreProps = Held & {
 	/** What holds the rows, and which of its elements are rows (a CSS selector), in their order. */
 	rows: RefObject<HTMLElement | null>;
 	row: string;
-	tile: TileRendererProps;
+	tile: Pick<TileRendererProps, "locale" | "messages">;
 	className: string;
 };
 

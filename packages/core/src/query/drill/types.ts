@@ -129,6 +129,9 @@ export const MAX_DRILL_ROWS = 1500;
 /** Other is drillable only when its limit kept at most this many groups. */
 export const MAX_KEPT_GROUPS = 50;
 
+/** The groups a Breakdown draws at first. It reads `MAX_KEPT_GROUPS`, and a button draws the rest. */
+export const BREAKDOWN_FIRST = 10;
+
 /** A field a drill can be broken down by, as a viewer reads it. */
 export type DrillField = { id: string; label: string; single?: true };
 

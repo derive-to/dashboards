@@ -1,4 +1,5 @@
 import {
+	BREAKDOWN_FIRST,
 	type DrillField,
 	type DrillGroupedView,
 	type DrillSummary,
@@ -169,6 +170,15 @@ function searchable(o: Opened, member: string): boolean {
 }
 
 /**
+ * Whether a Breakdown has more groups than it draws at first: more read, an Other row, or some
+ * left out by a provider that has no Other.
+ */
+const holdsMore = ({ rows, status }: DrillGroupedView["answer"]) =>
+	rows.length > BREAKDOWN_FIRST ||
+	status === "truncated" ||
+	rows.some((r) => r.some((c) => isMark(c) && c.mark === "other"));
+
+/**
  * A Breakdown: the top groups of a field, then Other, ranked by the line when it adds up, else
  * by their rows; of the change against the tile's comparison when it has one (Other with its own
  * change); narrowed by a search in a text field with more values than it draws.
@@ -185,10 +195,7 @@ async function breakdownView(
 ): Promise<DrillGroupedView> {
 	const { member } = ask;
 	const { answer, text, rankedBy, compared } = await readBreakdown(o, ask);
-	// More groups than the top ones: an Other row, or a provider without Other that left some out.
-	const more =
-		answer.status === "truncated" ||
-		answer.rows.some((r) => r.some((c) => isMark(c) && c.mark === "other"));
+	const more = holdsMore(answer);
 	const drill = await sealedView(o, answer, {
 		limited: true,
 		...(text === undefined ? {} : { search: { member, text } }),

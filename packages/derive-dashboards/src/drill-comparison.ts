@@ -1,4 +1,9 @@
-import type { DrillAnswer, DrillState, DrillView } from "@derive-to/dashboards-core";
+import {
+	BREAKDOWN_FIRST,
+	type DrillAnswer,
+	type DrillState,
+	type DrillView,
+} from "@derive-to/dashboards-core";
 import { EngineError } from "@derive-to/dashboards-core/engine";
 import { breakdownQuery, composeDrill, countQuery } from "@derive-to/dashboards-core/internal";
 import {
@@ -74,7 +79,9 @@ export async function compareGroups(
 		...(thenBy && { thenBy: thenBy.id }),
 	};
 	const query = breakdownQuery(set, view.member, { steps: [] });
-	const answer = await drillRead(o, { ...query, total: true }, [view.member]);
+	const answer = await drillRead(o, { ...query, limit: BREAKDOWN_FIRST, total: true }, [
+		view.member,
+	]);
 	return forOpener(
 		{
 			state: normalizedDrillState(state, o.path, view),
