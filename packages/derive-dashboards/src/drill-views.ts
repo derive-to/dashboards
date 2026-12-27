@@ -224,7 +224,8 @@ async function sealedBreakdown(
 		limited: true,
 		...(read.text === undefined ? {} : { search: { member: ask.member, text: read.text } }),
 	});
-	return groups > BREAKDOWN_FIRST && drill.closed?.some((row) => row.code === "OTHER_TOO_LARGE")
+	const tooLong = drill.closed?.some((row) => row.code === "OTHER_TOO_LARGE") === true;
+	return tooLong && groups > BREAKDOWN_FIRST
 		? sealedBreakdown(o, ask, BREAKDOWN_FIRST)
 		: { ...read, drill };
 }
