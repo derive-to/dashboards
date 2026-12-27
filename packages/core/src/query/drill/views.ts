@@ -4,10 +4,7 @@ import type { WireFilter } from "../filter";
 import type { CalcAlias, MeasureAlias, WireQuery } from "../types";
 import { drillMeasure, lineMeasure, operandSet, rowsMeasure } from "./line";
 import { minName, ROW_COUNT } from "./synthetic";
-import type { Drill } from "./types";
-
-/** Breakdown draws the top groups and puts the rest in Other. */
-const BREAKDOWN_TOP = 10;
+import { type Drill, MAX_KEPT_GROUPS } from "./types";
 
 const anded = (set: WireQuery, parts: readonly (WireFilter | undefined)[]): WireQuery => {
 	const kept = parts.filter((f): f is WireFilter => f !== undefined);
@@ -140,6 +137,8 @@ export type BreakdownOptions = {
 	search?: string;
 	/** The line does not add up (an average, a ratio): its groups rank by their row count. */
 	rankByRows?: boolean;
+	/** The most groups it reads; `MAX_KEPT_GROUPS` when not given. */
+	groups?: number;
 };
 
 /** The order a Breakdown ranks its groups by: the line when it adds up, else the row count. */
@@ -153,7 +152,8 @@ function ranking(rows: WireQuery, by: MeasureAlias | CalcAlias, byRows: boolean)
 }
 
 /**
- * The rows behind a drill broken down by one field: its top groups, then Other, ranked by the
+ * The rows behind a drill broken down by one field: its top groups (as many as an Other that
+ * still opens can leave out), then Other, ranked by the
  * line when it adds up, else by the rows behind each (Rules, section 6: never by an average).
  * With a comparison, each group's value now, before (`c1`) and its change (`c2`), the groups
  * that moved most first (`c3`). With a search, only the groups whose value contains it.
@@ -172,7 +172,7 @@ export function breakdownQuery(
 	const base = {
 		...searched,
 		dimensions: [{ id: "d1" as const, member }],
-		limit: BREAKDOWN_TOP,
+		limit: options.groups ?? MAX_KEPT_GROUPS,
 		other: true,
 	};
 	if (options.compare === undefined || rows.time === undefined || by.startsWith("c"))

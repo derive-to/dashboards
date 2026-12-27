@@ -50,8 +50,12 @@ const model = defineModel({
 			in: "main",
 			key: ["id"],
 			measures: { hits: { kind: "count", merge: "sum" } },
-			dimensions: { path: { kind: "string", column: "path", collation: "binary" } },
-			drill: { prefer: ["path"] },
+			dimensions: {
+				path: { kind: "string", column: "path", collation: "binary" },
+				site: { kind: "string", column: "site", collation: "binary" },
+				page: { kind: "string", column: "page", collation: "binary" },
+			},
+			drill: { prefer: ["path", "page"] },
 		},
 	},
 });
@@ -118,6 +122,18 @@ const doc: Doc = {
 				},
 			},
 		},
+		sites: {
+			kind: "bar",
+			title: "Hits by site",
+			queries: {
+				main: {
+					kind: "aggregate",
+					source: "hit",
+					measures: [{ id: "h", measure: "hit.hits" }],
+					dimensions: [{ id: "s", member: "hit.site" }],
+				},
+			},
+		},
 	},
 	controls: [],
 	scope: { bySource: {} },
@@ -134,8 +150,8 @@ beforeAll(async () => {
 			('s4', 'south', 'b3', 99, false, 2, '2026-11-12T10:00:00Z'),
 			('s5', 'north', 'b4', 500, true, 4, '2026-11-02T10:00:00Z'),
 			('s6', 'south', 'b5', 700, true, 6, '2026-11-03T10:00:00Z');
-		CREATE TABLE hit (id text PRIMARY KEY, path text);
-		INSERT INTO hit SELECT 'h' || i, '/p' || i FROM generate_series(1, 1800) AS i;`);
+		CREATE TABLE hit (id text PRIMARY KEY, path text, site text, page text);
+		INSERT INTO hit SELECT 'h' || i, '/p' || i, 'shop', 'https://shop.test/' || repeat('long-', 20) || i FROM generate_series(1, 1800) AS i;`);
 });
 afterAll(() => db.close());
 

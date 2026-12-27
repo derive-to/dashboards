@@ -1,5 +1,6 @@
 import {
 	addsUp,
+	BREAKDOWN_FIRST,
 	type DrillGroupedView,
 	type DrillSummary,
 	isMark,
@@ -10,12 +11,13 @@ import {
 	roleOf,
 	type TimeBucket,
 } from "@derive-to/dashboards-core";
-import { useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { signedChange } from "../change-text";
 import { useDashboards } from "../context";
 import { ENGLISH } from "../english";
 import { formatCell, plotValue, shareText } from "../format";
 import { formatPeriod } from "../format-time";
+import { MoreRows, useRowLimit } from "../renderers/more-rows";
 import { orderOf } from "../renderers/table-sort";
 import { rowEntry } from "./state";
 import { Columns } from "./Trend";
@@ -210,8 +212,47 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 			negative: size < 0,
 			...written(row, reading),
 		};
-		return { bar, selection, place };
+		return { bar, selection, place, other: isMark(row[0] ?? null) };
 	});
+}
+
+type Row = ReturnType<typeof barsOf>[number];
+
+/**
+ * A Breakdown's rows as they are drawn: its first groups, the button that draws the rest, then
+ * Other, as a table draws them. Where the answer leaves groups out and has no Other to say so,
+ * a note says it once all it holds are drawn.
+ */
+function useDrawnRows(
+	view: DrillGroupedView,
+	rows: readonly Row[],
+	at: { rows: RefObject<HTMLElement | null>; row: string },
+) {
+	const format = useDashboards();
+	const { limit, first, drawMore, drawFirst } = useRowLimit(view.answer, true, BREAKDOWN_FIRST);
+	const groups = rows.filter((row) => !row.other);
+	const hidden = Math.max(0, groups.length - limit);
+	const cut = view.answer.status === "truncated" && hidden === 0;
+	const more = (
+		<>
+			<MoreRows
+				hidden={hidden}
+				of={groups.length}
+				first={first}
+				onMore={drawMore}
+				onFirst={drawFirst}
+				{...at}
+				tile={format}
+				className="dd-lines-more"
+			/>
+			{cut && <p className="dd-tile-note">{format.messages.firstRows(groups.length)}</p>}
+		</>
+	);
+	return {
+		groups: groups.slice(0, limit),
+		more: groups.length > first || cut ? more : null,
+		other: rows.filter((row) => row.other),
+	};
 }
 
 /** A mark that a row opens: drawn, never said. */
@@ -329,7 +370,7 @@ function ChangeCells({ now, before, change }: NonNullable<Bar["cells"]>) {
 function ChangeTable(props: {
 	view: DrillGroupedView;
 	entry?: string | undefined;
-	bars: ReturnType<typeof barsOf>;
+	bars: readonly Row[];
 	onOpen: (selection: string) => void;
 }) {
 	const format = useDashboards();
@@ -345,6 +386,29 @@ function ChangeTable(props: {
 			: props.bars;
 	const heads = changeHeads(props.view, format);
 	const total = totalRow(props.view, props.entry, format);
+	const body = useRef<HTMLTableSectionElement>(null);
+	const drawn = useDrawnRows(props.view, sorted, { rows: body, row: "tr" });
+	const rowOf = ({ bar, selection, place }: Row) =>
+		bar.cells && (
+			<tr key={place}>
+				<th scope="row">
+					{selection === undefined ? (
+						bar.name
+					) : (
+						<button
+							type="button"
+							aria-label={`${bar.name}, ${bar.text}`}
+							onClick={() => {
+								props.onOpen(selection);
+							}}
+						>
+							{bar.name} <span className="dd-drill-bar-go dd-direction">{GO}</span>
+						</button>
+					)}
+				</th>
+				<ChangeCells {...bar.cells} />
+			</tr>
+		);
 	return (
 		<table className="dd-drill-change" aria-label={format.messages.drillViews.breakdown}>
 			<thead>
@@ -377,30 +441,14 @@ function ChangeTable(props: {
 					</th>
 				</tr>
 			</thead>
-			<tbody>
-				{sorted.map(
-					({ bar, selection, place }) =>
-						bar.cells && (
-							<tr key={place}>
-								<th scope="row">
-									{selection === undefined ? (
-										bar.name
-									) : (
-										<button
-											type="button"
-											aria-label={`${bar.name}, ${bar.text}`}
-											onClick={() => {
-												props.onOpen(selection);
-											}}
-										>
-											{bar.name} <span className="dd-drill-bar-go dd-direction">{GO}</span>
-										</button>
-									)}
-								</th>
-								<ChangeCells {...bar.cells} />
-							</tr>
-						),
+			<tbody ref={body}>
+				{drawn.groups.map(rowOf)}
+				{drawn.more && (
+					<tr>
+						<td colSpan={4}>{drawn.more}</td>
+					</tr>
 				)}
+				{drawn.other.map(rowOf)}
 			</tbody>
 			{total && (
 				<tfoot>
@@ -469,20 +517,47 @@ export function Bars(props: {
 	if (bars.some(({ bar }) => bar.cells !== undefined))
 		return <ChangeTable view={view} entry={props.entry} bars={bars} onOpen={props.onOpen} />;
 	return (
+		<BarList
+			view={view}
+			entry={props.entry}
+			bars={bars}
+			shares={shares}
+			whole={whole}
+			onOpen={props.onOpen}
+		/>
+	);
+}
+
+/** A Breakdown's groups as bars, one under the other. */
+function BarList(props: {
+	view: DrillGroupedView;
+	entry: string | undefined;
+	bars: readonly Row[];
+	shares: boolean;
+	whole: boolean;
+	onOpen: (selection: string) => void;
+}) {
+	const { view, shares } = props;
+	const list = useRef<HTMLUListElement>(null);
+	const drawn = useDrawnRows(view, props.bars, { rows: list, row: ":scope > li[data-row]" });
+	const rowOf = ({ bar, selection, place }: Row) => (
+		<li key={place} data-row="">
+			<BarRow bar={bar} selection={selection} onOpen={props.onOpen} />
+		</li>
+	);
+	return (
 		<ul
+			ref={list}
 			className="dd-drill-bars"
 			data-by={view.by}
 			data-change={view.change === true}
 			data-shares={shares || undefined}
-			data-whole={whole || undefined}
+			data-whole={props.whole || undefined}
 		>
 			<BarsHead view={view} entry={props.entry} shares={shares} />
-			{bars.map(({ bar, selection }, i) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: an answer's rows are in its own order; a row's place is its identity.
-				<li key={i}>
-					<BarRow bar={bar} selection={selection} onOpen={props.onOpen} />
-				</li>
-			))}
+			{drawn.groups.map(rowOf)}
+			{drawn.more && <li className="dd-drill-bars-more">{drawn.more}</li>}
+			{drawn.other.map(rowOf)}
 		</ul>
 	);
 }

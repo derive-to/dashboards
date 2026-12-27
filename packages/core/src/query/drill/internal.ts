@@ -22,6 +22,7 @@ export { type Drawn, rowSelection } from "./selection";
 export { keptPath, pathFields, stepMembers } from "./steps";
 export { drillModel, drillOwner, flagCell, KEY_FIELD, ROW_COUNT, storedCell } from "./synthetic";
 export { type DrillClock, trendQuery } from "./time";
+export { MAX_KEPT_GROUPS } from "./types";
 export {
 	breakdownQuery,
 	countQuery,

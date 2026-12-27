@@ -1,4 +1,5 @@
 import {
+	BREAKDOWN_FIRST,
 	type DrillField,
 	type DrillGroupedView,
 	type DrillSummary,
@@ -14,6 +15,7 @@ import { EngineError } from "@derive-to/dashboards-core/engine";
 import {
 	breakdownQuery,
 	type LineSemantics,
+	MAX_KEPT_GROUPS,
 	population,
 	trendQuery,
 } from "@derive-to/dashboards-core/internal";
@@ -169,6 +171,15 @@ function searchable(o: Opened, member: string): boolean {
 }
 
 /**
+ * Whether a Breakdown has more groups than it draws at first: more read, an Other row, or some
+ * left out by a provider that has no Other.
+ */
+const holdsMore = ({ rows, status }: DrillGroupedView["answer"]) =>
+	rows.length > BREAKDOWN_FIRST ||
+	status === "truncated" ||
+	rows.some((r) => r.some((c) => isMark(c) && c.mark === "other"));
+
+/**
  * A Breakdown: the top groups of a field, then Other, ranked by the line when it adds up, else
  * by their rows; of the change against the tile's comparison when it has one (Other with its own
  * change); narrowed by a search in a text field with more values than it draws.
@@ -184,15 +195,8 @@ async function breakdownView(
 	},
 ): Promise<DrillGroupedView> {
 	const { member } = ask;
-	const { answer, text, rankedBy, compared } = await readBreakdown(o, ask);
-	// More groups than the top ones: an Other row, or a provider without Other that left some out.
-	const more =
-		answer.status === "truncated" ||
-		answer.rows.some((r) => r.some((c) => isMark(c) && c.mark === "other"));
-	const drill = await sealedView(o, answer, {
-		limited: true,
-		...(text === undefined ? {} : { search: { member, text } }),
-	});
+	const { answer, drill, text, rankedBy, compared } = await sealedBreakdown(o, ask);
+	const more = holdsMore(answer);
 	return {
 		by: "breakdown",
 		answer,
@@ -206,8 +210,28 @@ async function breakdownView(
 	};
 }
 
+/**
+ * A Breakdown's read, sealed for its clicks. Groups with long names (page addresses) can be too
+ * many for their Other to open: then only as many as it draws at first are read.
+ */
+async function sealedBreakdown(
+	o: Opened,
+	ask: Parameters<typeof breakdownView>[1],
+	groups = MAX_KEPT_GROUPS,
+): Promise<Awaited<ReturnType<typeof readBreakdown>> & { drill: DrillGroupedView["drill"] }> {
+	const read = await readBreakdown(o, ask, groups);
+	const drill = await sealedView(o, read.answer, {
+		limited: true,
+		...(read.text === undefined ? {} : { search: { member: ask.member, text: read.text } }),
+	});
+	const tooLong = drill.closed?.some((row) => row.code === "OTHER_TOO_LARGE") === true;
+	return tooLong && groups > BREAKDOWN_FIRST
+		? sealedBreakdown(o, ask, BREAKDOWN_FIRST)
+		: { ...read, drill };
+}
+
 /** A Breakdown's read: the query for its field (searched, ranked, against the comparison) and its answer. */
-async function readBreakdown(o: Opened, ask: Parameters<typeof breakdownView>[1]) {
+async function readBreakdown(o: Opened, ask: Parameters<typeof breakdownView>[1], groups: number) {
 	const { view, member, line } = ask;
 	const compare = o.x.query.time?.compare;
 	const asked = view.member === member ? view.search : undefined;
@@ -216,6 +240,7 @@ async function readBreakdown(o: Opened, ask: Parameters<typeof breakdownView>[1]
 		...(compare === undefined ? {} : { compare }),
 		...(text === undefined ? {} : { search: text }),
 		rankByRows: !line.additive,
+		groups,
 	});
 	const read = await drillRead(o, compare === undefined ? query : { ...query, total: true }, [
 		member,
