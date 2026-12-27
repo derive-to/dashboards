@@ -137,6 +137,8 @@ export type BreakdownOptions = {
 	search?: string;
 	/** The line does not add up (an average, a ratio): its groups rank by their row count. */
 	rankByRows?: boolean;
+	/** The most groups it reads; `MAX_KEPT_GROUPS` when not given. */
+	groups?: number;
 };
 
 /** The order a Breakdown ranks its groups by: the line when it adds up, else the row count. */
@@ -170,7 +172,7 @@ export function breakdownQuery(
 	const base = {
 		...searched,
 		dimensions: [{ id: "d1" as const, member }],
-		limit: MAX_KEPT_GROUPS,
+		limit: options.groups ?? MAX_KEPT_GROUPS,
 		other: true,
 	};
 	if (options.compare === undefined || rows.time === undefined || by.startsWith("c"))

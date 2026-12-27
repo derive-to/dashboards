@@ -5688,7 +5688,7 @@
 	.dd-drill-bars > .dd-drill-bars-head + li {
 		border-block-start-color: var(--dd-line);
 	}
-	.dd-drill-bars-more > button {
+	.dd-drill-bars-more > :is(button, .dd-tile-note) {
 		grid-column: 1 / -1;
 	}
 	.dd-drill-bars-head > :nth-child(n + 3),
@@ -5832,7 +5832,7 @@
 	.dd-drill-change tbody tr {
 		position: relative;
 	}
-	.dd-drill-change button {
+	.dd-drill-change button:where(:not(.dd-lines-more)) {
 		border: 0;
 		padding: 0;
 		color: inherit;
@@ -5842,7 +5842,7 @@
 		overflow-wrap: inherit;
 		cursor: pointer;
 	}
-	.dd-drill-change tbody button::after {
+	.dd-drill-change tbody button:where(:not(.dd-lines-more))::after {
 		content: "";
 		position: absolute;
 		inset: 0;

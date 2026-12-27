@@ -15,6 +15,7 @@ import { EngineError } from "@derive-to/dashboards-core/engine";
 import {
 	breakdownQuery,
 	type LineSemantics,
+	MAX_KEPT_GROUPS,
 	population,
 	trendQuery,
 } from "@derive-to/dashboards-core/internal";
@@ -194,12 +195,8 @@ async function breakdownView(
 	},
 ): Promise<DrillGroupedView> {
 	const { member } = ask;
-	const { answer, text, rankedBy, compared } = await readBreakdown(o, ask);
+	const { answer, drill, text, rankedBy, compared } = await sealedBreakdown(o, ask);
 	const more = holdsMore(answer);
-	const drill = await sealedView(o, answer, {
-		limited: true,
-		...(text === undefined ? {} : { search: { member, text } }),
-	});
 	return {
 		by: "breakdown",
 		answer,
@@ -213,8 +210,27 @@ async function breakdownView(
 	};
 }
 
+/**
+ * A Breakdown's read, sealed for its clicks. Groups with long names (page addresses) can be too
+ * many for their Other to open: then only as many as it draws at first are read.
+ */
+async function sealedBreakdown(
+	o: Opened,
+	ask: Parameters<typeof breakdownView>[1],
+	groups = MAX_KEPT_GROUPS,
+): Promise<Awaited<ReturnType<typeof readBreakdown>> & { drill: DrillGroupedView["drill"] }> {
+	const read = await readBreakdown(o, ask, groups);
+	const drill = await sealedView(o, read.answer, {
+		limited: true,
+		...(read.text === undefined ? {} : { search: { member: ask.member, text: read.text } }),
+	});
+	return groups > BREAKDOWN_FIRST && drill.closed?.some((row) => row.code === "OTHER_TOO_LARGE")
+		? sealedBreakdown(o, ask, BREAKDOWN_FIRST)
+		: { ...read, drill };
+}
+
 /** A Breakdown's read: the query for its field (searched, ranked, against the comparison) and its answer. */
-async function readBreakdown(o: Opened, ask: Parameters<typeof breakdownView>[1]) {
+async function readBreakdown(o: Opened, ask: Parameters<typeof breakdownView>[1], groups: number) {
 	const { view, member, line } = ask;
 	const compare = o.x.query.time?.compare;
 	const asked = view.member === member ? view.search : undefined;
@@ -223,6 +239,7 @@ async function readBreakdown(o: Opened, ask: Parameters<typeof breakdownView>[1]
 		...(compare === undefined ? {} : { compare }),
 		...(text === undefined ? {} : { search: text }),
 		rankByRows: !line.additive,
+		groups,
 	});
 	const read = await drillRead(o, compare === undefined ? query : { ...query, total: true }, [
 		member,

@@ -1,4 +1,3 @@
-import type { TileAnswer } from "@derive-to/dashboards-core";
 import { type RefObject, useState } from "react";
 import { flushSync } from "react-dom";
 import { formatCell } from "../format";
@@ -15,7 +14,7 @@ import { ROWS_DRAWN, ROWS_FITTED } from "./table-measure";
  * answer, or another way of sizing the tile, is drawn from its first rows again.
  */
 export function useRowLimit(
-	answer: TileAnswer,
+	answer: object,
 	fit: boolean | undefined,
 	first = fit === true ? ROWS_FITTED : ROWS_DRAWN,
 ) {

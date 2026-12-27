@@ -19,7 +19,7 @@ const calc = (id: string, label: string): ResultColumn => ({
 });
 const line: ResultColumn = { id: "m1", role: "measure", label: "Actions", type: "int" };
 
-function draw(rows: ResultCell[][], change?: true) {
+function draw(rows: ResultCell[][], change?: true, status: "complete" | "truncated" = "complete") {
 	const view: DrillGroupedView = {
 		by: "breakdown",
 		member: "action.queue",
@@ -33,7 +33,7 @@ function draw(rows: ResultCell[][], change?: true) {
 				...(change ? [calc("c1", "Before"), calc("c2", "Change")] : []),
 			],
 			rows,
-			status: "complete",
+			status,
 			receipt,
 		},
 	};
@@ -72,6 +72,14 @@ describe("a Breakdown of many groups", () => {
 		draw(groups(10));
 		expect(drawnNames()).toHaveLength(10);
 		expect(screen.queryByRole("button", { name: /more|first/u })).toBeNull();
+	});
+
+	it("says it leaves groups out when it has no Other, once all it holds are drawn", () => {
+		draw(groups(50), undefined, "truncated");
+		const note = () => screen.queryByText("Showing the first 50 rows");
+		expect(note()).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Show 40 more of 50 rows" }));
+		expect(note()).not.toBeNull();
 	});
 
 	it("does the same for the change against a comparison", () => {

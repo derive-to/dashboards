@@ -98,3 +98,23 @@ describe("a formula that reads the whole chart", () => {
 		});
 	});
 });
+
+describe("a Breakdown of more groups than it reads", () => {
+	const byField = async (member: string) => {
+		const b = await open("sites", "shop", { view: { by: "breakdown", member } });
+		const drill = b.view?.drill as { closed?: unknown } | undefined;
+		return { rows: b.view?.answer?.rows ?? [], closed: drill?.closed };
+	};
+
+	it("reads fifty and an Other that opens", async () => {
+		const { rows, closed } = await byField("hit.path");
+		expect(rows).toHaveLength(51);
+		expect(closed).toBeUndefined();
+	});
+
+	it("reads ten where fifty long names are too many for Other to open", async () => {
+		const { rows, closed } = await byField("hit.page");
+		expect(rows).toHaveLength(11);
+		expect(closed).toBeUndefined();
+	});
+});

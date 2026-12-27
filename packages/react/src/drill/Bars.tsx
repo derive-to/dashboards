@@ -220,7 +220,8 @@ type Row = ReturnType<typeof barsOf>[number];
 
 /**
  * A Breakdown's rows as they are drawn: its first groups, the button that draws the rest, then
- * Other, as a table draws them.
+ * Other, as a table draws them. Where the answer leaves groups out and has no Other to say so,
+ * a note says it once all it holds are drawn.
  */
 function useDrawnRows(
 	view: DrillGroupedView,
@@ -230,21 +231,26 @@ function useDrawnRows(
 	const format = useDashboards();
 	const { limit, first, drawMore, drawFirst } = useRowLimit(view.answer, true, BREAKDOWN_FIRST);
 	const groups = rows.filter((row) => !row.other);
-	const button = (
-		<MoreRows
-			hidden={Math.max(0, groups.length - limit)}
-			of={groups.length}
-			first={first}
-			onMore={drawMore}
-			onFirst={drawFirst}
-			{...at}
-			tile={format}
-			className="dd-lines-more"
-		/>
+	const hidden = Math.max(0, groups.length - limit);
+	const cut = view.answer.status === "truncated" && hidden === 0;
+	const more = (
+		<>
+			<MoreRows
+				hidden={hidden}
+				of={groups.length}
+				first={first}
+				onMore={drawMore}
+				onFirst={drawFirst}
+				{...at}
+				tile={format}
+				className="dd-lines-more"
+			/>
+			{cut && <p className="dd-tile-note">{format.messages.firstRows(groups.length)}</p>}
+		</>
 	);
 	return {
 		groups: groups.slice(0, limit),
-		more: groups.length > first ? button : null,
+		more: groups.length > first || cut ? more : null,
 		other: rows.filter((row) => row.other),
 	};
 }
