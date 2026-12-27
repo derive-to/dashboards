@@ -323,6 +323,8 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		striped: "Stripe incomplete periods",
 		valueLabels: "Show values when they fit",
 		between: "Fill between",
+		fromZero: "Start at zero",
+		joinGaps: "Join gaps",
 		columns: "Columns",
 		namesUnder: "Labels below",
 		fit: "Trend line",

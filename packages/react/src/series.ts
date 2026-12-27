@@ -7,6 +7,7 @@ import {
 	roleOf,
 	type TileAnswer,
 	type TimeBucket,
+	wholeAnswer,
 } from "@derive-to/dashboards-core";
 import { bucketOf } from "./bucket-name";
 import { isValue } from "./columns";
@@ -228,6 +229,29 @@ export function splitKey(cells: readonly ResultCell[]): string {
 	const [only] = cells;
 	if (cells.length === 1 && only !== undefined && isMark(only)) return only.mark;
 	return `s${JSON.stringify(cells.length === 1 ? (only ?? null) : cells)}`;
+}
+
+/**
+ * Each drawn series' value over the whole range, by its key: read from the answer's whole
+ * (`time.whole`), never added up from its buckets, so it is right for a median and for a count of
+ * distinct people too. Empty for an answer with no whole.
+ */
+export function wholeValues(
+	answer: Pick<TileAnswer, "columns" | "whole">,
+	{ series, split }: Pick<Drawn, "series" | "split">,
+): ReadonlyMap<string, ResultCell> {
+	const whole = wholeAnswer(answer);
+	if (whole === undefined) return new Map();
+	const { columns, rows } = whole;
+	const keys = columns.flatMap((column, i) => (isValue(column) ? [] : [i]));
+	const byKey = new Map(rows.map((row) => [splitKey(keys.map((i) => row[i] ?? null)), row]));
+	return new Map(
+		series.flatMap(({ key, column }) => {
+			const row = split ? byKey.get(key) : rows[0];
+			const cell = row?.[columns.findIndex(({ id }) => id === column.id)];
+			return cell === undefined || cell === null ? [] : [[key, cell] as const];
+		}),
+	);
 }
 
 /**

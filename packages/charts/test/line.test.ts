@@ -98,6 +98,20 @@ describe("a value or a bucket that is missing", () => {
 		expect(times(line.d, "L")).toBe(1);
 		expect(count(scene, "dot")).toBe(2);
 	});
+
+	it("joined, is one line over the gap, dotted into a period still running, and no dots", () => {
+		const values = table([[null, 10, null, 30, null, 60]], { running: true });
+		const scene = lineChart(values, { wash: false, joinGaps: true }, env);
+		const lines = of(scene, "line", "path");
+		expect(lines.map((line) => [times(line.d, "M"), times(line.d, "L")])).toEqual([
+			[1, 1],
+			[1, 1],
+		]);
+		expect(lines.map((line) => line.dash)).toEqual([undefined, "1 5"]);
+		expect(count(scene, "dot")).toBe(0);
+		// A pointer still finds no value where there is none.
+		expect(stopsOf(scene).map((stop) => stop.items.length)).toEqual([0, 1, 0, 1, 0, 1]);
+	});
 });
 
 describe("the wash under a line", () => {

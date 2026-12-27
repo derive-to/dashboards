@@ -6,8 +6,9 @@ import { LINE, SPACE, TEXT } from "../theme";
 import type { PanelPlace } from "./multiples-layout";
 import { lastSaid } from "./time-stops";
 
-// The head of a panel of small multiples: the series' name and its last value ("so far" while
-// its period runs), over the panel's plot. Where every panel's name fits beside its value they
+// The head of a panel of small multiples: the series' name and its value over the whole range
+// where the host gives it, else its last value ("so far" while its period runs), over the
+// panel's plot. Where every panel's name fits beside its value they
 // share one line, the name at the left and the value at the right. Where one does not, every
 // panel's head takes two lines, the name over the value, so no name is cut while there is a
 // line for it and the panels stay one size, their plots in line. A name wider than its whole
@@ -20,15 +21,15 @@ const nameIn = (label: string, width: number, env: Env) =>
 /** What a head is written for: the buckets its series run over, which say whether the last still runs. */
 type Said = { env: Env; buckets: readonly Bucket[] };
 
-/** A series' last value as its panel writes it, and how wide that is; none when it has no value. */
-function lastValue(series: Series, at: Said) {
-	const { value: text } = lastSaid(series, at.buckets, wordsOf(at.env));
+/** The value a panel's head writes, the whole range's or the last, and how wide it is; none when it has none. */
+function headValue(series: Series, at: Said) {
+	const text = series.whole ?? lastSaid(series, at.buckets, wordsOf(at.env)).value;
 	return text === undefined ? undefined : { text, width: at.env.measure(text, TEXT.value) };
 }
 
 /** Whether a series' name fits whole beside its value in a head's width: as it must to share its line. */
 function beside(series: Series, at: Said & { width: number }) {
-	const value = lastValue(series, at);
+	const value = headValue(series, at);
 	if (value === undefined || series.label === "") return true;
 	return at.env.measure(series.label, TEXT.name) + SPACE.names + value.width <= at.width;
 }
@@ -45,7 +46,7 @@ export const headLines = (series: readonly Series[], at: Said & { width: number 
 export const headRoom = (lines: 1 | 2) => lines * LINE.name + 4;
 
 /**
- * The name and the last value: the name at the left, cut only when wider than the panel; the
+ * The name and the value: the name at the left, cut only when wider than the panel; the
  * value at the right on a head of one line, which the panels take only where every name fits
  * beside its value (`headLines`), and under the name on a head of two. The value is left out
  * when it is wider than the panel.
@@ -53,7 +54,7 @@ export const headRoom = (lines: 1 | 2) => lines * LINE.name + 4;
 export function headNodes(at: PanelPlace, env: Env, buckets: readonly Bucket[]): SceneNode[] {
 	const { head, series } = at;
 	const name = nameIn(series.label, head.width, env);
-	const value = lastValue(series, { env, buckets });
+	const value = headValue(series, { env, buckets });
 	const place =
 		head.height > LINE.name
 			? { x: head.x, y: head.y + LINE.name, anchor: "start" as const }

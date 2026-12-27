@@ -35,6 +35,8 @@ export type LineOptions = Header &
 		wash?: boolean;
 		/** Keep zero on the axis even when the values sit far above it. */
 		zero?: boolean;
+		/** Draw each line straight on over the periods it has no value for, in place of a break. */
+		joinGaps?: boolean;
 		/** The series to keep in colour, by key; the others are drawn as grey context. */
 		focus?: readonly string[];
 	};
@@ -58,6 +60,7 @@ const KEYS = keysOf<LineOptions>({
 	naming: true,
 	wash: true,
 	zero: true,
+	joinGaps: true,
 	focus: true,
 	between: true,
 	around: true,
@@ -118,6 +121,14 @@ export function lineChart(given: TimeTable<ValueIn>, options: LineOptions, env: 
 			bands: false,
 		},
 		env,
-		(frame) => lineNodes(lines, { frame, curve: options.curve, wash: options.wash, fill }),
+		(frame) =>
+			lineNodes(lines, {
+				frame,
+				curve: options.curve,
+				wash: options.wash,
+				// A fill breaks where a line has no value, so the lines it is under break there too.
+				join: fill === undefined && options.joinGaps === true,
+				fill,
+			}),
 	);
 }

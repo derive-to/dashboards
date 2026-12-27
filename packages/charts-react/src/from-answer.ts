@@ -32,6 +32,7 @@ import {
 	pointText,
 	type Series,
 	sameReading,
+	wholeValues,
 } from "@derive-to/dashboards-react";
 import { checkColumn } from "./answer-check";
 import { titlesOf } from "./bucket-names";
@@ -147,17 +148,21 @@ function previousOf(answer: From["answer"], s: Series, places: readonly number[]
 /** Where the drawn points are: each one's index among the answer's points and its bucket's place. */
 type At = { points: readonly number[]; places: readonly number[] };
 
+/** Each series' value over the whole range, where the answer has it. */
+type Wholes = { wholes: ReturnType<typeof wholeValues> };
+
 /**
  * A drawn series as the charts take it, at the given points: its values, their cells' text,
- * its slot and colour, whether it is Other, and its values in the comparison period when asked
+ * its slot and colour, whether it is Other, its value over the whole range, and its values in the comparison period when asked
  * (`previous`, by series key).
  */
 function chartSeries(
 	drawn: Drawn,
 	s: Series,
-	at: From & At & { previous?: readonly string[] | undefined },
+	at: From & At & Wholes & { previous?: readonly string[] | undefined },
 ): ChartSeries {
 	const color = at.colors?.[s.label];
+	const whole = at.wholes.get(s.key);
 	const previous = at.previous?.includes(s.key) === true;
 	return {
 		key: s.key,
@@ -172,6 +177,7 @@ function chartSeries(
 		...(s.slot === undefined ? {} : { slot: s.slot }),
 		...(color === undefined ? {} : { color }),
 		...(s.key === OTHER_KEY ? { other: true } : {}),
+		...(whole === undefined ? {} : { whole: formatCell(whole, s.column, at.format) }),
 		...(previous ? { previous: previousOf(at.answer, s, at.places) } : {}),
 	};
 }
@@ -226,8 +232,10 @@ export function timeTableOf(
 		}),
 		...(at.zone === undefined ? {} : { zone: at.zone, weekOf: at.format.messages?.drillWeekOf }),
 	};
+	const wholes = wholeValues(at.answer, drawn);
+	const placing = { ...at, points, places, wholes };
 	return {
-		data: { x, series: at.series.map((s) => chartSeries(drawn, s, { ...at, points, places })) },
+		data: { x, series: at.series.map((s) => chartSeries(drawn, s, placing)) },
 		pointOf: new Map(placed.map((p) => [p.bucket.label, p.i])),
 		unplaced: all.flatMap((p) => (p.placed === undefined ? [p.point.x] : [])),
 	};

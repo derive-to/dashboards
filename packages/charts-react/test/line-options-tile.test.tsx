@@ -102,6 +102,16 @@ function drawnBy(of: TileAnswer, display: Record<string, unknown> = {}) {
 	return { plan, scene, table: call?.[0], options: call?.[1] };
 }
 
+describe("a line tile's axis and gaps", () => {
+	it("starts at zero and joins its gaps when the widget asks, and not otherwise", () => {
+		expect(drawnBy(weekly, { fromZero: true, joinGaps: true }).options).toEqual({
+			zero: true,
+			joinGaps: true,
+		});
+		expect(drawnBy(weekly).options).toEqual({});
+	});
+});
+
 describe("a line tile read around a level", () => {
 	it("reads its one line around the value of the entry it names, which it does not draw as a line", () => {
 		const { options, table, plan } = drawnBy(weeklyAndGoal, { around: "c1" });

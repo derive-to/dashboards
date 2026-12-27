@@ -99,6 +99,14 @@ describe("small multiples", () => {
 		expect(texts(multiplesChart(table(TWO), {}, wide), "value")).toEqual(["$5", "$2"]);
 	});
 
+	it("heads each panel with the whole range's value where the host gives it, not the running period's", () => {
+		const running = table([...TWO, [null, null]], { running: true });
+		const [one, ...others] = running.series.map((s) => ({ ...s }));
+		const series = [Object.assign({}, one, { whole: "$7" }), ...others];
+		const said = texts(multiplesChart({ ...running, series }, {}, wide), "value");
+		expect(said).toEqual(["$7", "$2 so far"]);
+	});
+
 	it("tells a pointer the comparison period's value", () => {
 		const scene = multiplesChart(compared(table(TWO)), {}, wide);
 		const asides = stopsOf(scene).flatMap((s) => s.items.map((i) => i.aside));

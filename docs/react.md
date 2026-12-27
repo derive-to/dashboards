@@ -1454,7 +1454,7 @@ and a mark of one opens a drill of its own query.
 The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
 every kind takes `keepDateRange`, `keepFilters`, `empty`, `calendarTimezone` and `compareQueries`; `line`, `bar`, `area`, `multiples`, `parts` and
 `number` take `colors`; `bar` takes `against`, `goal`, `around`, `namesInside`, `shade`, `striped` and `valueLabels`, `line` takes
-`around` and `between`, `area` takes `share`, `multiples` takes `ownScales` and `columns`,
+`around`, `between`, `fromZero` and `joinGaps`, `area` takes `share`, `multiples` takes `ownScales` and `columns`,
 `parts` takes `namesUnder`, `scatter` takes `fit`, `corners`, `panels`, `image`, `across` and
 `up`, `interval` takes `low`, `high`, `reference` and `intervalLabel`, and `loom` takes
 `fromLabel` and `toLabel`; `heatmap`, `funnel`, `calendar`, `slope`, `density` and `chord` take
@@ -1762,10 +1762,10 @@ What each kind draws, by the shape of its widget's answer:
 
 | Kind | Over time (the query has a time grain) | By category |
 | --- | --- | --- |
-| `line` | a line per value or per part of a split; `display.around` reads one line around a level, `display.between` fills between two lines or a line and its period before | bars, in the answer's order |
+| `line` | a line per value or per part of a split; `display.around` reads one line around a level, `display.between` fills between two lines or a line and its period before; `display.fromZero` starts its axis at zero, `display.joinGaps` draws it on over periods with no value | bars, in the answer's order |
 | `bar` | columns: the parts of a split stacked where the value adds up, side by side where it does not, and separate measures side by side; `display.shade` shades one series by its value | bars ranked by value, Other last; `display.against` puts a tick on each, `display.goal` reads it as a goal, `display.around` starts every bar at a level, `display.namesInside` writes each name in its bar |
 | `area` | a stacked area of the parts of a split where the value adds up, lines where it does not, and lines of separate measures (Tasks and Hours are never stacked); `display.share: true` fills the plot, each band its share of the whole, when all parts are nonnegative and at least one period has a positive total | bars, in the answer's order |
-| `multiples` | a small chart per series, on one shared scale so their heights compare; `display.ownScales: true` gives each its own, `display.columns: true` draws columns | bars, in the answer's order |
+| `multiples` | a small chart per series, headed by its value over the whole range when the query asks for it (`time.whole`, which the builder sets), else by its last, on one shared scale so their heights compare; `display.ownScales: true` gives each its own, `display.columns: true` draws columns | bars, in the answer's order |
 | `heatmap` | a grid: time buckets across, the values of the second field down, each cell shaded by its value; with more buckets than the picture has room for, neighbouring buckets share a column, each cell their average | the first field's values down, the second's across |
 | `funnel` | columns over time: a funnel has no time axis | steps in order, each with its share of the first and of the one before |
 | `parts` | columns: a parts bar has no time axis | one field and one value: one bar cut into parts, largest first, Other last |

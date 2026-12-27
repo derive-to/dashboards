@@ -30,6 +30,8 @@ export type LinePlace = {
 	place: (value: number) => number;
 	/** How many pixels wide a thinning column is: one, unless the mark budget asks for wider (`marks/budget.ts`). */
 	step?: number;
+	/** Draw straight on over places with no value, in place of a break. */
+	join?: boolean;
 };
 
 /** How many points a series' line goes through at each place: its line, its wash's two edges, and its comparison period's line. */
@@ -51,6 +53,13 @@ export function pointsOf(values: readonly Value[], at: LinePlace): Point[] {
 	});
 }
 
+/** The points a path runs through: broken wherever the data skips a bucket or a value, or joined over it when asked. */
+const pathOf = (points: readonly Point[], at: LinePlace): Point[] =>
+	thinned(
+		at.join === true ? points.filter((p) => p !== undefined) : broken(points, at.buckets),
+		at.step,
+	);
+
 type Parted = {
 	/** The points whose values are whole, with a break wherever the data skips a bucket, thinned to what the pixels show. */
 	settled: Point[];
@@ -60,6 +69,19 @@ type Parted = {
 	open: boolean;
 };
 
+/**
+ * The point a dotted step runs to or from, beside the end at `from`: its neighbour, when it has a
+ * value and the data skips no bucket between them; for a joined line, the nearest with a value.
+ */
+function beside(points: readonly Point[], at: LinePlace, from: { end: number; way: 1 | -1 }) {
+	const { end, way } = from;
+	if (at.join === true)
+		return way === 1
+			? points.slice(end + 1).find((p) => p !== undefined)
+			: points.slice(0, end).findLast((p) => p !== undefined);
+	return follows(at.buckets, way === 1 ? end + 1 : end) ? points[end + way] : undefined;
+}
+
 /** The line in its parts: what is final, and the dotted steps at an end that is not whole. */
 export function parted(points: readonly Point[], at: LinePlace): Parted {
 	const { buckets } = at;
@@ -67,18 +89,20 @@ export function parted(points: readonly Point[], at: LinePlace): Parted {
 	const last = points.findLastIndex((p) => p !== undefined);
 	const open = last !== -1 && isRunning(buckets[last]);
 	const late = first !== -1 && first !== last && isStarting(buckets[first]);
-	// A dotted step is drawn only to a neighbour with a value: never across a bucket the data
-	// skips, nor to a value that is missing. A late first value with no such neighbour stays in
-	// the line, where it shows as a point of its own: no value is ever left undrawn.
-	const stepsIn = late && follows(buckets, first + 1) && points[first + 1] !== undefined;
+	// A late first value with nothing to step to stays in the line, where it shows as a point of
+	// its own: no value is ever left undrawn.
+	const next = late ? beside(points, at, { end: first, way: 1 }) : undefined;
+	const back = open ? beside(points, at, { end: last, way: -1 }) : undefined;
+	// Two values, both of periods that are not whole, are one step: it is drawn once.
+	const before = next !== undefined && next === points[last] ? undefined : back;
 	const whole = points.map((p, i) =>
-		(open && i === last) || (stepsIn && i === first) ? undefined : p,
+		(open && i === last) || (next !== undefined && i === first) ? undefined : p,
 	);
 	return {
-		settled: thinned(broken(whole, buckets), at.step),
+		settled: pathOf(whole, at),
 		open,
-		head: stepsIn ? [points[first], points[first + 1]] : [],
-		tail: open && follows(buckets, last) ? [points[last - 1], points[last]] : [],
+		head: next === undefined ? [] : [points[first], next],
+		tail: before === undefined ? [] : [before, points[last]],
 	};
 }
 
@@ -101,7 +125,7 @@ export function seriesLine(series: Series, at: LinePlace, look: LineLook): Scene
 					},
 				];
 	return [
-		...wash(thinned(broken(points, at.buckets), at.step), look),
+		...wash(pathOf(points, at), look),
 		...ghost(series, at, look),
 		...path(linePath(parts.settled, look.curve), look.dash),
 		...path(linePath(parts.head, "straight"), MARK.step),
@@ -122,7 +146,7 @@ function wash(points: readonly Point[], look: LineLook): SceneNode[] {
 /** The comparison period, place for place, behind the line. */
 export function ghost(series: Series, at: LinePlace, look: LineLook): SceneNode[] {
 	if (series.previous === undefined) return [];
-	const before = thinned(broken(pointsOf(series.previous, at), at.buckets), at.step);
+	const before = pathOf(pointsOf(series.previous, at), at);
 	const d = linePath(before, look.curve);
 	return d === ""
 		? []

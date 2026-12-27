@@ -84,7 +84,7 @@ function levelOf(
 
 /** What a line tile asks its chart for, the series that carry their period before, and what it says of what it left out. */
 type Reading = {
-	options: Pick<LineOptions, "between" | "around" | "points">;
+	options: Pick<LineOptions, "between" | "around" | "points" | "zero" | "joinGaps">;
 	previous: string[];
 	notes: string[];
 };
@@ -103,6 +103,15 @@ function pointsOf(props: TileRendererProps, drawn: Drawn, reads: boolean) {
 	return points === undefined ? {} : { points };
 }
 
+/** How the widget asks its lines to be drawn: from zero, and on over a gap. */
+function drawnAs(props: TileRendererProps): Pick<LineOptions, "zero" | "joinGaps"> {
+	const { fromZero, joinGaps } = displayOf("line", props.widget.display);
+	return {
+		...(fromZero === true ? { zero: true } : {}),
+		...(joinGaps === true ? { joinGaps: true } : {}),
+	};
+}
+
 /** What a line tile reads its lines against: a fill, or a level; a share's gap is written in points. */
 function readingOf(props: TileRendererProps, drawn: Drawn, around: Around | undefined): Reading {
 	const fill = fillAsked(props, drawn);
@@ -111,6 +120,7 @@ function readingOf(props: TileRendererProps, drawn: Drawn, around: Around | unde
 	const reference = level !== undefined && "reference" in level ? level.reference : undefined;
 	return {
 		options: {
+			...drawnAs(props),
 			...(between === undefined ? {} : { between: between.between }),
 			...(reference === undefined ? {} : { around: reference }),
 			...pointsOf(props, drawn, between !== undefined || reference !== undefined),
