@@ -100,6 +100,13 @@ function rowsIn(points: readonly SwarmPoint<Value>[]): Row[] {
 const alike = (values: readonly number[], measure: Measure) =>
 	values.length > 0 && measure.text(Math.min(...values)) === measure.text(Math.max(...values));
 
+/** Whether every value a swarm can draw reads as one value: then no row has a curve. */
+const flat = (given: Given) =>
+	alike(
+		rowsIn(given.points).flatMap((row) => row.values),
+		given.measure,
+	);
+
 /** Whether a swarm drew every row, with room for them: what the curves are owed of. */
 const whole = (scene: Scene) => stopsOf(scene).length > 0 && scene.left === undefined;
 
@@ -186,11 +193,8 @@ describe("a swarm with curves", () => {
 			fc.property(cases, (given) => {
 				const scene = curved(given);
 				const rows = rowsIn(given.points);
-				const flat = alike(
-					rows.flatMap((row) => row.values),
-					given.measure,
-				);
-				const owed = whole(scene) && !flat ? rows.filter((r) => r.values.length >= FEWEST) : [];
+				const owed =
+					whole(scene) && !flat(given) ? rows.filter((r) => r.values.length >= FEWEST) : [];
 				const drawn = [...linesIn(scene).keys()].toSorted();
 				const few = new Set(rows.filter((r) => r.values.length < FEWEST).map((r) => r.key));
 				const keys = owed.map((row) => row.key).toSorted();
@@ -206,7 +210,7 @@ describe("a swarm with curves", () => {
 		fc.assert(
 			fc.property(cases, (given) => {
 				const scene = curved(given);
-				if (!whole(scene)) return;
+				if (!whole(scene) || flat(given)) return;
 				expect(sharesAstray(given, scene)).toEqual([]);
 			}),
 			{ numRuns: 150 },
