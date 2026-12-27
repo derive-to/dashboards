@@ -1,6 +1,6 @@
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
-import { changeOf, ENGLISH, tapOpens, toSeries, wholeValues } from "../src/index";
+import { ENGLISH, tapOpens, toSeries, valueChange, wholeValues } from "../src/index";
 
 // The React kit's chart rules, which every chart kit reads: how an answer becomes series to draw
 // (`toSeries`), and when a tap opens a mark (`tapOpens`). Recharts re-exports both; they are
@@ -279,10 +279,10 @@ describe("wholeValues", () => {
 	});
 });
 
-describe("changeOf", () => {
+describe("valueChange", () => {
 	const props = { widget: { kind: "line" }, messages: ENGLISH, locale: "en-US" };
 	const sizeOf = (now: number | null, was: number | null) =>
-		changeOf(now, was, { column: count, props });
+		valueChange(now, was, { column: count, props });
 
 	it("says what a number tile says: a share, the amount from nothing, and no move for none", () => {
 		expect(sizeOf(35, 38)).toMatchObject({ way: "down", size: "7.89%" });

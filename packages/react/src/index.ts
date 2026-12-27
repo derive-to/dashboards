@@ -177,7 +177,7 @@ export {
 	type TileRendererProps,
 } from "./renderers/index";
 export { type ListDisplay, ListTile } from "./renderers/list";
-export { changeOf, type Moved } from "./renderers/moved";
+export { type Moved, valueChange } from "./renderers/moved";
 export type { Target as NumberTarget } from "./renderers/number-target";
 export { beforeOf } from "./renderers/table-over";
 export { type Moved, type Review, useReview } from "./review";

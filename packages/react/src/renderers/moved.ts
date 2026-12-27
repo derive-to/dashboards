@@ -241,7 +241,7 @@ export function movedOf(delta: Difference, was: ResultCell, at: MovedAt): Moved 
  * headline over a chart, so a card and a chart of one number never say two changes. None where
  * it did not move, or where either is no number.
  */
-export function changeOf(
+export function valueChange(
 	now: ResultCell,
 	was: ResultCell,
 	at: Omit<MovedAt, "now">,

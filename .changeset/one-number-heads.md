@@ -10,6 +10,6 @@ median and a count of distinct people are right too. The builder now asks for it
 A `line` tile takes two new display options: `fromZero` starts its axis at zero, and `joinGaps`
 draws its lines on over periods with no value in place of a break.
 
-`derive-dashboards/react` exports `changeOf`, the change a number tile says, and `wholeValues`,
+`derive-dashboards/react` exports `valueChange`, the change a number tile says, and `wholeValues`,
 each drawn series over the whole range, so a host's own headline over a chart says what a number
 tile of the same measure says.
