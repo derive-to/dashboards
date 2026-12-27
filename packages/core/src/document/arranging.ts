@@ -150,7 +150,7 @@ export function placedBeside(
 /**
  * A tile made wider or narrower by the edge it shares with the ones beside it, which give or
  * take what it changes by. Undefined where nothing is at that edge, one there also stands beside
- * another tile, or one would be narrower than it reads at.
+ * another tile, one would be narrower than it reads at, or it would grow over a tile past the edge.
  */
 export function edgeMoved(
 	layout: Layout,
@@ -168,6 +168,7 @@ export function edgeMoved(
 	if (beside.length === 0 || !within || !wide || item.w < 1) return undefined;
 	const moved = beside.map((i) => ({ ...i, x: i.x + by, w: i.w - by }));
 	const next = replaced(layout, [{ ...from, w: item.w }, ...moved]);
+	if (!layoutHolds(next)) return undefined;
 	return item.h === from.h ? next : placeItem(next, { ...item, y: from.y });
 }
 

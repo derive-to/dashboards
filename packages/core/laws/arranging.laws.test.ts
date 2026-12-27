@@ -94,6 +94,17 @@ describe("every arrangement is one a tab can hold", () => {
 		);
 	});
 
+	it("leaves a tile past the shared edge alone: a tile that would grow over it moves no edge", () => {
+		const layout = [
+			{ widget: "tall", x: 3, y: 0, w: 2, h: 2 },
+			{ widget: "beside", x: 5, y: 0, w: 4, h: 1 },
+			{ widget: "past", x: 6, y: 1, w: 1, h: 1 },
+		];
+		const to = (w: number) => edgeMoved(layout, { widget: "tall", x: 3, y: 0, w, h: 2 }, least);
+		expect(to(4)).toBeUndefined();
+		expect(to(3)?.find((i) => i.widget === "beside")).toMatchObject({ x: 6, w: 3 });
+	});
+
 	it("keeps the reading order when a tab is laid out again in rows", () => {
 		fc.assert(
 			fc.property(layouts, (layout) => {
