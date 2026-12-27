@@ -260,6 +260,7 @@ function framed(table: TimeTable, options: MultiplesOptions, at: FrameFor): Fram
 		width: narrowest,
 		env: at.env,
 		buckets: table.x.buckets,
+		totals: options.says === "total",
 	});
 	// Each panel keeps the room its end dot takes inside its own side.
 	const plot = width - inset - END_ROOM;

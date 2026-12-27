@@ -171,6 +171,8 @@ const NEEDS: Readonly<Record<string, (query: StoredQuery) => boolean>> = {
 	striped: (query) => query.time?.grain !== undefined,
 	valueLabels: (query) => query.time?.grain !== undefined,
 	columns: (query) => query.time?.grain !== undefined,
+	fromZero: (query) => query.time?.grain !== undefined,
+	joinGaps: (query) => query.time?.grain !== undefined,
 	goal: (query) => valueCount(query) >= 2,
 	between: (query) =>
 		query.time?.grain !== undefined && (query.time.compare !== undefined || valueCount(query) >= 2),

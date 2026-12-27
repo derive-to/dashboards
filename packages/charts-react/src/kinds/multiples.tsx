@@ -13,6 +13,8 @@ import { Tile } from "../tiles";
 /**
  * A small chart per series, each a line or, when the widget asks, columns standing on zero (the
  * chart draws lines of a value that does not add up); a stop is keyed by its series and bucket.
+ * Each is headed by its total over the range, which a tile of one period's count beside it would
+ * contradict with the last bucket's alone; a value that does not add up is headed by its last.
  */
 const PANELS: OverTime = {
 	panels: true,
@@ -22,6 +24,7 @@ const PANELS: OverTime = {
 		const spans = marks.filter((mark) => mark.to !== undefined);
 		const options = {
 			shared: display.ownScales !== true,
+			says: "total" as const,
 			...(display.columns === true ? { shape: "columns" as const } : {}),
 			...(spans.length === 0 ? {} : { events: spans }),
 		};

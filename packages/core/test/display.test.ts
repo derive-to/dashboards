@@ -244,6 +244,8 @@ describe("the display options an agent is told", () => {
 					items: { type: "string" },
 					description: DISPLAY_HELP["between"],
 				},
+				fromZero: { type: "boolean", description: DISPLAY_HELP["fromZero"] },
+				joinGaps: { type: "boolean", description: DISPLAY_HELP["joinGaps"] },
 			},
 		});
 		expect(display["number"]).toMatchObject({

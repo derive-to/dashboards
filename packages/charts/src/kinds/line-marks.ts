@@ -39,6 +39,7 @@ export type LineAt = {
 	frame: TimePlot;
 	curve?: Curve | undefined;
 	wash?: boolean | undefined;
+	join?: boolean | undefined;
 	fill?: LineFill | undefined;
 };
 
@@ -261,7 +262,13 @@ export function lineNodes(drawn: readonly LineSeries[], at: LineAt): Painted {
 		LINE_KEPT,
 		frame.buckets.length / Math.max(1, plot.width),
 	);
-	const where = { buckets: frame.buckets, center: time.center, place, step };
+	const where = {
+		buckets: frame.buckets,
+		center: time.center,
+		place,
+		step,
+		join: at.join === true,
+	};
 	// A wash fills down to zero, or is not drawn: filled to a floor above zero, it would say that floor is nothing.
 	const base = zeroOn(frame.axis, place);
 	// A fill's edge is straight from value to value: a smoothed line would not meet it.
