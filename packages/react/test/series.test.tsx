@@ -290,4 +290,10 @@ describe("valueChange", () => {
 		expect(sizeOf(8, 8)).toBeUndefined();
 		expect(sizeOf(8, null)).toBeUndefined();
 	});
+
+	it("writes a chart's change to the places the chart's own display asks for", () => {
+		const widget = { kind: "line", display: { changePlaces: 0 } };
+		const moved = valueChange(35, 38, { column: count, props: { ...props, widget } });
+		expect(moved?.size).toBe("8%");
+	});
 });

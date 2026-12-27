@@ -237,7 +237,7 @@ const TABLE = shape({
 	series: listOf(
 		shape(
 			{ key: TEXT, label: TEXT, values: listOf(ANY), measure: MEASURE },
-			{ previous: listOf(ANY), ...TINT },
+			{ previous: listOf(ANY), whole: TEXT, ...TINT },
 		),
 	),
 });

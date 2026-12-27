@@ -127,7 +127,7 @@ const MOST_SHARE = 100;
 
 /** The places a change is written to: this tile's own (`display.changePlaces`), else the provider's for a percent. */
 function changePlaces({ widget, percentPlaces }: MovedFormat): number | undefined {
-	const own = widget.kind === "number" && isRecord(widget.display) ? widget.display : {};
+	const own = isRecord(widget.display) ? widget.display : {};
 	return displayOf("number", own).changePlaces ?? percentPlaces;
 }
 
