@@ -78,7 +78,9 @@ describe("a host's tools over a drill's records", () => {
 		fireEvent.click(screen.getByRole("button", { name: ENGLISH.showMore }));
 		await screen.findByText("Ship export");
 		// The list is the same one, so the first new record takes focus as it does without tools.
-		expect(document.activeElement?.textContent).toContain("Ship export");
+		await waitFor(() => {
+			expect(document.activeElement?.textContent).toContain("Ship export");
+		});
 		fireEvent.change(screen.getByLabelText("Find"), { target: { value: "Ship" } });
 		expect(screen.queryByText("Fix login")).toBeNull();
 		expect(screen.getByText(ENGLISH.drillShowing(1, "2"))).toBeTruthy();
