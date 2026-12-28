@@ -31,6 +31,8 @@ type Given = { progress: Progress; measure: Measure; slot: number; env: Env };
 /** The house's numbers a ring is drawn with, stated here: the least a mark is drawn at, and the gap that parts two fills. */
 const LEAST = 0.5;
 const PARTING = 2;
+/** Whether a value's share is none, or enough for a number to hold in full: between the two, the last rounding says which. */
+const held = (value: number, share = 0) => value === 0 || share >= 2 ** -1022;
 
 const chart = ({ progress, measure, slot, env }: Given) =>
 	progressChart(progress, { measure, slot }, env);
@@ -141,12 +143,13 @@ describe("law: a progress ring", () => {
 				expect(of(scene, "band", "path").map((path) => path.fill)).toEqual([OTHER]);
 				const value = readOf(one.progress.value) ?? 0;
 				const goal = readOf(one.progress.goal) ?? 0;
+				fc.pre(held(value, share));
 				const over =
 					one.measure.better === "down" &&
 					one.measure.text(value) !== one.measure.text(goal) &&
 					value > goal;
 				const arcs = of(scene, "bar", "path").map((path) => path.fill);
-				expect(arcs).toEqual((share ?? 0) > 0 ? [over ? BAD : seriesPaint(one.slot)] : []);
+				expect(arcs).toEqual(value > 0 ? [over ? BAD : seriesPaint(one.slot)] : []);
 			}),
 		);
 	});
