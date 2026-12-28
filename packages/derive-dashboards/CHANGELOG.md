@@ -1,5 +1,11 @@
 # derive-dashboards
 
+## 0.56.1
+
+### Patch Changes
+
+- ab3408d: Widening a tile by the edge it shares no longer draws it over a tile just past that edge while you drag.
+
 ## 0.56.0
 
 ### Minor Changes
